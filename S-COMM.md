@@ -1,0 +1,396 @@
+# s-comm: plan and decisions
+
+s-comm is our fork of [FluffyChat](https://github.com/krille-chan/fluffychat) for the
+ws42.top Matrix homeserver. This file collects what we want to build, how feasible
+each piece looks, and the decisions and recommendations reached so far. It's meant to
+be read before starting work, and kept up to date as things get decided.
+
+Status: planning. Written 2026-12-16 against FluffyChat 2.11.5 / `main` heading for
+2.12.0.
+
+---
+
+## Scope
+
+- **Platforms:** Android, web, Windows, Linux.
+- **Not Apple.** iOS and macOS users stay on FluffyChat. Everything s-comm sends must
+  stay standard Matrix so they keep seeing it properly. Pure novelties like Go Secure
+  are the exception.
+- **Approach:** a long-running fork, worked on by three people using Claude. It's a
+  multi-month project.
+
+---
+
+## Feature list
+
+Roughly in the order we plan to build them. Feasibility assumes the current FluffyChat
+codebase.
+
+### 1. Foundations (do first)
+
+- **Rename and rebrand to s-comm.** See [Naming](#naming-and-identifiers).
+- **Builds:** CI that produces a signed Android APK, Windows and Linux builds, and the
+  web build.
+- **Android push notifications.** See [Push notifications](#push-notifications-android).
+  Without this, the Android app gets no notifications while it's in the background, so
+  it can't come later.
+
+### 2. Quick wins (easy)
+
+- **Sort reactions by count.** A few lines; a good first PR for learning the codebase.
+  Also worth offering upstream.
+- **Customizable default (quick) reactions.** Store the list in Matrix *account data*
+  so it follows you to every device. Very likely acceptable upstream.
+- **Built-in syndicate emoji pack.** FluffyChat already supports MSC2545 image packs.
+  - Put the pack in a ws42.top room as room state and mark it as a global pack. Every
+    FluffyChat user gets it then, with no code at all.
+  - s-comm then only needs to turn that pack on by default.
+  - Don't bake the images into the app, or every new emoji needs an app release.
+
+### 3. Keybinds (desktop/web), medium
+
+- Flutter has proper keyboard shortcut support.
+- Easy ones: jump to room, reply, react, edit last message.
+- Full vim/iamb-style navigation is harder, because Flutter's focus handling fights you.
+
+### 4. Graphical overhaul with themes (more than 2), easy to medium
+
+- Flutter's theming makes adding themes simple.
+- The real cost is merges. A broad visual overhaul touches many files, so every
+  FluffyChat update conflicts with it. Keep theme code in **our own files**, and change
+  upstream's widgets as little as possible.
+- **Use the system font on Linux.** Flutter on Linux ignores the system font setting.
+  It asks for Roboto, then falls back through Ubuntu, Cantarell, DejaVu Sans and others,
+  so systems without those fonts end up in DejaVu Sans. Fix: at startup, look up the
+  system's default sans font (fontconfig or GTK's `gtk-font-name`) and set it as the
+  theme's `fontFamily`. Android and Windows already default to the system font.
+  Optionally add a font setting.
+- **Sharper avatars on Linux.** FluffyChat's Linux builds draw with Flutter's Impeller
+  renderer in OpenGL mode. Avatar circles come out with jagged edges, and shrunken
+  photos look grainy. The server isn't the cause: Synapse serves proper thumbnails at
+  320px and up. Options:
+  - Decode avatars at their on-screen size with `cacheWidth` or `ResizeImage`. The
+    decoder then does high-quality downscaling, which removes most of the grain.
+  - Draw the avatars already clipped round, or turn on multisampling in the Linux
+    runner if Flutter allows it.
+  - Keep Flutter up to date; Impeller on Linux is still improving.
+  - Impeller can't be switched off in release builds; both the engine-switch
+    environment variable and `--enable-impeller=false` are ignored.
+
+### 5. Auto-translation (like Microsoft Teams), medium
+
+- Goal: make practicing Norwegian (Bokmål) and Esperanto easier.
+- UI: a translate button on each message, plus an "auto-translate this room" setting.
+- **Encrypted rooms:** message text must not leave our control. Use one of:
+  - a translator we host, e.g. LibreTranslate on our own machine;
+  - an LLM we control;
+  - translation on the phone itself.
+- Check that the chosen engine actually handles Esperanto well.
+
+### 6. Calls: always use Element Call, medium (mostly done already)
+
+- **FluffyChat already has Element-compatible calls.** Since 2.10, its calls use
+  MatrixRTC, the same system as Element Call, on LiveKit. They work with Element users
+  and with our LiveKit server.
+- **Why our calls still fall back to Jitsi:** Element Classic (the old Android/iOS app)
+  never got Element Call, so any group call started from Classic is a Jitsi call.
+  Element Web on ws42.top is already set to Element Call only. The real fix is getting
+  people off Element Classic.
+- **For s-comm:** make sure it always uses MatrixRTC calls, never Jitsi widgets, and
+  that the call button shows in every room where it should.
+- **Server side** (done 2026-12-16): ws42.top advertises its call setup in two ways:
+  - MatrixRTC transports at `/_matrix/client/v1/rtc/transports`;
+  - the legacy `org.matrix.msc4143.rtc_foci` entry in `.well-known`.
+
+  lk-jwt-service runs as a Synapse application service, and Synapse forwards token
+  requests at `/rtc/livekit/*` to it.
+
+### 7. Muninn over Bluetooth (low priority, but would be really cool)
+
+[Muninn](https://github.com/libertyLutherMoffitt/muninn) is encrypted chat over
+Bluetooth Classic (RFCOMM). Devices relay messages for each other in a mesh, which
+makes it ideal for airplane trips. The idea: a switch in settings that lets s-comm
+message people who are in Bluetooth range, so nobody needs a separate app.
+
+Feasibility: **medium-hard, but realistic**, because Muninn is built to be embedded.
+
+- **Android:**
+  - Muninn's core (`android/core`) is plain Kotlin, with the Bluetooth transport kept
+    separate. s-comm's Android build can include it as a module, bridged to Dart
+    (e.g. with Pigeon).
+  - Reuse the tested core; never port it to Dart, since a third implementation would
+    drift.
+  - It needs a foreground service so the phone keeps relaying for others in the
+    background.
+- **Linux and Windows:** run the Python core as `muninn --api` (JSON over stdin/stdout),
+  exactly as Muninn's Bubble Tea client does. Muninn's Windows Bluetooth backend is
+  still untested on real hardware.
+- **Web: not possible.** Browsers can't use Bluetooth Classic; Web Bluetooth only
+  covers Bluetooth Low Energy, and only in Chromium browsers. Grey the setting out.
+- **Linking identities:** while online, s-comm publishes each user's Muninn public key
+  to their Matrix account, for example as a state event in a shared room or a profile
+  field. Before the flight, s-comm already knows which Muninn key belongs to which
+  Matrix friend. That's verified through Matrix, which is stronger than Muninn's usual
+  trust-on-first-use.
+- **Where Bluetooth messages show up:** start with a separate "Nearby (Bluetooth)"
+  conversation. Merging them into the Matrix room's history after landing is a later
+  nice-to-have; ordering and duplicates make it fiddly.
+- **Scope:** text and reactions first. Muninn's games, stickers, files and NFC can
+  come later or not at all.
+- Pin a Muninn protocol version (Muninn is at v0.10 and still changing).
+- Bluetooth is generally allowed in airplane mode on commercial flights.
+
+### 8. "Go Secure" (a joke; lowest priority, possible Friday project)
+
+Purely for trolling friends.
+
+- **Trigger:** a plain message, *not* a slash command. That's funnier, because everyone
+  sees the dramatic announcement:
+
+  > Go secure @alice @bob
+
+- **What happens:** behind that message, s-comm quietly shares a random Enigma machine
+  setting with the s-comm users who were mentioned.
+- **From then on:** messages go out as Enigma-scrambled uppercase text. Element and
+  FluffyChat friends just see gibberish. s-comm shows gibberish too until you
+  **hold to reveal**.
+- **Off switch:** `Go insecure`.
+- **Open decision:** Enigma only does A–Z, so spaces, punctuation and emoji need
+  handling: pass them through, or encode them too.
+- **Not a security feature.** Enigma was broken in WWII. If the room has Matrix
+  encryption on, the gibberish is still properly encrypted underneath, so this never
+  weakens anything.
+- **Side effect:** non-s-comm users, including our Apple friends on FluffyChat, see
+  gibberish forever. That's either the joke or a reason to stop.
+- **A serious variant worth keeping:** a "blur messages in this room until I hold to
+  reveal" display mode, which protects against someone glancing at your screen.
+  Matrix's standard spoiler tag also lets other clients hide spoiler text.
+
+### Priority order
+
+1. Foundations: rename, CI and builds, push notifications.
+2. Reaction sorting, quick reactions, emoji pack.
+3. Keybinds.
+4. Themes and the graphical overhaul, including the system font and avatar quality.
+5. Translation.
+6. Muninn: Android first, then desktop.
+7. Go Secure, unless it jumps the queue as a fun Friday project.
+
+(Element Call is mostly already there; see item 6 above.)
+
+---
+
+## Repository and branching
+
+- **Upstream:** [krille-chan/fluffychat](https://github.com/krille-chan/fluffychat).
+  It's the original repository, AGPL-3.0, with default branch `main`. The old GitLab
+  home (`gitlab.com/famedly/fluffychat`) is legacy; ignore it.
+- **Our fork:** this repo, with remote `upstream` pointing to krille-chan/fluffychat.
+- **Branches:**
+  - `main` is an **exact mirror of upstream**. Never commit to it, so GitHub's
+    "Sync fork" always just works.
+  - `s-comm` is our work branch, and should be the GitHub default branch.
+  - Merge **upstream's release tags** into `s-comm` every week or two, not upstream's
+    `main`, so we only take tested releases. A 2.12.0 release candidate already
+    exists; base on 2.12.0 once it ships.
+  - Send general improvements (reaction sorting, quick reactions, keybinds) upstream as
+    PRs from separate branches based on `main`. That keeps our fork's changes small.
+- **Keep the internal Dart package name `fluffychat`.** Renaming it changes the import
+  line at the top of nearly every file, and every upstream merge then conflicts. Users
+  never see it.
+- **Don't fork the Matrix library** (famedly's matrix-dart-sdk, the `matrix` Dart
+  package) unless we have to. A one-line `pubspec.yaml` override can point at a fork
+  temporarily.
+- **GitHub Actions:** GitHub disables Actions in new forks by default. Before turning
+  them on, delete or rewrite upstream's workflows that build and publish FluffyChat's
+  own releases, then add our own build workflows.
+- **Code review:** three people producing changes with Claude can create a lot of code
+  quickly. Use small PRs, each reviewed by a second person.
+- **Licence:** s-comm must stay AGPL-3.0, with its source public, which a public GitHub
+  fork already is.
+
+---
+
+## Naming and identifiers
+
+Display "s-comm" (all lowercase, hyphenated) everywhere users see the name: app name,
+window title, launcher label, website, exe name. A few internal identifiers can't
+contain a hyphen:
+
+| Where | Rule | Use |
+|---|---|---|
+| Dart package name (`pubspec.yaml`) | lowercase and underscores only | keep `fluffychat` (see above) |
+| Android application ID / namespace | no hyphens | e.g. `top.ws42.scomm` |
+| Linux application ID (Wayland app ID and `.desktop` file) | hyphens allowed but discouraged | e.g. `top.ws42.SComm` |
+| Firebase / push app ID | must match the Android application ID | follows from that |
+| Login redirect URI scheme | hyphens are fine | e.g. `s-comm://`, which must differ from FluffyChat's |
+
+The Linux binary, the Windows exe, the web app and the display name all accept
+`s-comm` exactly.
+
+**Why the redirect scheme matters:** with single sign-on (such as rhysfuller.com
+login), the app opens a browser to log in. The browser then returns to the app through
+a link like `im.fluffychat://login?loginToken=…`. The OS opens whichever app claimed
+that scheme. If s-comm reused FluffyChat's scheme, the phone wouldn't know which app to
+open, and could finish your login in the wrong one.
+
+Give s-comm its **own Android application ID** too, so it installs alongside FluffyChat.
+
+---
+
+## Push notifications (Android)
+
+### Why Android needs a push gateway
+
+Android doesn't let apps keep a connection open in the background, so the app can't
+just listen to the homeserver. Instead:
+
+1. Synapse sees a message for you and checks your push rules.
+2. Synapse sends a small HTTPS request to the app's **push gateway**.
+3. The gateway asks **Firebase Cloud Messaging (FCM)** to wake the app, as a
+   high-priority message.
+4. The app wakes, fetches the event from ws42.top, decrypts it, and shows the
+   notification.
+
+Google only accepts wake-up requests from whoever holds the Firebase credentials for
+that specific app ID. FluffyChat's gateway can't wake s-comm, so we need our own.
+Web and desktop don't need any of this.
+
+### Plan
+
+- **Start with UnifiedPush.** FluffyChat already supports it, and it needs no Firebase
+  and no gateway of our own. Each user installs a distributor app such as ntfy, which
+  could also be self-hosted. It's less seamless: one extra app per person, and
+  aggressive battery savers sometimes kill the distributor.
+- **Later: Sygnal on our server plus FCM.** You need:
+  - a free Firebase project for s-comm;
+  - its service-account key, kept in sops;
+  - Sygnal behind nginx on ws42.top;
+  - the gateway URL built into s-comm.
+
+  Check whether nixpkgs has a ready Sygnal module or whether it needs a small one.
+
+### Expected behaviour with Sygnal
+
+- **Speed:** usually 1–3 s from send to notification. The Synapse → Sygnal hop is local
+  and takes milliseconds; most of the time is FCM delivery plus the app fetching and
+  decrypting.
+- **Which messages notify you:** decided by Synapse and the user's push rules, same as
+  today.
+- **Reliability:** FCM goes through Play Services, so it survives aggressive battery
+  savers.
+  - s-comm must **always show a notification when woken by a high-priority push**.
+    Otherwise Android lowers the app's priority. FluffyChat already does this.
+  - Phones without Google Play Services (e.g. GrapheneOS without sandboxed Play) need
+    UnifiedPush.
+- **Cleanup:** when someone uninstalls, FCM reports the token as dead, Sygnal tells
+  Synapse, and Synapse drops that pusher.
+- **Server cost:** negligible.
+  - Memory: one small Python process, probably a few tens of MB.
+  - CPU: zero while idle, milliseconds per push.
+  - Storage: none; Sygnal keeps no database.
+  - Network: a few hundred bytes per push.
+- **Privacy:** use the "event ID only" push format, so Google never sees message
+  content or sender names; the phone fetches the content from ws42.top itself. Running
+  Sygnal ourselves also takes the third-party gateway out of the path.
+- Element and FluffyChat users keep using their own apps' gateways; ours only serves
+  s-comm.
+
+---
+
+## Log in with rhysfuller.com (server-side, benefits every client)
+
+rhysfuller.com is a full OpenID Connect provider:
+
+- discovery document at `https://rhysfuller.com/o/.well-known/openid-configuration`;
+- code flow with PKCE, RS256-signed ID tokens, `openid profile email` scopes;
+- a `matrix_username` claim, as well as `preferred_username`, `name` and `email`.
+
+malleusite already uses it.
+
+**Plan:** add rhysfuller.com to Synapse as an OIDC provider (`oidc_providers`).
+
+- ws42.top's login page then offers "Continue with rhysfuller.com". Element Web,
+  Element Classic, FluffyChat and s-comm all support that kind of button.
+- Passwords keep working alongside it.
+- Element X support for this older style of login button is unverified; test it.
+
+**Existing accounts can be linked.** Synapse stores "rhysfuller.com subject X =
+@user:ws42.top", and later logins use that link. Two ways to set it up:
+
+1. **Automatic:** link whenever `matrix_username` matches an existing account. Only
+   safe if users **cannot freely edit** `matrix_username` on rhysfuller.com. Otherwise
+   anyone could claim someone else's account.
+2. **Manual (safest):** link each existing account once through Synapse's admin API,
+   using each person's permanent rhysfuller.com `sub`.
+
+**Before setting it up:**
+
+- Rhys registers a ws42.top client on rhysfuller.com, with redirect URI
+  `https://ws42.top/_synapse/client/oidc/callback`. That client's secret goes in sops.
+- Find out how `matrix_username` is set: can users edit it, or does Rhys verify it?
+- Decide who may get *new* accounts through SSO. Synapse creates accounts for SSO logins
+  without needing the registration token. Restrict it, e.g. to rhysfuller.com accounts
+  that have `matrix_username` set, or to an allow-list.
+
+---
+
+## Web hosting and domain plan
+
+| When | FluffyChat | s-comm | Element Web | `ws42.top` root |
+|---|---|---|---|---|
+| Now | `chat.ws42.top` | — | `ws42.top` | Element |
+| Soon | `chat.ws42.top` | `s-comm.ws42.top` | `ws42.top` **and** `element.ws42.top` | Element |
+| s-comm ready | `chat.ws42.top` (or redirect) | `s-comm.ws42.top` | `element.ws42.top` | **redirect → `s-comm.ws42.top`** |
+
+**Recommendation: give each client a permanent address, and make `ws42.top` a
+redirect.**
+
+- Browsers keep each site's login and encryption keys separately, per domain. Moving a
+  web client to a new domain means everyone using it in a browser logs in again.
+- Keep s-comm at `s-comm.ws42.top` permanently, and add `element.ws42.top` early,
+  alongside `ws42.top`. Switching the default is then a one-line nginx change that's
+  easy to undo, and nobody's client changes address again.
+- Phone and desktop apps aren't affected by any of this. The homeserver and all API
+  paths (`/_matrix`, `/.well-known`, `/_synapse`, `/_livekit`, `/_lk-jwt`) stay on
+  `ws42.top` no matter which web client is served at `/`.
+- Each new subdomain needs a DNS A record. The certificate is issued automatically
+  (ACME).
+
+**How bad is a move?** Measured 2026-12-16:
+
+- About 8 of our ~13 active people use Element Web at `ws42.top` (mostly Chrome or Brave
+  on Windows), so a move affects most of the group.
+- But every active user has encrypted-message backup turned on, with thousands of keys
+  stored. So nobody loses history: they log in again and verify the new session from
+  their phone (7 of the 8 have one) or with their recovery key.
+
+**Switch-day checklist:**
+
+1. Weeks before: announce `element.ws42.top` and encourage bookmarking it.
+2. Ask everyone to confirm they still have their recovery key or passphrase. This
+   matters most for anyone who only uses a browser.
+3. Switch `ws42.top` to redirect to s-comm.
+4. Afterwards, clear stale sessions from people's device lists (admin API).
+
+---
+
+## Background: the problems that started this
+
+- **Element X won't send in one room** for some users (an Element X Android send-queue
+  bug, most likely element-x-android#4560). Affected users moved to Element Classic,
+  which then causes the Jitsi problem.
+- **Custom emoji** don't show consistently across Element clients.
+- **Element Call sometimes falls back to Jitsi:** Element Classic (see above).
+- **Read receipts** sometimes go stale (chats show as unread after being read).
+- FluffyChat's desktop app was judged unpleasant to use. Web and desktop are the same
+  Flutter app, which is primarily built for phones. Our UI work should target that.
+
+## Open questions
+
+- How is `matrix_username` set on rhysfuller.com? (Decides account linking.)
+- Who may create new ws42.top accounts through SSO?
+- Enigma mode: how to handle non-letters?
+- Which translation engine (self-hosted LibreTranslate, an LLM, or on-device)?
+- Firebase project ownership and where the push gateway runs.
+- Release distribution for Android: GitHub releases, our own F-Droid repo, or both.
