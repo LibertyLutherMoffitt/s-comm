@@ -45,7 +45,13 @@ codebase.
   their `matrix_username` set. So the login screen should show the SSO button(s)
   *and* the password form, like Element does.
   - This is a general improvement: a good early PR to send upstream.
-
+- **ws42 login background.** Use `ws42.png`, the watermelon picture behind Element
+  Web's login on ws42.top, as the background of s-comm's login screen.
+  - Source: `modules/style/wallpapers/ws42.png` in the NixOS config repo (PNG,
+    1536×1024, 2.3 MB). Element serves it at `https://ws42.top/custom/welcome-bg`.
+  - Add it under `assets/` and declare it in `pubspec.yaml`. Convert it to WebP or a
+    good-quality JPEG first; 2.3 MB is heavy for the web build.
+  - Keep it in s-comm's own branding code, so upstream merges don't conflict.
 - **Sort reactions by count.** A few lines; a good first PR for learning the codebase.
   Also worth offering upstream.
 - **Customizable default (quick) reactions.** Store the list in Matrix *account data*
