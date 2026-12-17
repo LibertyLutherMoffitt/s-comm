@@ -61,6 +61,9 @@ codebase.
     FluffyChat user gets it then, with no code at all.
   - s-comm then only needs to turn that pack on by default.
   - Don't bake the images into the app, or every new emoji needs an app release.
+- **Element Call UI** fullscreen options (stream too), and individual sound control on the stream
+- **desktop/web** for friendly right click functionality instead of hold left click
+  - also the select messages mode much more intentional to inter, because it's visually annoying on web/desktop
 
 ### 3. Keybinds (desktop/web), medium
 
@@ -273,11 +276,7 @@ Web and desktop don't need any of this.
 
 ### Plan
 
-- **Start with UnifiedPush.** FluffyChat already supports it, and it needs no Firebase
-  and no gateway of our own. Each user installs a distributor app such as ntfy, which
-  could also be self-hosted. It's less seamless: one extra app per person, and
-  aggressive battery savers sometimes kill the distributor.
-- **Later: Sygnal on our server plus FCM.** You need:
+- **Sygnal on our server plus FCM.** You need:
   - a free Firebase project for s-comm;
   - its service-account key, kept in sops;
   - Sygnal behind nginx on ws42.top;
