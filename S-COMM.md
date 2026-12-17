@@ -32,6 +32,8 @@ codebase.
 - **Builds:** CI that produces a signed Android APK, Windows and Linux builds, and the
   web build.
 - **Android push notifications.** See [Push notifications](#push-notifications-android).
+  Include showing decrypted message text in notifications (see
+  [Show the actual message](#show-the-actual-message-not--new-message-in-fluffychat)).
   Without this, the Android app gets no notifications while it's in the background, so
   it can't come later.
 
@@ -283,6 +285,38 @@ Web and desktop don't need any of this.
   - the gateway URL built into s-comm.
 
   Check whether nixpkgs has a ready Sygnal module or whether it needs a small one.
+
+### Show the actual message, not "💬 New message in FluffyChat"
+
+Element X notifications show the message text; vanilla FluffyChat's often only say
+"💬 New message in FluffyChat / Open app to read messages". The cause is in
+`lib/utils/notifications/push_helper.dart`. On a push, FluffyChat fetches the event
+once (`getEventByPushNotification`) and falls back to the generic text when:
+
+1. **The event is still encrypted** (`event.type == EventTypes.Encrypted`). This is
+   the common case in encrypted rooms: the Megolm room key often reaches the device
+   moments *after* the push, and FluffyChat doesn't wait for it.
+2. **Anything throws or exceeds the 30 s budget** (network, Android throttling the
+   background work).
+
+Fix in s-comm (Element X does the equivalent):
+
+1. If the event is still encrypted, do a short one-shot sync (~5 s) so newly arrived
+   to-device room keys are processed, then retry decryption.
+2. If it's still undecryptable, fetch that single session key from the user's
+   server-side key backup (the Matrix SDK's key manager can load one key) and retry.
+3. Only then fall back to a generic notification, and still show the room name.
+
+Keep **lock-screen content visibility** a separate user setting. FluffyChat's `main`
+now hides notification content on the lock screen by default (commit 50c2876d9).
+That's a privacy choice, unrelated to the decryption problem above.
+
+This is a general improvement: a good PR to send upstream as well.
+
+Diagnose on a phone: a message in an *unencrypted* room (e.g. the ws42 Minecraft
+room) should show its text in FluffyChat. If it does and encrypted ones don't, it's
+case 1. Users can reduce case 2 by setting the app's Android battery usage to
+"Unrestricted".
 
 ### Expected behaviour with Sygnal
 
