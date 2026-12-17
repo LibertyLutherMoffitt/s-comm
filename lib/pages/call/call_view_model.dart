@@ -28,6 +28,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+const _screenShare = lk.VideoParameters(
+  dimensions: lk.VideoDimensionsPresets.h1080_169,
+  encoding: lk.VideoEncoding(maxBitrate: 8000 * 1000, maxFramerate: 60),
+);
+
+const _screenShareFallbacks = [
+  lk.VideoParameters(
+    dimensions: lk.VideoDimensionsPresets.h540_169,
+    encoding: lk.VideoEncoding(maxBitrate: 625 * 1000, maxFramerate: 15),
+  ),
+  lk.VideoParameters(
+    dimensions: lk.VideoDimensionsPresets.h1080_169,
+    encoding: lk.VideoEncoding(maxBitrate: 5000 * 1000, maxFramerate: 30),
+  ),
+];
+
 class CallViewModelState {
   lk.Room? room;
   lk.LocalVideoTrack? localVideoTrack;
@@ -227,6 +243,15 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         ),
         defaultScreenShareCaptureOptions: lk.ScreenShareCaptureOptions(
           useiOSBroadcastExtension: PlatformInfos.isIOS,
+          maxFrameRate: _screenShare.encoding!.maxFramerate.toDouble(),
+          params: _screenShare,
+        ),
+        // Screen share as 1080p60, with simulcast fallbacks of 1080p30 and
+        // 540p15 that the SFU switches viewers to when bandwidth or their
+        // tile size calls for it. LiveKit's default is 1080p15 alone.
+        defaultVideoPublishOptions: lk.VideoPublishOptions(
+          screenShareEncoding: _screenShare.encoding,
+          screenShareSimulcastLayers: _screenShareFallbacks,
         ),
         encryption: lk.E2EEOptions(keyProvider: baseKeyProvider),
       ),
