@@ -66,6 +66,9 @@ codebase.
 - **Element Call UI** fullscreen options (stream too), and individual sound control on the stream
 - **desktop/web** for friendly right click functionality instead of hold left click
   - also the select messages mode much more intentional to inter, because it's visually annoying on web/desktop
+- **encryption silliness and confusion**: 
+  - when I first send a message in a encrypted room with multiple room with multiple recipients on this client
+    it says my message is encrypted and can only be read by person x, despite everyone in the room being able to actually read it
 
 ### 3. Keybinds (desktop/web), medium
 
