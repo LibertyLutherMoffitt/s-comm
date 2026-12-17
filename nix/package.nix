@@ -9,6 +9,7 @@
   flutter,
   fetchzip,
   imagemagick,
+  libGL,
   webkitgtk_4_1,
   copyDesktopItems,
   makeDesktopItem,
@@ -101,6 +102,19 @@ flutter.buildFlutterApplication (
     ];
 
     env.CXXFLAGS = "-include cstdint";
+
+    # libwebrtc dlopen()s libGL.so.1 to import screen-share frames sent as
+    # DMA-BUFs. libglvnd isn't on NixOS's default library path, so without
+    # this its EGL importer fails to set up, but the stream still accepts
+    # DMA-BUFs (Wayland portals such as Jay's offer them) and libwebrtc
+    # dereferences the missing importer on the first frame: a SIGSEGV in
+    # EglDmaBuf::GetRenderDevice right after a window is picked.
+    extraWrapProgramArgs = [
+      "--prefix"
+      "LD_LIBRARY_PATH"
+      ":"
+      (lib.makeLibraryPath [ libGL ])
+    ];
 
     desktopItems = [
       (makeDesktopItem {
