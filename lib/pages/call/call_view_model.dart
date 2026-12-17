@@ -54,8 +54,19 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   lk.BaseKeyProvider? _keyProvider;
 
+  /// Completes once the LiveKit room exists. If setting up fails, joining
+  /// reports that error instead of running into a missing room.
+  late final Future<void> _setUp;
+  bool _closed = false, _disposed = false;
+
   CallViewModel({required this.room}) : super(CallViewModelState()) {
-    _init();
+    _setUp = _init();
+    _setUp.then((_) => _start()).catchError((Object e, StackTrace s) {
+      Logs().e('Unable to set up the call', e, s);
+      if (_disposed) return;
+      value.error = e;
+      notifyListeners();
+    });
   }
 
   void setFocusedTrack(String trackId) {
@@ -179,7 +190,13 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       _onCallEncryptionKeys,
     );
 
-    await WakelockPlus.enable();
+    try {
+      await WakelockPlus.enable();
+    } catch (e, s) {
+      // Optional. On Linux it needs the xdg-desktop-portal Inhibit interface,
+      // which some desktops (e.g. Jay, many wlroots setups) don't provide.
+      Logs().w('Unable to keep the screen awake during the call', e, s);
+    }
     await lk.LiveKitClient.initialize();
 
     // kHKDF matches the key derivation used by element-web's LiveKit JS SDK
@@ -253,7 +270,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     });
 
     liveKitRoom.addListener(notifyListeners);
+  }
 
+  /// Joins right away when answering a direct call, otherwise shows the
+  /// camera preview.
+  Future<void> _start() async {
     if (room.isDirectChat && room.hasActiveMatrixRtcCall) {
       await connect();
     } else {
@@ -338,7 +359,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   Future<void> connect() async {
     try {
       value.isLoading = true;
+      value.error = null;
+      _closed = false;
       notifyListeners();
+      await _setUp;
       final playWaitingSound =
           !room.hasActiveMatrixRtcCall && room.isDirectChat;
 
@@ -447,6 +471,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     } catch (e, s) {
       Logs().e('Error while connecting', e, s);
       value.error = e;
+      // Don't leave a membership behind that others would show as a
+      // participant waiting for media.
+      await _leaveCall().catchError((e, s) {
+        Logs().w('Unable to leave the call after failing to join', e, s);
+      });
       // Camera or microphone permission denied by the user.
       if (e is String && e.contains('NotAllowedError')) return;
       ErrorReporter(null, 'Unable to connect').onErrorCallback(e, s);
@@ -456,25 +485,36 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     }
   }
 
+  /// Ends our call membership, if there is one, so other clients don't keep
+  /// showing us as a participant waiting for media.
+  Future<void> _leaveCall() async {
+    _resendCallMemberState?.cancel();
+    final delayedLeave = _delayedLeave;
+    _delayedLeave = null;
+    if (delayedLeave == null && room.ownMatrixRtcMembership == null) return;
+    await room.leaveMatrixRtcCall(delayedLeave: delayedLeave);
+  }
+
   Future<void> close(BuildContext context) async {
+    _closed = true;
     _playLeaveSound();
     final liveKitRoom = value.room;
-    if (liveKitRoom != null) {
-      liveKitRoom.removeListener(notifyListeners);
-      await showFutureLoadingDialog(
-        context: context,
-        future: () async {
+    liveKitRoom?.removeListener(notifyListeners);
+    // Also runs when the LiveKit room was never created (setting up the
+    // call failed), so hanging up still leaves the call.
+    await showFutureLoadingDialog(
+      context: context,
+      future: () async {
+        if (liveKitRoom != null) {
           if (liveKitRoom.connectionState != lk.ConnectionState.disconnected) {
             await liveKitRoom.disconnect();
           }
           await liveKitRoom.dispose();
           value.room = null;
-          if (room.ownMatrixRtcMembership != null) {
-            await room.leaveMatrixRtcCall(delayedLeave: _delayedLeave);
-          }
-        },
-      );
-    }
+        }
+        await _leaveCall();
+      },
+    );
     if (context.mounted) {
       Matrix.of(context).activeCallRoomId.value = null;
     }
@@ -482,6 +522,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   @override
   void dispose() {
+    _disposed = true;
     _onCallEncryptionKeysSub?.cancel();
     _onCallMembersChanged?.cancel();
     _resendCallMemberState?.cancel();
@@ -499,9 +540,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         liveKitRoom.disconnect();
       }
       liveKitRoom.dispose();
-      if (room.ownMatrixRtcMembership != null) {
-        room.leaveMatrixRtcCall(delayedLeave: _delayedLeave);
-      }
+    }
+    if (!_closed) {
+      _leaveCall().catchError((e, s) {
+        Logs().w('Unable to leave the call', e, s);
+      });
     }
     _audioPlayer.dispose();
     WakelockPlus.disable();

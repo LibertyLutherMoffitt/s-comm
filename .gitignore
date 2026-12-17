@@ -210,3 +210,9 @@ test/vodozemac
 
 # Copied in by scripts/add-firebase-messaging.sh
 android/app/src/main/kotlin/chat/fluffy/fluffychat/FcmPushService.kt
+
+# Nix: the flake's lock file pins nixpkgs, so it is committed.
+!/flake.lock
+# `nix build` output link
+/result
+/result-*
