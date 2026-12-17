@@ -37,6 +37,15 @@ codebase.
 
 ### 2. Quick wins (easy)
 
+- **Offer password login alongside SSO.** FluffyChat's
+  `lib/utils/sign_in_flows/check_homeserver.dart` jumps straight to SSO whenever the
+  homeserver advertises `m.login.sso`, and only shows the username/password form when
+  it doesn't. ws42.top advertises both (rhysfuller.com SSO and passwords). Not
+  everyone on ws42.top has a rhysfuller.com account, though everyone who has one has
+  their `matrix_username` set. So the login screen should show the SSO button(s)
+  *and* the password form, like Element does.
+  - This is a general improvement: a good early PR to send upstream.
+
 - **Sort reactions by count.** A few lines; a good first PR for learning the codebase.
   Also worth offering upstream.
 - **Customizable default (quick) reactions.** Store the list in Matrix *account data*
@@ -299,6 +308,19 @@ Web and desktop don't need any of this.
 ---
 
 ## Log in with rhysfuller.com (server-side, benefits every client)
+
+**Status (2026-12-17):** live on ws42.top. Every existing account belongs either to
+someone with a rhysfuller.com account (whose `matrix_username` is set) or to someone
+without one. The second group keeps using passwords, so clients must keep offering
+password login (see Quick wins).
+
+- **Scopes:** `matrix_username` is only sent with the **`linked_accounts`** scope, so
+  Synapse requests `openid profile email linked_accounts`.
+- **Username mapping:** `matrix_username` (as `x`, `@x` or `@x:ws42.top`) links to the
+  existing account. Without one, the suggested name gets a `new-` prefix, so it can
+  never match, and so take over, an existing account. `confirm_localpart` then lets new
+  users pick any free name.
+- **New accounts:** open to anyone with a rhysfuller.com account.
 
 rhysfuller.com is a full OpenID Connect provider:
 
