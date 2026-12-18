@@ -67,6 +67,11 @@ stdenvNoCC.mkDerivation {
 
   propagatedBuildInputs = [ pulseaudio.dev ];
 
+  # Under Wayland, building the screen list opened a portal session of its
+  # own, so screen sharing asked the user to pick twice (on portals without
+  # restore tokens, such as Jay's). See the patch for details.
+  patches = [ ./flutter_webrtc-wayland-single-portal.patch ];
+
   # CMake skips the download when the zip path exists, and skips extracting
   # when third_party/libwebrtc exists.
   postPatch = ''

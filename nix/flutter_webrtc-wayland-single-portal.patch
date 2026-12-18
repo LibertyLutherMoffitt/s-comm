@@ -1,0 +1,74 @@
+--- a/common/cpp/src/flutter_screen_capture.cc	2026-12-17 19:32:24.585705150 -0500
++++ b/common/cpp/src/flutter_screen_capture.cc	2026-12-17 19:32:24.598631148 -0500
+@@ -4,7 +4,10 @@
+ #include "task_runner.h"
+ 
+ #include <chrono>
++#include <cstdlib>
++#include <cstring>
+ #include <stdexcept>
++#include <string>
+ 
+ #ifdef _WIN32
+ #ifndef NOMINMAX
+@@ -17,6 +20,50 @@
+ 
+ namespace {
+ 
++#ifdef __linux__
++// libwebrtc's screen media list starts a capturer as soon as it is created,
++// to enumerate sources. Under Wayland that capturer is the PipeWire one, so
++// creating the list opens an xdg-desktop-portal ScreenCast session and the
++// user gets a picker for it, and then a second picker when getDisplayMedia
++// starts the capturer that actually streams. Portals that honour restore
++// tokens skip the second picker; others (Jay's, for one) show both.
++//
++// The list doesn't need PipeWire: the source it yields is only handed back to
++// CreateDesktopCapturer, whose PipeWire capturer ignores the id and asks the
++// portal. libwebrtc picks PipeWire when XDG_SESSION_TYPE is "wayland", so
++// while the screen list is created, report "x11" and let it enumerate through
++// Xwayland. Only done when an X display is there to enumerate, since
++// libwebrtc does not survive an X11 capturer that fails to start.
++class ScopedNoWaylandScreenList {
++ public:
++  explicit ScopedNoWaylandScreenList(DesktopType type) {
++    if (type != DesktopType::kScreen) {
++      return;
++    }
++    const char* session = std::getenv("XDG_SESSION_TYPE");
++    const char* display = std::getenv("DISPLAY");
++    if (!session || std::strncmp(session, "wayland", 7) != 0 || !display ||
++        !*display) {
++      return;
++    }
++    saved_ = session;
++    active_ = setenv("XDG_SESSION_TYPE", "x11", 1) == 0;
++  }
++  ~ScopedNoWaylandScreenList() {
++    if (active_) {
++      setenv("XDG_SESSION_TYPE", saved_.c_str(), 1);
++    }
++  }
++  ScopedNoWaylandScreenList(const ScopedNoWaylandScreenList&) = delete;
++  ScopedNoWaylandScreenList& operator=(const ScopedNoWaylandScreenList&) =
++      delete;
++
++ private:
++  std::string saved_;
++  bool active_ = false;
++};
++#endif
++
+ // Waits, for a bounded time, until `capturer` holds the only reference left,
+ // so that the capturer is destroyed on the calling thread when this returns
+ // rather than on whichever thread happens to let go of it last. Callers move
+@@ -262,6 +309,9 @@
+     if (it != medialist_.end()) {
+       source_list = (*it).second;
+     } else {
++#ifdef __linux__
++      ScopedNoWaylandScreenList no_wayland(desktop_type);
++#endif
+       source_list = base_->desktop_device_->GetDesktopMediaList(desktop_type);
+       source_list->RegisterMediaListObserver(observer_proxy_);
+       medialist_[desktop_type] = source_list;
