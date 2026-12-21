@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# The s-comm logo (draft U1 from logo-drafts round ten): a black-rind
-# watermelon slice in a gold hexagon, thirteen gold rays rising from the cut,
-# three hexagonal gold stars in front of them.
+# The s-comm logo (draft U3 from logo-drafts round ten): a black-rind
+# watermelon slice in a gold hexagon, thirteen tapered gold beams rising from
+# the cut, and three hexagonal gold stars, each set on a beam.
 #
 # Writes the master SVGs next to this script, then renders every platform icon
 # from them (Android, web, Windows, Linux, the in-app logos).
@@ -50,13 +50,27 @@ def seed_path(x, y, ang, s, fill):
     return f'<path d="{d}" fill="{fill}" transform="translate({f(x)} {f(y)}) rotate({f(ang)})"/>'
 
 
+STEP = 180 / (RAYS + 1)  # the middle beam stands straight up
+
+
 def ray_angles():
-    step = 180 / (RAYS + 1)  # the middle ray stands straight up
-    return [-180 + step * k for k in range(1, RAYS + 1)]
+    return [-180 + STEP * k for k in range(1, RAYS + 1)]
 
 
-STARS = [(CX - 34, SY - 46), (CX, SY - 46), (CX + 34, SY - 46)]
-STAR, HALO = 8, 4.5
+def beams(fill, half_w, opacity=1):
+    b = ""
+    for a in ray_angles():
+        l, r = math.radians(a - half_w), math.radians(a + half_w)
+        b += poly([(CX, SY), (CX + 110 * math.cos(l), SY + 110 * math.sin(l)),
+                   (CX + 110 * math.cos(r), SY + 110 * math.sin(r))], fill,
+                  f' fill-opacity="{opacity}"' if opacity != 1 else "")
+    return b
+
+
+# the stars ride the middle beam and the third beam either side of it
+STARS = [(CX + 54 * math.cos(math.radians(-90 + d * 3 * STEP)),
+          SY + 54 * math.sin(math.radians(-90 + d * 3 * STEP))) for d in (-1, 0, 1)]
+STAR, HALO = 8.5, 4.5
 FLESH = R - 16
 SEEDS = [(60, .5), (90, .62), (120, .5)]
 
@@ -85,12 +99,7 @@ def mark():
     """The hexagon and everything in it, in colour, on a transparent ground."""
     b = poly(hexp(CX, CY, FRAME_R), "url(#gold)")
     b += poly(hexp(CX, CY, FRAME_R - FRAME_EDGE), "url(#onyx)")
-    b += '<g clip-path="url(#inside)">'
-    for a in ray_angles():
-        x2, y2 = CX + 96 * math.cos(math.radians(a)), SY + 96 * math.sin(math.radians(a))
-        b += (f'<line x1="{CX}" y1="{SY}" x2="{f(x2)}" y2="{f(y2)}" stroke="url(#gold)" '
-              f'stroke-width="2.8" stroke-linecap="round"/>')
-    b += "</g>"
+    b += f'<g clip-path="url(#inside)">{beams("url(#gold)", 3.2, 0.72)}</g>'
     for (x, y) in STARS:
         b += poly(hexp(x, y, STAR + HALO), "#070508") + poly(hexp(x, y, STAR), "url(#gold)")
     b += f'<path d="{semicircle(R)}" fill="#020102" stroke="url(#gold)" stroke-width="3"/>'
@@ -107,12 +116,8 @@ def mark():
 def mono_mask():
     """The mark as one colour: white is ink, black is a gap."""
     b = poly(hexp(CX, CY, FRAME_R), "#fff") + poly(hexp(CX, CY, FRAME_R - FRAME_EDGE), "#000")
-    b += '<g clip-path="url(#inside)">'
-    for a in ray_angles():
-        x2, y2 = CX + 96 * math.cos(math.radians(a)), SY + 96 * math.sin(math.radians(a))
-        b += (f'<line x1="{CX}" y1="{SY}" x2="{f(x2)}" y2="{f(y2)}" stroke="#fff" '
-              f'stroke-width="4" stroke-linecap="round"/>')
-    b += "</g>"
+    # narrower than in colour, so the gaps survive at notification sizes
+    b += f'<g clip-path="url(#inside)">{beams("#fff", 2.6)}</g>'
     for (x, y) in STARS:
         b += poly(hexp(x, y, STAR + HALO), "#000") + poly(hexp(x, y, STAR + 1), "#fff")
     # the rind is the gap between a solid rim and the flesh

@@ -35,7 +35,7 @@ system font), sharper avatars, call fullscreen and per-person volume, Sygnal
 payload fixes, in-app video playback on desktop and web.
 
 App icon: s-comm's own (a black-rind watermelon slice in a gold hexagon, thirteen
-rays, three hexagon stars), drawn and rendered for every platform by
+beams, three hexagon stars set on them), drawn and rendered for every platform by
 `assets/s-comm/logo/build_icons.py`; the drafts are in `assets/s-comm/logo-drafts/`.
 
 Still open: FluffyChat in
