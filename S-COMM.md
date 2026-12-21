@@ -378,7 +378,36 @@ Web and desktop don't need any of this.
   - Sygnal behind nginx on ws42.top;
   - the gateway URL built into s-comm.
 
-  Check whether nixpkgs has a ready Sygnal module or whether it needs a small one.
+### Status (2026-12-21)
+
+- **Server: ready, waiting for the key.** nixpkgs has no Sygnal, so malleum/nixos
+  builds it (`modules/services/sygnal.nix`, tag `sygnal` on minimus). It answers at
+  `https://ws42.top/_matrix/push/v1/notify` for app IDs `top.ws42.scomm.*`, FCM v1,
+  reading the service-account key from `modules/secrets/sygnal.yaml`. Until that
+  file exists the module only prints a warning.
+- **App: gateway wired.** `pushNotificationsGatewayUrl` now defaults to our gateway,
+  and `AppConfig.pushNotificationsAppId` is `top.ws42.scomm` (pushers register as
+  `top.ws42.scomm.<device ID>`; format stays `event_id_only`).
+- **Blocked on the rename.** The Firebase Android app's package name must equal the
+  Android application ID, which is still `chat.fluffy.fluffychat`. FCM only works in a
+  build whose application ID is `top.ws42.scomm`. The rename also has to move
+  `scripts/add-firebase-messaging.sh`'s target, which copies `FcmPushService.kt` into
+  `android/app/src/main/kotlin/chat/fluffy/fluffychat/`.
+
+### Firebase setup (once)
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project
+   for s-comm and add an **Android app** with package name `top.ws42.scomm`.
+2. **Server key** (Project settings > Service accounts > Generate new private key).
+   From the nixos repo root:
+   `modules/secrets/add-sygnal-key.sh ~/Downloads/<project>-firebase-adminsdk-<id>.json`
+   encrypts it into sops and shreds the download. Then `nh os switch` on minimus.
+3. **App config:** download `google-services.json` for that Android app. It isn't a
+   secret, but upstream keeps it out of git (`.gitignore`), so:
+   - local builds: put it at `android/app/google-services.json` and run
+     `scripts/add-firebase-messaging.sh` before `flutter build apk`;
+   - CI: the release workflows read it base64-encoded from the `GOOGLE_SERVICES_JSON`
+     repository secret (`base64 -w0 google-services.json`).
 
 ### Show the actual message, not "💬 New message in FluffyChat"
 

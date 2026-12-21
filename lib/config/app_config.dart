@@ -18,7 +18,9 @@ abstract class AppConfig {
   static const String deepLinkPrefix = 'im.fluffychat://chat/';
   static const String schemePrefix = 'matrix:';
   static const String pushNotificationsChannelId = 'fluffychat_push';
-  static const String pushNotificationsAppId = 'chat.fluffy.fluffychat';
+  // Pushers register as `<this>.<device ID>`; our Sygnal serves
+  // `top.ws42.scomm.*`. Must match the Firebase Android app's package name.
+  static const String pushNotificationsAppId = 'top.ws42.scomm';
   static const double borderRadius = 18.0;
   static const double spaceBorderRadius = 11.0;
   static const double columnWidth = 360.0;
