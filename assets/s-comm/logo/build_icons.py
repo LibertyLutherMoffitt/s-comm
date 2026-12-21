@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# The s-comm logo (draft U3 from logo-drafts round ten): a black-rind
+# The s-comm logo (draft U3 of the logo rounds on the branding branch): a black-rind
 # watermelon slice in a gold hexagon, thirteen tapered gold beams rising from
 # the cut, and three hexagonal gold stars, each set on a beam.
 #

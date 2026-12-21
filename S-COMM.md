@@ -40,7 +40,8 @@ lib/s_comm/settings_sync.dart).
 
 App icon: s-comm's own (a black-rind watermelon slice in a gold hexagon, thirteen
 beams, three hexagon stars set on them), drawn and rendered for every platform by
-`assets/s-comm/logo/build_icons.py`; the drafts are in `assets/s-comm/logo-drafts/`.
+`assets/s-comm/logo/build_icons.py`. The drafts are in the history of the
+`branding` branch (commit fa72f59).
 
 Still open: FluffyChat in
 translated strings, auto-translation, notification hooks, Muninn, Go Secure.
