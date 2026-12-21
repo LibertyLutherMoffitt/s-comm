@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
+import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,8 +84,20 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
           }
         }
       }
+      // Best matches first: the emoji the shortcode names (":heart:" is ❤️),
+      // then those with a keyword equal to the search.
+      final exact = query.trim().toLowerCase();
+      final named = SCommShortcodes.emojiFor(exact.replaceAll(' ', '_'));
+      int rank(Emoji e) => e.emoji == named
+          ? 0
+          : e.keywords.any((k) => k.trim().toLowerCase() == exact)
+          ? 1
+          : 2;
+      final ranked = [
+        for (var r = 0; r < 3; r++) ...results.where((e) => rank(e) == r),
+      ];
       if (mounted && _search.text == query) {
-        setState(() => _results = results);
+        setState(() => _results = ranked);
       }
     });
   }

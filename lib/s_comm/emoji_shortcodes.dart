@@ -22,6 +22,22 @@ abstract final class SCommShortcodes {
   static final _reaction = RegExp(r'^\+(?::([a-z0-9_+\-]+):|(\S+))$');
 
   static Map<String, String>? _byKeyword;
+  static Set<String>? _allEmoji;
+
+  /// Whether [text] is one emoji from the picker's set. Skin tones and the
+  /// emoji variation selector don't matter.
+  static bool isEmoji(String text) {
+    final all = _allEmoji ??= {
+      for (final category in getDefaultEmojiLocale(const Locale('en')))
+        for (final emoji in category.emoji) _plain(emoji.emoji),
+    };
+    return all.contains(_plain(text));
+  }
+
+  static String _plain(String emoji) => emoji.replaceAll(
+    RegExp('[\u{1F3FB}-\u{1F3FF}\u{FE0F}]', unicode: true),
+    '',
+  );
 
   /// The emoji for [name] (no colons): the shortcode list first, then an
   /// emoji whose description has [name] as a whole keyword.
@@ -90,10 +106,8 @@ abstract final class SCommShortcodes {
     final name = match[1];
     if (name != null) return emoteFor(room, name) ?? emojiFor(name);
     final raw = match[2]!;
-    // Only a single emoji, so "+1" and "+50%" still send as text.
-    if (raw.characters.length != 1 || raw.runes.every((r) => r < 0x80)) {
-      return null;
-    }
+    // Only a single emoji, so "+1", "+€" and "+é" still send as text.
+    if (!isEmoji(raw)) return null;
     return raw;
   }
 }
