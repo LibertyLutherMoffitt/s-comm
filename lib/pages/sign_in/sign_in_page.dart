@@ -8,6 +8,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/sign_in/view_model/model/public_homeserver_data.dart';
 import 'package:fluffychat/pages/sign_in/view_model/sign_in_view_model.dart';
+import 'package:fluffychat/s_comm/branding.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/sign_in_flows/check_homeserver.dart';
 import 'package:fluffychat/widgets/layouts/login_scaffold.dart';
@@ -22,7 +23,7 @@ class SignInPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = SCommLoginTheme.of(context); // s-comm: always dark
     return ViewModelBuilder(
       create: () => SignInViewModel(Matrix.of(context), signUp: signUp),
       builder: (context, viewModel, _) {
@@ -38,8 +39,6 @@ class SignInPage extends StatelessWidget {
                         viewModel.setLoginLoading(AsyncSnapshot.nothing()),
                   )
                 : BackButton(onPressed: Navigator.of(context).pop),
-            backgroundColor: theme.colorScheme.surface,
-            surfaceTintColor: theme.colorScheme.surface,
             scrolledUnderElevation: 0,
             centerTitle: true,
             title: Text(

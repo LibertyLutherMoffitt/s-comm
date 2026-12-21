@@ -27,24 +27,25 @@ class SCommLoginTheme extends StatelessWidget {
   final Widget child;
   const SCommLoginTheme({super.key, required this.child});
 
-  @override
-  Widget build(BuildContext context) {
+  /// The theme itself, for pages that pick colours above the `LoginScaffold`
+  /// they return, where `Theme.of` is still the app's own theme.
+  static ThemeData of(BuildContext context) {
     final dark = FluffyThemes.buildTheme(
       context,
       Brightness.dark,
       ThemeController.of(context).primaryColor,
     );
-    return Theme(
-      data: dark.copyWith(
-        scaffoldBackgroundColor: Colors.transparent,
-        appBarTheme: dark.appBarTheme.copyWith(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-        ),
+    return dark.copyWith(
+      scaffoldBackgroundColor: Colors.transparent,
+      appBarTheme: dark.appBarTheme.copyWith(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
       ),
-      child: child,
     );
   }
+
+  @override
+  Widget build(BuildContext context) => Theme(data: of(context), child: child);
 }
 
 /// FluffyChat's "Support FluffyChat" menu item is hidden in s-comm. A getter,
