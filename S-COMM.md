@@ -380,11 +380,11 @@ Web and desktop don't need any of this.
 
 ### Status (2026-12-21)
 
-- **Server: ready, waiting for the key.** nixpkgs has no Sygnal, so malleum/nixos
-  builds it (`modules/services/sygnal.nix`, tag `sygnal` on minimus). It answers at
-  `https://ws42.top/_matrix/push/v1/notify` for app IDs `top.ws42.scomm.*`, FCM v1,
-  reading the service-account key from `modules/secrets/sygnal.yaml`. Until that
-  file exists the module only prints a warning.
+- **Server: done, live after `nh os switch` on minimus.** nixpkgs has no Sygnal, so
+  malleum/nixos builds it (`modules/services/sygnal.nix`, tag `sygnal` on minimus).
+  It answers at `https://ws42.top/_matrix/push/v1/notify` for app IDs
+  `top.ws42.scomm.*`, FCM v1, with the service-account key in
+  `modules/secrets/sygnal.yaml` (edit with `sops`).
 - **App: done.** The Android application ID and namespace are `top.ws42.scomm`
   (Kotlin sources under `android/app/src/main/kotlin/top/ws42/scomm/`), and the
   Firebase project is `fir-comm-3d306`, whose `android/app/google-services.json` is
@@ -406,11 +406,8 @@ switch to `top.ws42.scomm.auth` together with a ws42.top website.
 ### Firebase setup (once)
 
 1. Done: Firebase project `fir-comm-3d306` with Android app `top.ws42.scomm`.
-2. **Server key** (Project settings > Service accounts > Generate new private key).
-   From the nixos repo root:
-   `modules/secrets/add-sygnal-key.sh ~/Downloads/<project>-firebase-adminsdk-<id>.json`
-   encrypts it into sops and shreds the download. Commit, then `nh os switch` on
-   minimus.
+2. Done: the service-account key is in sops (`modules/secrets/sygnal.yaml` in
+   malleum/nixos, key `fcm_service_account`).
 3. Done: `google-services.json` is in `android/app/`. If Firebase ever reissues it,
    replace that file.
 
@@ -526,11 +523,14 @@ malleusite already uses it.
 
 ## Web hosting and domain plan
 
-| When | FluffyChat | s-comm | Element Web | `ws42.top` root |
-|---|---|---|---|---|
-| Now | `chat.ws42.top` | — | `ws42.top` | Element |
-| Soon | `chat.ws42.top` | `s-comm.ws42.top` | `ws42.top` **and** `element.ws42.top` | Element |
-| s-comm ready | `chat.ws42.top` (or redirect) | `s-comm.ws42.top` | `element.ws42.top` | **redirect → `s-comm.ws42.top`** |
+| When | s-comm | Element Web | `ws42.top` root |
+|---|---|---|---|
+| Now | `s-comm.ws42.top` | `ws42.top` | Element |
+| Soon | `s-comm.ws42.top` | `ws42.top` **and** `element.ws42.top` | Element |
+| s-comm ready | `s-comm.ws42.top` | `element.ws42.top` | **redirect → `s-comm.ws42.top`** |
+
+FluffyChat Web at `chat.ws42.top` was dropped on 2026-12-21: users get s-comm or
+Element on the web.
 
 **Recommendation: give each client a permanent address, and make `ws42.top` a
 redirect.**
