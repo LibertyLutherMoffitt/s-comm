@@ -12,7 +12,6 @@ import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/room_status_extension.dart';
 import 'package:fluffychat/widgets/hover_builder.dart';
 import 'package:fluffychat/widgets/typing_animation.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -86,8 +85,8 @@ class ChatListItem extends StatelessWidget {
                       HapticFeedback.heavyImpact();
                       onLongPress.call(context, details.globalPosition);
                     },
-              // Web context menu conflicts with native one
-              onSecondaryTapDown: kIsWeb || onLongPress == null
+              // s-comm turns the browser's menu off, so web gets it too.
+              onSecondaryTapDown: onLongPress == null
                   ? null
                   : (details) =>
                         onLongPress.call(context, details.globalPosition),

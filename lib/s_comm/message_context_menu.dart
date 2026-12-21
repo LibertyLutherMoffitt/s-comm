@@ -1,0 +1,266 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/chat/chat.dart';
+import 'package:fluffychat/s_comm/quick_reactions.dart';
+import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
+/// The right-click menu for a message on desktop and web: the quick
+/// reactions, then the actions the select mode's app bar offers.
+Future<void> showMessageContextMenu(
+  BuildContext context,
+  ChatController controller,
+  Event event,
+  Offset position,
+) async {
+  if (event.redacted) return;
+  final l10n = L10n.of(context);
+
+  // The actions below work on the selection, so select just this message.
+  final previousSelection = List.of(controller.selectedEvents);
+  controller.selectedEvents
+    ..clear()
+    ..add(event);
+  final canEdit = controller.canEditSelectedEvents;
+  final canRedact = controller.canRedactSelectedEvents;
+  final canPin = controller.canPinSelectedEvents;
+  final canSave = controller.canSaveSelectedEvent;
+  final isPinned = controller.room.pinnedEventIds.contains(event.eventId);
+  final canThread =
+      controller.activeThreadId == null &&
+      controller.room.canSendDefaultMessages;
+  final canReact =
+      event.status.isSent && controller.room.canSendDefaultMessages;
+  final ownReactions = event
+      .aggregatedEvents(controller.timeline!, RelationshipTypes.reaction)
+      .where((e) => e.senderId == e.room.client.userID)
+      .map((e) => e.content.tryGetMap<String, Object?>('m.relates_to')?['key'])
+      .toSet();
+
+  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+  final action = await showMenu<_Action>(
+    context: context,
+    position: RelativeRect.fromRect(
+      position & const Size(1, 1),
+      Offset.zero & overlay.size,
+    ),
+    items: [
+      if (canReact)
+        _ReactionsMenuEntry(
+          reactions: controller.room.client.quickReactions,
+          alreadyReacted: ownReactions,
+          onReact: (emoji) => event.room.sendReaction(event.eventId, emoji),
+        ),
+      if (canReact) const PopupMenuDivider(),
+      if (controller.room.canSendDefaultMessages)
+        _item(_Action.reply, Icons.reply_outlined, l10n.reply, 'R'),
+      if (canThread)
+        _item(_Action.thread, Icons.message_outlined, l10n.replyInThread),
+      if (canEdit) _item(_Action.edit, Icons.edit_outlined, l10n.edit, 'E'),
+      if (canReact)
+        _item(
+          _Action.react,
+          Icons.add_reaction_outlined,
+          l10n.customReaction,
+          '=',
+        ),
+      _item(_Action.copy, Icons.copy_outlined, l10n.copyToClipboard),
+      _item(_Action.forward, Icons.forward_outlined, l10n.forward),
+      if (canPin)
+        _item(
+          _Action.pin,
+          Icons.push_pin_outlined,
+          isPinned ? l10n.unpin : l10n.pinMessage,
+        ),
+      if (canSave)
+        _item(_Action.save, Icons.download_outlined, l10n.downloadFile),
+      _item(_Action.select, Icons.check_circle_outline, l10n.select),
+      _item(_Action.info, Icons.info_outlined, l10n.messageInfo),
+      if (canRedact)
+        _item(
+          _Action.redact,
+          Icons.delete_outlined,
+          l10n.redactMessage,
+          null,
+          Theme.of(context).colorScheme.error,
+        ),
+    ],
+  );
+
+  if (!controller.mounted) return;
+  if (action == null) {
+    controller.selectedEvents
+      ..clear()
+      ..addAll(previousSelection);
+    controller.refreshSelection();
+    return;
+  }
+  switch (action) {
+    case _Action.reply:
+      controller.replyAction(replyTo: event);
+    case _Action.thread:
+      controller.clearSelectedEvents();
+      controller.enterThread(event.eventId);
+    case _Action.edit:
+      controller.editSelectedEventAction();
+    case _Action.react:
+      controller.clearSelectedEvents();
+      if (!context.mounted) return;
+      final emoji = await pickEmoji(context);
+      if (emoji != null) await event.room.sendReaction(event.eventId, emoji);
+    case _Action.copy:
+      controller.copyEventsAction();
+    case _Action.forward:
+      await controller.forwardEventsAction();
+    case _Action.pin:
+      controller.pinEvent();
+      controller.clearSelectedEvents();
+    case _Action.save:
+      controller.saveSelectedEvent(controller.context);
+      controller.clearSelectedEvents();
+    case _Action.select:
+      // Entering select mode on purpose: keep the message selected.
+      controller.refreshSelection();
+    case _Action.info:
+      controller.clearSelectedEvents();
+      controller.showEventInfo(event);
+    case _Action.redact:
+      await controller.redactEventsAction();
+      controller.clearSelectedEvents();
+  }
+}
+
+enum _Action {
+  reply,
+  thread,
+  edit,
+  react,
+  copy,
+  forward,
+  pin,
+  save,
+  select,
+  info,
+  redact,
+}
+
+PopupMenuItem<_Action> _item(
+  _Action value,
+  IconData icon,
+  String label, [
+  String? shortcut,
+  Color? color,
+]) => PopupMenuItem<_Action>(
+  value: value,
+  child: Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, color: color),
+      const SizedBox(width: 12),
+      Text(label, style: color == null ? null : TextStyle(color: color)),
+      if (shortcut != null) ...[
+        const SizedBox(width: 24),
+        Opacity(opacity: 0.5, child: Text(shortcut)),
+      ],
+    ],
+  ),
+);
+
+class _ReactionsMenuEntry extends PopupMenuEntry<_Action> {
+  final List<String> reactions;
+  final Set<Object?> alreadyReacted;
+  final void Function(String emoji) onReact;
+
+  const _ReactionsMenuEntry({
+    required this.reactions,
+    required this.alreadyReacted,
+    required this.onReact,
+  });
+
+  @override
+  double get height => 48;
+
+  @override
+  bool represents(_Action? value) => false;
+
+  @override
+  State<_ReactionsMenuEntry> createState() => _ReactionsMenuEntryState();
+}
+
+class _ReactionsMenuEntryState extends State<_ReactionsMenuEntry> {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final emoji in widget.reactions)
+            IconButton(
+              onPressed: widget.alreadyReacted.contains(emoji)
+                  ? null
+                  : () {
+                      widget.onReact(emoji);
+                      Navigator.of(context).pop();
+                    },
+              icon: Opacity(
+                opacity: widget.alreadyReacted.contains(emoji) ? 0.33 : 1,
+                child: Text(emoji, style: const TextStyle(fontSize: 20)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Whether the pointer is a mouse rather than a finger: desktop and web.
+bool get _usesMouse => !PlatformInfos.isMobile;
+
+/// On desktop and web a plain click no longer selects a message, so select
+/// mode only starts on purpose: Ctrl- or Shift-click, or Select in the
+/// right-click menu. Once something is selected, clicks toggle as before.
+void sCommOnSelectMessage(ChatController controller, Event event) {
+  if (_usesMouse &&
+      controller.selectedEvents.isEmpty &&
+      !HardwareKeyboard.instance.isControlPressed &&
+      !HardwareKeyboard.instance.isMetaPressed &&
+      !HardwareKeyboard.instance.isShiftPressed) {
+    return;
+  }
+  controller.onSelectMessage(event);
+}
+
+/// Opens [showMessageContextMenu] on right-click (desktop and web).
+class SCommMessageGestures extends StatelessWidget {
+  final ChatController controller;
+  final Event event;
+  final Widget child;
+
+  const SCommMessageGestures({
+    super.key,
+    required this.controller,
+    required this.event,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_usesMouse) return child;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapUp: (details) => showMessageContextMenu(
+        context,
+        controller,
+        event,
+        details.globalPosition,
+      ),
+      child: child,
+    );
+  }
+}

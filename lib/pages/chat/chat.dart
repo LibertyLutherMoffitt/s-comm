@@ -1432,6 +1432,9 @@ class ChatController extends State<ChatPageWithRoom>
       );
   }
 
+  /// s-comm: rebuild after code outside this class changed [selectedEvents].
+  void refreshSelection() => setState(() {});
+
   void clearSelectedEvents() => setState(() {
     selectedEvents.clear();
     showEmojiPicker = false;

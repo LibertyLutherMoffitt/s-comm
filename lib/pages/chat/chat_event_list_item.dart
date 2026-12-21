@@ -8,6 +8,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/events/message.dart';
+import 'package:fluffychat/s_comm/message_context_menu.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
@@ -94,43 +95,48 @@ class ChatEventListItem extends StatelessWidget {
                 ),
               ),
             ),
-          Message(
-            event,
-            bigEmojis: controller.bigEmojis,
-            animateIn: animateIn,
-            onSwipe: () => controller.replyAction(replyTo: event),
-            onInfoTab: controller.showEventInfo,
-            onMention: () => controller.sendController.text +=
-                '${event.senderFromMemoryOrFallback.mention} ',
-            highlightMarker: controller.scrollToEventIdMarker == event.eventId,
-            onSelect: controller.onSelectMessage,
-            scrollToEventId: controller.scrollToEventId,
-            longPressSelect: controller.selectedEvents.isNotEmpty,
-            selected: controller.selectedEvents.any(
-              (e) => e.eventId == event.eventId,
+          SCommMessageGestures(
+            controller: controller,
+            event: event,
+            child: Message(
+              event,
+              bigEmojis: controller.bigEmojis,
+              animateIn: animateIn,
+              onSwipe: () => controller.replyAction(replyTo: event),
+              onInfoTab: controller.showEventInfo,
+              onMention: () => controller.sendController.text +=
+                  '${event.senderFromMemoryOrFallback.mention} ',
+              highlightMarker:
+                  controller.scrollToEventIdMarker == event.eventId,
+              onSelect: (event) => sCommOnSelectMessage(controller, event),
+              scrollToEventId: controller.scrollToEventId,
+              longPressSelect: controller.selectedEvents.isNotEmpty,
+              selected: controller.selectedEvents.any(
+                (e) => e.eventId == event.eventId,
+              ),
+              singleSelected:
+                  controller.selectedEvents.singleOrNull?.eventId ==
+                  event.eventId,
+              onEdit: controller.editSelectedEventAction,
+              timeline: timeline,
+              displayReadMarker:
+                  i > 0 && controller.readMarkerEventId == event.eventId,
+              nextEvent: nextEvent,
+              previousEvent: previousEvent,
+              wallpaperMode: hasWallpaper,
+              scrollController: controller.scrollController,
+              colors: colors,
+              isCollapsed: isCollapsed,
+              enterThread: controller.activeThreadId == null
+                  ? controller.enterThread
+                  : null,
+              onExpand: canExpand
+                  ? () => controller.expandEventsFrom(
+                      event,
+                      !controller.expandedEventIds.contains(event.eventId),
+                    )
+                  : null,
             ),
-            singleSelected:
-                controller.selectedEvents.singleOrNull?.eventId ==
-                event.eventId,
-            onEdit: controller.editSelectedEventAction,
-            timeline: timeline,
-            displayReadMarker:
-                i > 0 && controller.readMarkerEventId == event.eventId,
-            nextEvent: nextEvent,
-            previousEvent: previousEvent,
-            wallpaperMode: hasWallpaper,
-            scrollController: controller.scrollController,
-            colors: colors,
-            isCollapsed: isCollapsed,
-            enterThread: controller.activeThreadId == null
-                ? controller.enterThread
-                : null,
-            onExpand: canExpand
-                ? () => controller.expandEventsFrom(
-                    event,
-                    !controller.expandedEventIds.contains(event.eventId),
-                  )
-                : null,
           ),
         ],
       ),
