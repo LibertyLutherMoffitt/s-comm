@@ -25,7 +25,7 @@ class EmptyPage extends StatelessWidget {
       body: Container(
         alignment: Alignment.center,
         child: Image.asset(
-          'assets/logo/mini/logo_mono_mini.png',
+          'assets/s-comm/logo_mono.png', // s-comm: our logo
           color: theme.colorScheme.surfaceContainerHigh,
           width: width,
           height: width,

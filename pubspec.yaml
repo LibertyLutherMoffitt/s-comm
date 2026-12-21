@@ -119,10 +119,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
-    # s-comm: only the CC BY logos. The mascot and banner are FluffyChat's
-    # own artwork, all rights reserved, so builds must not ship them.
-    - assets/logo/mini/logo_mini.png
-    - assets/logo/mini/logo_mono_mini.png
+    # s-comm: none of assets/logo/. The mascot and banner are FluffyChat's
+    # own artwork, all rights reserved, and our logo is in assets/s-comm/.
     - assets/sounds/
     - assets/s-comm/
     - assets/vodozemac/0.10.0/
@@ -151,12 +149,14 @@ hooks:
     sqlite3:
       source: sqlcipher
 
+# s-comm: our logo. assets/s-comm/logo/build_icons.py renders every icon
+# itself; this only keeps flutter_launcher_icons pointing at the same art.
 flutter_launcher_icons:
-  image_path: assets/logo/img/logo.png
+  image_path: assets/s-comm/logo/png/s-comm-mark-1024.png
   android: true
-  adaptive_icon_foreground: assets/logo/img/logo_foreground.png
-  adaptive_icon_background: assets/logo/img/logo_background.png
-  adaptive_icon_monochrome: assets/logo/img/logo_mono.png
+  adaptive_icon_foreground: assets/s-comm/logo/png/s-comm-adaptive-foreground-1024.png
+  adaptive_icon_background: assets/s-comm/logo/png/s-comm-adaptive-background-1024.png
+  adaptive_icon_monochrome: assets/s-comm/logo/png/s-comm-adaptive-monochrome-1024.png
   ios: true
   macos:
     generate: true
@@ -164,9 +164,9 @@ flutter_launcher_icons:
     generate: true
   web:
     generate: true
-    image_path: assets/logo/img/logo_standalone.png
-    background_color: "#FFFFFF"
-    theme_color: "#41a2bc"
+    image_path: assets/s-comm/logo/png/s-comm-mark-1024.png
+    background_color: "#120A16"
+    theme_color: "#120A16"
 
 # Guidelines for adding a dependency override:
 # 1. Don't do it if you can avoid it or fix it upstream in a manageable time
