@@ -18,6 +18,13 @@ homeserver you sign in to, such as ws42.top. That server's own privacy policy
 covers what it keeps. In encrypted chats, the server only stores the
 encrypted messages and can't read them.
 
+s-comm keeps your look and chat settings (theme, colours, message style,
+typing and read receipt choices, favourite emojis, vim mode and macros) in
+your account data on that homeserver, so all your s-comm apps match. Account
+data isn't end-to-end encrypted, so the server's admins can read it. Nothing
+secret goes there: push tokens, encryption choices, sign-in details and what
+your lock screen shows stay on each device.
+
 ## Push notifications
 
 - **Android with Google Play services:** when a message arrives, your
