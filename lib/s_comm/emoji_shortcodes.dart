@@ -2,7 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
+import 'package:fluffychat/s_comm/emoji_names.dart';
 import 'package:fluffychat/s_comm/keys/vim_macros.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -43,7 +45,7 @@ abstract final class SCommShortcodes {
   /// emoji whose description has [name] as a whole keyword.
   static String? emojiFor(String name) {
     name = name.toLowerCase();
-    final known = emojiShortcodes[name];
+    final known = emojiShortcodes[name] ?? _byName[name];
     if (known != null) return known;
     final byKeyword = _byKeyword ??= {
       for (final category in getDefaultEmojiLocale(const Locale('en')).reversed)
@@ -52,6 +54,50 @@ abstract final class SCommShortcodes {
             keyword.trim().toLowerCase().replaceAll(' ', '_'): emoji.emoji,
     };
     return byKeyword[name];
+  }
+
+  /// Every shortcode (`man_firefighter`, `heart`, `+1`) to its emoji.
+  static final Map<String, String> _byName = {
+    for (final e in sCommEmojiShortcodes.entries)
+      for (final name in e.value) name: e.key,
+  };
+
+  static final Map<String, String> _nameByPlain = {
+    for (final e in sCommEmojiShortcodes.entries.toList().reversed)
+      _plain(e.key): e.value.first,
+  };
+
+  /// The message field's `:emoji` suggestions in Discord's order: an exact
+  /// shortcode first, then shortcodes that start with [search], then the
+  /// rest as FluffyChat ranked them. Adds emojis that only a shortcode
+  /// matches (`:thumbsup`).
+  static List<Emoji> rankSuggestions(List<Emoji> matches, String search) {
+    search = search.toLowerCase();
+    final seen = matches.map((e) => _plain(e.emoji)).toSet();
+    final all = [
+      ...matches,
+      for (final e in sCommEmojiShortcodes.entries)
+        if (!seen.contains(_plain(e.key)) &&
+            e.value.any((n) => n.contains(search)))
+          Emoji(e.key, e.value.first),
+    ];
+    int rank(Emoji e) {
+      final names =
+          sCommEmojiShortcodes[e.emoji] ??
+          [_nameByPlain[_plain(e.emoji)] ?? ''];
+      if (names.contains(search)) return 0;
+      if (names.any((n) => n.startsWith(search))) return 1;
+      if (names.any((n) => n.contains(search))) return 2;
+      return 3;
+    }
+
+    return [for (var r = 0; r < 4; r++) ...all.where((e) => rank(e) == r)];
+  }
+
+  /// A `:name:` for [emoji], as Discord shows it, or null if it's not one.
+  static String? nameFor(String emoji) {
+    final name = _nameByPlain[_plain(emoji)];
+    return name == null ? null : ':$name:';
   }
 
   /// The custom emote called [name] in the packs this room can use.

@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,5 +21,18 @@ void main() {
     expect(SCommShortcodes.isEmoji('€'), isFalse);
     expect(SCommShortcodes.isEmoji('é'), isFalse);
     expect(SCommShortcodes.isEmoji('１'), isFalse);
+  });
+
+  test('Discord names and suggestion order', () {
+    expect(SCommShortcodes.nameFor('🔥'), ':fire:');
+    expect(SCommShortcodes.nameFor('❤️'), ':heart:');
+    expect(SCommShortcodes.nameFor('👨‍🚒'), ':man_firefighter:');
+    expect(SCommShortcodes.emojiFor('man_firefighter'), '👨‍🚒');
+    final ranked = SCommShortcodes.rankSuggestions([
+      Emoji('👨‍🚒', 'fire | firefighter | firetruck | man'),
+      Emoji('🔥', 'fire | flame | tool'),
+    ], 'fire');
+    expect(ranked.first.emoji, '🔥');
+    expect(SCommShortcodes.rankSuggestions([], 'thumbsup').first.emoji, '👍');
   });
 }
