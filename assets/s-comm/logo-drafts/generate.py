@@ -6,8 +6,6 @@
 """Generate 9 s-comm logo drafts: hexagon(s) + watermelon + dark imperial theme."""
 import math, os, sys
 
-OUT = sys.argv[1]
-os.makedirs(OUT, exist_ok=True)
 
 # Palette
 BG = "#0D0A12"
@@ -271,7 +269,13 @@ b += f'<polyline points="{f(V[5][0])},{f(V[5][1])} {f(cx)},{f(cy)} {f(V[1][0])},
 b += f'<line x1="{cx}" y1="{cy}" x2="{f(V[3][0])}" y2="{f(V[3][1])}" stroke="{GOLD}" stroke-width="3"/>'
 logos["09-melon-cube"] = frame(b, d)
 
-for name, svg in logos.items():
-    with open(os.path.join(OUT, name + ".svg"), "w") as fh:
+def write_all(out, logos):
+  os.makedirs(out, exist_ok=True)
+  for name, svg in logos.items():
+    with open(os.path.join(out, name + ".svg"), "w") as fh:
         fh.write(svg)
-print("\n".join(logos))
+
+
+if __name__ == "__main__":
+    write_all(sys.argv[1], logos)
+    print("\n".join(logos))
