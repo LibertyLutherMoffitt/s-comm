@@ -8,6 +8,7 @@ import 'package:collection/collection.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
+import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/room_switcher.dart';
 import 'package:fluffychat/s_comm/keys/vim_macros.dart';
@@ -438,7 +439,7 @@ class _VimEngine {
   Future<String?> _resolveEmoji(String arg) async {
     final shortcode = arg.trim().replaceAll(':', '');
     if (shortcode.isEmpty) return null;
-    final known = emojiShortcodes[shortcode];
+    final known = SCommShortcodes.emojiFor(shortcode);
     if (known != null) return known;
     if (shortcode.runes.any((r) => r > 0x7f)) return shortcode;
     final results = await EmojiPickerUtils().searchEmoji(

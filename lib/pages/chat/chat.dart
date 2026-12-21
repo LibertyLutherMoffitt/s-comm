@@ -19,6 +19,7 @@ import 'package:fluffychat/pages/chat/start_poll_bottom_sheet.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
+import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
@@ -795,6 +796,25 @@ class ChatController extends State<ChatPageWithRoom>
     _storeInputTimeoutTimer?.cancel();
     final prefs = Matrix.of(context).store;
     prefs.remove('draft_$roomId');
+
+    // s-comm: "+:shortcode:" reacts to the newest message instead.
+    final reaction = editEvent == null
+        ? SCommShortcodes.reactionFor(sendController.text, room)
+        : null;
+    final reactTo = reaction == null
+        ? null
+        : replyEvent ?? SCommChat.target(this);
+    if (reaction != null && reactTo != null) {
+      // ignore: unawaited_futures
+      room.sendReaction(reactTo.eventId, reaction);
+      setState(() {
+        sendController.clear();
+        _inputTextIsEmpty = true;
+        replyEvent = null;
+      });
+      return;
+    }
+
     var parseCommands = true;
 
     final commandMatch = RegExp(r'^\/(\w+)').firstMatch(sendController.text);
@@ -1649,6 +1669,12 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void onInputBarChanged(String text) {
+    // s-comm: a finished :shortcode: turns into its emoji.
+    final expanded = SCommShortcodes.expand(sendController.value, room);
+    if (expanded != null) {
+      sendController.value = expanded;
+      text = expanded.text;
+    }
     if (_inputTextIsEmpty != text.isEmpty) {
       setState(() {
         _inputTextIsEmpty = text.isEmpty;
