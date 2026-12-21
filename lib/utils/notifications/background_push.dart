@@ -212,7 +212,11 @@ class BackgroundPush {
           currentPusher.data.format ==
               AppSettings.pushNotificationsPusherFormat.value &&
           currentPusher.data.additionalProperties['data_message'] ==
-              pusherDataMessageFormat,
+              pusherDataMessageFormat &&
+          // s-comm: older pushers lack the payload for our Sygnal.
+          (currentPusher.data.additionalProperties['default_payload']
+                  as Map?)?['client_name'] ==
+              client.clientName,
     )) {
       Logs().i('[Push] Pusher already set for ${client.deviceID}');
       return;
@@ -254,6 +258,10 @@ class BackgroundPush {
             additionalProperties: {
               'client_name': client.clientName,
               'data_message': pusherDataMessageFormat,
+              // s-comm: Sygnal doesn't forward the pusher's data, but adds
+              // default_payload to every push, so the phone knows which
+              // account a push is for.
+              'default_payload': {'client_name': client.clientName},
             },
           ),
           kind: 'http',

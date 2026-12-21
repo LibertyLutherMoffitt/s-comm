@@ -96,10 +96,10 @@ Future<void> pushHelper(
           android: AndroidNotificationDetails(
             AppConfig.pushNotificationsChannelId,
             l10n.incomingMessages,
-            number: notification.counts?.unread,
+            number: notification.unreadCount,
             ticker: l10n.unreadChatsInApp(
               AppSettings.applicationName.value,
-              (notification.counts?.unread ?? 0).toString(),
+              (notification.unreadCount ?? 0).toString(),
             ),
             importance: Importance.high,
             priority: Priority.max,
@@ -162,12 +162,12 @@ Future<void> _tryPushHelper(
     event = await _retryDecryption(client, event);
   }
 
-  updateAppBadge(notification.counts?.unread ?? 0);
+  updateAppBadge(notification.unreadCount ?? 0);
 
   if (event == null) {
     Logs().v('Notification is a clearing indicator.');
     if (client.syncPending) return;
-    if (clients?.length == 1 && (notification.counts?.unread == 0)) {
+    if (clients?.length == 1 && (notification.unreadCount == 0)) {
       await flutterLocalNotificationsPlugin.cancelAll();
     } else {
       // Make sure client is fully loaded and synced before dismiss notifications:
@@ -266,7 +266,7 @@ Future<void> _tryPushHelper(
   final androidPlatformChannelSpecifics = AndroidNotificationDetails(
     AppConfig.pushNotificationsChannelId,
     l10n.incomingMessages,
-    number: notification.counts?.unread,
+    number: notification.unreadCount,
     category: AndroidNotificationCategory.message,
     shortcutId: event.room.id,
     styleInformation:
@@ -502,7 +502,15 @@ Future<void> _setShortcut(
 
 extension on PushNotification {
   String? get clientName =>
-      devices?.firstOrNull?.data?.tryGet<String>('client_name');
+      devices?.firstOrNull?.data?.tryGet<String>('client_name') ??
+      // s-comm: Sygnal sends our default_payload at the top level.
+      additionalProperties.tryGet<String>('client_name');
+
+  /// Unread count: a `counts` object from FluffyChat's gateway, or the flat
+  /// `unread` field Sygnal sends to FCM.
+  int? get unreadCount =>
+      counts?.unread ??
+      int.tryParse(additionalProperties['unread']?.toString() ?? '');
   int get notificationId {
     final roomId = this.roomId;
     if (roomId == null) return 0;
