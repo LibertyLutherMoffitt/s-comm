@@ -7,8 +7,13 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
+import 'package:fluffychat/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+
+/// The quick reactions for [event]'s account. Short, so swapping it in for
+/// `AppConfig.defaultReactions` in message.dart doesn't re-wrap that code.
+List<String> quickReactionsOf(Event event) => event.room.client.quickReactions;
 
 /// The quick reactions shown above a selected message. Stored in Matrix
 /// account data, so they follow you to every device.
@@ -130,6 +135,33 @@ class _QuickReactionsEditorState extends State<QuickReactionsEditor> {
         ),
         FilledButton(onPressed: _save, child: const Text('Save')),
       ],
+    );
+  }
+}
+
+/// The settings row that shows and edits the quick reactions.
+class QuickReactionsTile extends StatefulWidget {
+  const QuickReactionsTile({super.key});
+
+  @override
+  State<QuickReactionsTile> createState() => _QuickReactionsTileState();
+}
+
+class _QuickReactionsTileState extends State<QuickReactionsTile> {
+  @override
+  Widget build(BuildContext context) {
+    final client = Matrix.of(context).client;
+    return ListTile(
+      title: const Text('Quick reactions'),
+      subtitle: Text(
+        client.quickReactions.join(' '),
+        style: const TextStyle(fontSize: 20),
+      ),
+      trailing: const Icon(Icons.chevron_right_outlined),
+      onTap: () async {
+        await QuickReactionsEditor.show(context, client);
+        if (mounted) setState(() {});
+      },
     );
   }
 }

@@ -170,15 +170,16 @@ class Message extends StatelessWidget {
     final avatarSize = SCommLook.showAvatarsInChat
         ? Avatar.defaultSize * SCommLook.avatarScale
         : 0.0;
-    final noBubble =
-        SCommLook.noBubbles ||
+    final mediaWithoutBubble =
         ({
-              MessageTypes.Video,
-              MessageTypes.Image,
-              MessageTypes.Sticker,
-            }.contains(event.messageType) &&
-            event.fileDescription == null &&
-            !event.redacted);
+          MessageTypes.Video,
+          MessageTypes.Image,
+          MessageTypes.Sticker,
+        }.contains(event.messageType) &&
+        event.fileDescription == null &&
+        !event.redacted);
+    // s-comm: the "no bubbles" setting.
+    final noBubble = mediaWithoutBubble || SCommLook.noBubbles;
 
     if (ownMessage) {
       color = displayEvent.status.isError
@@ -691,51 +692,42 @@ class Message extends StatelessWidget {
                                             child: Row(
                                               mainAxisSize: .min,
                                               children: [
-                                                ...event
-                                                    .room
-                                                    .client
-                                                    .quickReactions
-                                                    .map(
-                                                      (emoji) => IconButton(
-                                                        padding:
-                                                            EdgeInsets.zero,
-                                                        icon: Center(
-                                                          child: Opacity(
-                                                            opacity:
-                                                                sentReactions
-                                                                    .contains(
-                                                                      emoji,
-                                                                    )
-                                                                ? 0.33
-                                                                : 1,
-                                                            child: Text(
-                                                              emoji,
-                                                              style:
-                                                                  const TextStyle(
-                                                                    fontSize:
-                                                                        20,
-                                                                  ),
-                                                              textAlign:
-                                                                  TextAlign
-                                                                      .center,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                        onPressed:
+                                                ...quickReactionsOf(event).map(
+                                                  (emoji) => IconButton(
+                                                    padding: EdgeInsets.zero,
+                                                    icon: Center(
+                                                      child: Opacity(
+                                                        opacity:
                                                             sentReactions
                                                                 .contains(emoji)
-                                                            ? null
-                                                            : () {
-                                                                onSelect(event);
-                                                                event.room
-                                                                    .sendReaction(
-                                                                      event
-                                                                          .eventId,
-                                                                      emoji,
-                                                                    );
-                                                              },
+                                                            ? 0.33
+                                                            : 1,
+                                                        child: Text(
+                                                          emoji,
+                                                          style:
+                                                              const TextStyle(
+                                                                fontSize: 20,
+                                                              ),
+                                                          textAlign:
+                                                              TextAlign.center,
+                                                        ),
                                                       ),
                                                     ),
+                                                    onPressed:
+                                                        sentReactions.contains(
+                                                          emoji,
+                                                        )
+                                                        ? null
+                                                        : () {
+                                                            onSelect(event);
+                                                            event.room
+                                                                .sendReaction(
+                                                                  event.eventId,
+                                                                  emoji,
+                                                                );
+                                                          },
+                                                  ),
+                                                ),
                                                 IconButton(
                                                   icon: const Icon(
                                                     Icons.add_reaction_outlined,

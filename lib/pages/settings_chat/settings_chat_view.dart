@@ -13,7 +13,6 @@ import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
-import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/settings_switch_list_tile.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -140,21 +139,7 @@ class SettingsChatView extends StatelessWidget {
                 ),
               const SCommKeyboardSettings(),
               Divider(color: theme.dividerColor),
-              ListTile(
-                title: const Text('Quick reactions'),
-                subtitle: Text(
-                  Matrix.of(context).client.quickReactions.join(' '),
-                  style: const TextStyle(fontSize: 20),
-                ),
-                trailing: const Icon(Icons.chevron_right_outlined),
-                onTap: () async {
-                  await QuickReactionsEditor.show(
-                    context,
-                    Matrix.of(context).client,
-                  );
-                  controller.updateState();
-                },
-              ),
+              const QuickReactionsTile(),
               Divider(color: theme.dividerColor),
               ListTile(
                 title: Text(

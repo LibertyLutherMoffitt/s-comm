@@ -95,49 +95,46 @@ class ChatEventListItem extends StatelessWidget {
                 ),
               ),
             ),
-          SCommMessageGestures(
-            controller: controller,
-            event: event,
-            child: Message(
-              event,
-              bigEmojis: controller.bigEmojis,
-              animateIn: animateIn,
-              onSwipe: () => controller.replyAction(replyTo: event),
-              onInfoTab: controller.showEventInfo,
-              onMention: () => controller.sendController.text +=
-                  '${event.senderFromMemoryOrFallback.mention} ',
-              highlightMarker:
-                  controller.scrollToEventIdMarker == event.eventId,
-              onSelect: (event) => sCommOnSelectMessage(controller, event),
-              scrollToEventId: controller.scrollToEventId,
-              longPressSelect: controller.selectedEvents.isNotEmpty,
-              selected: controller.selectedEvents.any(
-                (e) => e.eventId == event.eventId,
-              ),
-              singleSelected:
-                  controller.selectedEvents.singleOrNull?.eventId ==
-                  event.eventId,
-              onEdit: controller.editSelectedEventAction,
-              timeline: timeline,
-              displayReadMarker:
-                  i > 0 && controller.readMarkerEventId == event.eventId,
-              nextEvent: nextEvent,
-              previousEvent: previousEvent,
-              wallpaperMode: hasWallpaper,
-              scrollController: controller.scrollController,
-              colors: colors,
-              isCollapsed: isCollapsed,
-              enterThread: controller.activeThreadId == null
-                  ? controller.enterThread
-                  : null,
-              onExpand: canExpand
-                  ? () => controller.expandEventsFrom(
-                      event,
-                      !controller.expandedEventIds.contains(event.eventId),
-                    )
-                  : null,
+          Message(
+            event,
+            bigEmojis: controller.bigEmojis,
+            animateIn: animateIn,
+            onSwipe: () => controller.replyAction(replyTo: event),
+            onInfoTab: controller.showEventInfo,
+            onMention: () => controller.sendController.text +=
+                '${event.senderFromMemoryOrFallback.mention} ',
+            highlightMarker: controller.scrollToEventIdMarker == event.eventId,
+            // s-comm: click selects only with Ctrl or Shift on desktop.
+            onSelect: (event) => sCommOnSelectMessage(controller, event),
+            scrollToEventId: controller.scrollToEventId,
+            longPressSelect: controller.selectedEvents.isNotEmpty,
+            selected: controller.selectedEvents.any(
+              (e) => e.eventId == event.eventId,
             ),
-          ),
+            singleSelected:
+                controller.selectedEvents.singleOrNull?.eventId ==
+                event.eventId,
+            onEdit: controller.editSelectedEventAction,
+            timeline: timeline,
+            displayReadMarker:
+                i > 0 && controller.readMarkerEventId == event.eventId,
+            nextEvent: nextEvent,
+            previousEvent: previousEvent,
+            wallpaperMode: hasWallpaper,
+            scrollController: controller.scrollController,
+            colors: colors,
+            isCollapsed: isCollapsed,
+            enterThread: controller.activeThreadId == null
+                ? controller.enterThread
+                : null,
+            onExpand: canExpand
+                ? () => controller.expandEventsFrom(
+                    event,
+                    !controller.expandedEventIds.contains(event.eventId),
+                  )
+                : null,
+            // s-comm: right-click menu.
+          ).withSCommGestures(controller, event),
         ],
       ),
     );

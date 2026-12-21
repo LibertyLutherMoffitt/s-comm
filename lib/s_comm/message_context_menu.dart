@@ -264,3 +264,10 @@ class SCommMessageGestures extends StatelessWidget {
     );
   }
 }
+
+/// `Message(...).withSCommGestures(controller, event)`: wraps without
+/// re-indenting FluffyChat's code, which keeps upstream merges small.
+extension SCommMessageGesturesExtension on Widget {
+  Widget withSCommGestures(ChatController controller, Event event) =>
+      SCommMessageGestures(controller: controller, event: event, child: this);
+}
