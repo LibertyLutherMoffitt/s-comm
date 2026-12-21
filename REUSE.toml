@@ -72,3 +72,14 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present Christian Kußowski"
 SPDX-License-Identifier = "LicenseRef-All-Rights-Reserved"
+# s-comm's own files (fork of FluffyChat, same licence)
+[[annotations]]
+path = [
+    "S-COMM.md",
+    "flake.nix",
+    "flake.lock",
+    "nix/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present s-comm contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
