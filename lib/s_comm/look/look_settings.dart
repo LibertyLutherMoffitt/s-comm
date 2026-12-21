@@ -119,7 +119,7 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           SCommFont.values,
           SCommLook.font,
           (v) => switch (v) {
-            SCommFont.system => SCommSystemFont.family ?? 'System',
+            SCommFont.system => SCommSystemFont.family ?? 'System font',
             SCommFont.jetBrainsMono => 'JetBrains Mono',
           },
           SCommSettings.font,
