@@ -2,7 +2,6 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
@@ -47,10 +46,7 @@ Future<String?> pickEmoji(BuildContext context) =>
         body: SCommEmojiPicker(
           autofocusSearch: true,
           onEmojiSelected: (_, emoji) => Navigator.of(context).pop(emoji.emoji),
-          config: Config(
-            locale: Localizations.localeOf(context),
-            bottomActionBarConfig: const BottomActionBarConfig(enabled: false),
-          ),
+          config: sCommEmojiConfig(context),
         ),
       ),
     );

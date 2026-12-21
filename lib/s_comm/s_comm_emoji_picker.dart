@@ -12,8 +12,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// FluffyChat's emoji picker with a search field, a row of favorites and a
-/// row of recently used emojis on top. Long-press an emoji in those rows or
-/// in the search results to add it to or remove it from the favorites.
+/// row of recently used emojis on top. Right-click or long-press an emoji in
+/// those rows or in the search results to add it to or remove it from the
+/// favorites.
 class SCommEmojiPicker extends StatefulWidget {
   final void Function(Category? category, Emoji emoji) onEmojiSelected;
   final VoidCallback? onBackspacePressed;
@@ -196,14 +197,16 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
                   ),
           )
         else ...[
-          if (favorites.isNotEmpty)
-            _EmojiRow(
-              label: 'Favorites (long-press to remove)',
-              icon: Icons.star,
-              emojis: favorites,
-              onSelect: (emoji) => _select(null, emoji),
-              onToggleFavorite: _toggleFavorite,
-            ),
+          _EmojiRow(
+            label: 'Favorites',
+            hint:
+                'Right-click or long-press an emoji in Recently used or '
+                'in a search to keep it here',
+            icon: Icons.star,
+            emojis: favorites,
+            onSelect: (emoji) => _select(null, emoji),
+            onToggleFavorite: _toggleFavorite,
+          ),
           if (recent.isNotEmpty)
             _EmojiRow(
               label: 'Recently used',
@@ -240,7 +243,9 @@ class _EmojiButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: name.isEmpty ? 'Long-press to favorite' : name,
+    message: name.isEmpty
+        ? 'Right-click or long-press to add to or remove from favorites'
+        : '$name (right-click or long-press to favorite)',
     waitDuration: const Duration(milliseconds: 600),
     child: InkWell(
       borderRadius: BorderRadius.circular(8),
@@ -261,9 +266,11 @@ class _EmojiRow extends StatelessWidget {
   final List<String> emojis;
   final ValueChanged<Emoji> onSelect;
   final ValueChanged<String> onToggleFavorite;
+  final String? hint;
 
   const _EmojiRow({
     required this.label,
+    this.hint,
     required this.icon,
     required this.emojis,
     required this.onSelect,
@@ -284,21 +291,61 @@ class _EmojiRow extends StatelessWidget {
               child: Icon(icon, size: 18, color: theme.colorScheme.primary),
             ),
           ),
-          Expanded(
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final e in emojis)
-                  _EmojiButton(
-                    emoji: e,
-                    onSelect: onSelect,
-                    onToggleFavorite: onToggleFavorite,
-                  ),
-              ],
+          if (emojis.isEmpty && hint != null)
+            Expanded(
+              child: Text(
+                hint!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          else
+            Expanded(
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final e in emojis)
+                    _EmojiButton(
+                      emoji: e,
+                      onSelect: onSelect,
+                      onToggleFavorite: onToggleFavorite,
+                    ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
   }
+}
+
+/// A picker setup that follows the app's colours, for pickers that open on
+/// their own (reactions, quick reactions).
+Config sCommEmojiConfig(BuildContext context) {
+  final colors = Theme.of(context).colorScheme;
+  return Config(
+    locale: Localizations.localeOf(context),
+    emojiViewConfig: const EmojiViewConfig(backgroundColor: Colors.transparent),
+    bottomActionBarConfig: const BottomActionBarConfig(enabled: false),
+    categoryViewConfig: CategoryViewConfig(
+      initCategory: Category.SMILEYS,
+      backspaceColor: colors.primary,
+      iconColor: colors.primary.withAlpha(128),
+      iconColorSelected: colors.primary,
+      indicatorColor: colors.primary,
+      backgroundColor: colors.surface,
+      dividerColor: colors.outlineVariant,
+    ),
+    skinToneConfig: SkinToneConfig(
+      dialogBackgroundColor: colors.surfaceContainerHigh,
+      indicatorColor: colors.onSurface,
+    ),
+    searchViewConfig: SearchViewConfig(
+      backgroundColor: colors.surface,
+      buttonIconColor: colors.onSurfaceVariant,
+    ),
+  );
 }
