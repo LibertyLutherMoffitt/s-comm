@@ -260,7 +260,11 @@ abstract class SCommChat {
 
   static void focusComposer(ChatController c) {
     clearCursor(c);
-    c.inputFocus.requestFocus();
+    // After the key that asked for it (i, a, o) is done, or the desktop's
+    // input method types that letter into the field.
+    Future.delayed(const Duration(milliseconds: 50), () {
+      if (c.mounted) c.inputFocus.requestFocus();
+    });
   }
 
   static Future<void> pasteIntoComposer(ChatController c) async {

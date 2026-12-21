@@ -10,6 +10,8 @@ import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
+import 'package:fluffychat/s_comm/keys/composer_vim.dart';
+import 'package:fluffychat/s_comm/keys/room_list.dart';
 import 'package:fluffychat/s_comm/keys/room_switcher.dart';
 import 'package:fluffychat/s_comm/keys/vim_macros.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -28,9 +30,11 @@ import 'package:matrix/matrix.dart';
 /// chat Alt+R replies, Alt+E edits, Alt+= reacts and Alt+1…9 send a quick
 /// reaction, to the selected message or else the newest one.
 ///
-/// With vim mode on (Settings > Keyboard), Escape leaves the message field
-/// for normal mode, where j/k move a cursor over the messages and keys and
-/// `:` commands work like iamb's (see [_VimEngine]).
+/// With vim mode on (Settings > Chat), Escape in the message field switches
+/// to normal mode on the draft ([SCommComposerVim]); k on its first line or
+/// a second Escape goes up to the messages, where j/k move a cursor and keys
+/// and `:` commands work like iamb's (see [_VimEngine]). In the room list,
+/// j/k move through the rooms and Enter opens one.
 class SCommKeyboard extends StatefulWidget {
   final Widget child;
   const SCommKeyboard({super.key, required this.child});
@@ -122,16 +126,13 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
     if (_inPopup) return KeyEventResult.ignored;
 
     if (SCommSettings.vimMode.value) {
-      // Escape in the message field: back to normal mode.
-      if (isDown &&
-          key == LogicalKeyboardKey.escape &&
-          chat != null &&
-          chat.inputFocus.hasPrimaryFocus) {
-        chat.inputFocus.unfocus();
-        SCommChat.cursorToNewest(chat);
-        _vim.reset();
-        return KeyEventResult.handled;
+      final composer = chat != null && chat.inputFocus.hasPrimaryFocus
+          ? chat
+          : null;
+      if (composer == null && SCommComposerVim.isNormal) {
+        SCommComposerVim.exit();
       }
+      if (composer != null) return _composerKey(composer, event);
       if (!_isTyping) {
         final token = _token(event);
         // A focused button or switch (reached with Tab) keeps Enter, Space
@@ -167,6 +168,38 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
+  }
+
+  /// The message field in vim mode: Escape switches to normal mode on the
+  /// draft, where [SCommComposerVim] takes the keys.
+  KeyEventResult _composerKey(ChatController chat, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    if (!SCommComposerVim.isNormal) {
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.escape) {
+        SCommComposerVim.enter(chat.sendController);
+        _vim.reset();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    final token = _token(event);
+    if (token == null) return KeyEventResult.ignored;
+    switch (SCommComposerVim.feed(token)) {
+      case ComposerVimResult.handled:
+        return KeyEventResult.handled;
+      case ComposerVimResult.ignored:
+        return KeyEventResult.ignored;
+      case ComposerVimResult.toMessages:
+        SCommComposerVim.exit();
+        chat.inputFocus.unfocus();
+        SCommChat.cursorToNewest(chat);
+        _vim.reset();
+        return KeyEventResult.handled;
+      case ComposerVimResult.send:
+        if (chat.sendController.text.trim().isNotEmpty) chat.send();
+        return KeyEventResult.handled;
+    }
   }
 
   static final _digits = [
@@ -210,6 +243,13 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
     return character;
   }
 
+  /// The corner display: the message field's mode, or vim's pending keys.
+  String? get _badgeText {
+    final mode = SCommComposerVim.label.value;
+    if (mode != null) return '-- $mode -- ${SCommComposerVim.pending.value}';
+    return _vim.pendingDisplay.value;
+  }
+
   Future<void> _roomSwitcher([
     RoomSwitcherFilter filter = RoomSwitcherFilter.all,
   ]) async {
@@ -225,9 +265,13 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
     child: Stack(
       children: [
         widget.child,
-        ValueListenableBuilder<String?>(
-          valueListenable: _vim.pendingDisplay,
-          builder: (context, pending, _) => pending == null
+        ListenableBuilder(
+          listenable: Listenable.merge([
+            _vim.pendingDisplay,
+            SCommComposerVim.label,
+            SCommComposerVim.pending,
+          ]),
+          builder: (context, _) => _badgeText == null
               ? const SizedBox.shrink()
               : Positioned(
                   right: 12,
@@ -243,7 +287,7 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
                           vertical: 4,
                         ),
                         child: Text(
-                          pending,
+                          _badgeText!,
                           style: TextStyle(
                             fontFamily: 'monospace',
                             color: Theme.of(
@@ -315,18 +359,57 @@ class _VimEngine {
     if (c != null) f(c);
   }
 
+  /// In a room, [inChat]; in the room list, [inList].
+  void _chatOrList(
+    void Function(ChatController c) inChat,
+    VoidCallback inList,
+  ) {
+    final c = _chat;
+    if (c != null) {
+      inChat(c);
+    } else {
+      inList();
+    }
+  }
+
+  /// Back to the room list, with its cursor on the room that was open.
+  void _toRoomList() {
+    final roomId = _chat?.roomId;
+    _nav?.go('/rooms');
+    SCommRoomList.cursor.value = roomId;
+  }
+
   late final Map<String, _Action> _builtins = {
     for (final entry in <String, _Action>{
-      'j': (n) => _withChat((c) => SCommChat.moveCursor(c, -n)),
-      '<Down>': (n) => _withChat((c) => SCommChat.moveCursor(c, -n)),
-      'k': (n) => _withChat((c) => SCommChat.moveCursor(c, n)),
-      '<Up>': (n) => _withChat((c) => SCommChat.moveCursor(c, n)),
-      '<C-d>': (n) => _withChat((c) => SCommChat.moveCursor(c, -10 * n)),
-      '<C-u>': (n) => _withChat((c) => SCommChat.moveCursor(c, 10 * n)),
+      'j': (n) => _chatOrList(
+        (c) => SCommChat.moveCursor(c, -n),
+        () => SCommRoomList.move(n),
+      ),
+      '<Down>': (n) => _chatOrList(
+        (c) => SCommChat.moveCursor(c, -n),
+        () => SCommRoomList.move(n),
+      ),
+      'k': (n) => _chatOrList(
+        (c) => SCommChat.moveCursor(c, n),
+        () => SCommRoomList.move(-n),
+      ),
+      '<Up>': (n) => _chatOrList(
+        (c) => SCommChat.moveCursor(c, n),
+        () => SCommRoomList.move(-n),
+      ),
+      '<C-d>': (n) => _chatOrList(
+        (c) => SCommChat.moveCursor(c, -10 * n),
+        () => SCommRoomList.move(10 * n),
+      ),
+      '<C-u>': (n) => _chatOrList(
+        (c) => SCommChat.moveCursor(c, 10 * n),
+        () => SCommRoomList.move(-10 * n),
+      ),
       '<C-f>': (n) => _withChat((c) => SCommChat.moveCursor(c, -20 * n)),
       '<C-b>': (n) => _withChat((c) => SCommChat.moveCursor(c, 20 * n)),
-      'gg': (_) => _withChat(SCommChat.cursorToOldestLoaded),
-      'G': (_) => _withChat(SCommChat.cursorToNewest),
+      'gg': (_) =>
+          _chatOrList(SCommChat.cursorToOldestLoaded, SCommRoomList.first),
+      'G': (_) => _chatOrList(SCommChat.cursorToNewest, SCommRoomList.last),
       'zz': (_) => _withChat((c) {
         final e = SCommChat.cursorEvent(c);
         if (e != null) SCommChat.setCursor(c, e);
@@ -339,7 +422,7 @@ class _VimEngine {
       'O': (_) => _withChat(SCommChat.focusComposer),
       'r': (_) => _withChat(SCommChat.reply),
       'R': (_) => _withChat(SCommChat.reply),
-      '<Enter>': (_) => _withChat(SCommChat.open),
+      '<Enter>': (_) => _chatOrList(SCommChat.open, SCommRoomList.open),
       'yy': (_) => _withChat(SCommChat.copy),
       'Y': (_) => _withChat(SCommChat.copy),
       '"+y': (_) => _withChat(SCommChat.copy),
@@ -354,7 +437,7 @@ class _VimEngine {
       'v': (_) => _withChat(SCommChat.toggleSelectCursor),
       'V': (_) => _withChat(SCommChat.toggleSelectCursor),
       'x': (_) => _withChat(SCommChat.toggleSelectCursor),
-      '<Esc>': (_) => _withChat(SCommChat.cancel),
+      '<Esc>': (_) => _chatOrList(SCommChat.cancel, SCommRoomList.hide),
       'gt': _switchRoom,
       'gT': (n) => _switchRoom(-n),
       '<C-n>': _switchRoom,
@@ -378,9 +461,20 @@ class _VimEngine {
 
   /// Builtins that act on the open chat. Without a chat they don't apply,
   /// so their keys (arrows, Enter, Esc, ...) keep their normal meaning.
+  /// The room list's own keys are the exception.
   late final Set<String> _chatOnly = _builtins.keys
       .where(
         (k) => !const {
+          'j',
+          'k',
+          '<Down>',
+          '<Up>',
+          '<C-d>',
+          '<C-u>',
+          'gg',
+          'G',
+          '<Enter>',
+          '<Esc>',
           'gt',
           'gT',
           '<C-n>',
@@ -397,13 +491,34 @@ class _VimEngine {
 
   Map<String, _Action> _available(Map<String, _Action> all) {
     final chat = _chat;
-    final enter = parseKeys('<Enter>').join(_sep);
+    final inList = chat == null && SCommRoomList.hasRooms;
+    final listing = chat == null && SCommRoomList.cursor.value != null;
     return {
       for (final e in all.entries)
         if (chat != null || !_chatOnly.contains(e.key))
-          if (e.key != enter || SCommChat.cursorEventId != null) e.key: e.value,
+          if (chat != null || inList || !_listKeys.contains(e.key))
+            if (switch (e.key) {
+              '<Enter>' =>
+                chat != null ? SCommChat.cursorEventId != null : listing,
+              '<Esc>' => chat != null || listing,
+              _ => true,
+            })
+              e.key: e.value,
     };
   }
+
+  static const _listKeys = {
+    'j',
+    'k',
+    '<Down>',
+    '<Up>',
+    '<C-d>',
+    '<C-u>',
+    'g\u001fg',
+    'G',
+    '<Enter>',
+    '<Esc>',
+  };
 
   /// Feeds one key. Returns whether vim used it: a count digit, a binding
   /// or part of one, or the key that ended an unfinished sequence.
@@ -522,7 +637,7 @@ class _VimEngine {
 
     switch (name) {
       case 'chats':
-        return keyboard._roomSwitcher();
+        return _toRoomList();
       case 'rooms':
         return keyboard._roomSwitcher(RoomSwitcherFilter.groups);
       case 'dms':
@@ -681,7 +796,22 @@ Everywhere
   Alt+R  Alt+E      reply / edit (selected, else newest message)
   Alt+=  Alt+1..9   react / quick reaction 1..9
 
-Vim mode: normal mode (Esc leaves the message field)
+Vim mode: the message field
+  Esc               normal mode on your draft
+  h j k l  w b e    move (W B E: whole words)
+  0 ^ \$  gg G       line start / first letter / line end, first / last line
+  f t F T  ; ,      find a letter on the line, repeat
+  i a I A o O       back to typing
+  x X D C s S       delete / change letters and lines
+  d c y + motion    e.g. dw, cw, ciw, di(, ya", dd, yy
+  p P  "+p  "+y     paste / clipboard paste, clipboard yank
+  u  Ctrl-r         undo / redo
+  r ~ J             replace a letter, flip case, join lines
+  v V               select, then d c y or ~
+  Enter             send
+  k on line 1, Esc   up to the messages
+
+Vim mode: the messages
   j k  Up Down      next / previous message (counts work: 5k)
   Ctrl-d Ctrl-u     half a page down / up
   gg  G             oldest loaded / newest
@@ -695,10 +825,17 @@ Vim mode: normal mode (Esc leaves the message field)
   dd                delete (redact)
   v                 select or unselect, then j/k and v again
   gt gT  Ctrl-k     next / previous room, jump to a room
-  -  _  g-  g_      chats, DMs, rooms, spaces
+  -                 back to the room list
+  _  g-  g_         DMs, rooms, spaces
   /                 search this room
   :                 command line
   ZZ  :q            close the room
+
+Vim mode: the room list
+  j k  gg G         move through the rooms
+  Ctrl-d Ctrl-u     ten rooms down / up
+  Enter             open the room
+  Esc               hide the cursor
 
 Commands
   :chats :dms :rooms :spaces :join <room>
