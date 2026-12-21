@@ -703,11 +703,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "groupIsPublic": "Le groupe est public",
-    "@groupIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
     "groups": "Groupes",
     "@groups": {
         "type": "String",
@@ -1398,11 +1393,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "spaceIsPublic": "L'espace est public",
-    "@spaceIsPublic": {
-        "type": "String",
-        "placeholders": {}
-    },
     "spaceName": "Nom de l'espace",
     "@spaceName": {
         "type": "String",
@@ -2063,7 +2053,6 @@
         "type": "String",
         "count": {}
     },
-    "groupCanBeFoundViaSearch": "Le groupe peut être trouvé via la recherche",
     "groupName": "Nom du groupe",
     "invalidInput": "Entrée invalide !",
     "block": "Bloquer",
@@ -2857,5 +2846,42 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "startedAPoll": "{username} a démarré un sondage",
+    "@startedAPoll": {
+        "type": "String",
+        "placeholders": {
+            "username": {
+                "type": "String"
+            }
+        }
+    },
+    "votedInAPoll": "{username} à voté dans un sondage",
+    "@votedInAPoll": {
+        "type": "String",
+        "placeholders": {
+            "username": {
+                "type": "String"
+            }
+        }
+    },
+    "add": "Ajouter",
+    "willBeCreatedInSpace": "Va être créé dans l'espace {space}.",
+    "@willBeCreatedInSpace": {
+        "placeholders": {
+            "space": {
+                "type": "String"
+            }
+        }
+    },
+    "newGroup": "Nouveau groupe",
+    "countUsersSelected": "{count} utilisateurs sélectionnés.",
+    "@countUsersSelected": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "spoiler": "Masqué"
 }
