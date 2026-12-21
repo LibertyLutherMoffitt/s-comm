@@ -28,8 +28,23 @@ class SpacesNavigationRail extends StatelessWidget {
     super.key,
   });
 
-  bool isChild(Room parent, Room child) =>
+  static bool isChild(Room parent, Room child) =>
       parent.spaceChildren.any((spaceChild) => spaceChild.roomId == child.id);
+
+  // s-comm: also used by the keyboard shortcut for the next space.
+  static List<Room> topLevelSpaces(Client client) {
+    final allSpaces = client.rooms
+        .where((room) => room.isSpace && room.membership == .join)
+        .toList();
+    // shortcut: only handles direct cycles (A <-> B), longer cycles
+    // still hide all spaces involved. Upgrade if this shows up.
+    allSpaces.removeWhere(
+      (space) => allSpaces.any(
+        (parent) => isChild(parent, space) && !isChild(space, parent),
+      ),
+    );
+    return allSpaces;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,16 +60,7 @@ class SpacesNavigationRail extends StatelessWidget {
               .where((s) => s.hasRoomUpdate)
               .rateLimit(const Duration(seconds: 1)),
           builder: (context, _) {
-            final allSpaces = client.rooms
-                .where((room) => room.isSpace && room.membership == .join)
-                .toList();
-            // shortcut: only handles direct cycles (A <-> B), longer cycles
-            // still hide all spaces involved. Upgrade if this shows up.
-            allSpaces.removeWhere(
-              (space) => allSpaces.any(
-                (parent) => isChild(parent, space) && !isChild(space, parent),
-              ),
-            );
+            final allSpaces = topLevelSpaces(client);
 
             return SizedBox(
               width: FluffyThemes.isColumnMode(context)

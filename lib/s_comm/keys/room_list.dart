@@ -41,6 +41,11 @@ abstract class SCommRoomList {
         _rooms.isNotEmpty;
   }
 
+  /// The rooms in the order shown, also while a chat covers the list, or
+  /// null if there is no list, such as next to Settings.
+  static List<Room>? get shownRooms =>
+      _context?.mounted == true ? _rooms : null;
+
   /// Puts the cursor on a room and scrolls to it.
   static void moveTo(String? roomId) {
     if (cursor.value == roomId) return;

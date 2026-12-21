@@ -12,6 +12,7 @@ import 'package:fluffychat/pages/chat_list/dummy_chat_list_item.dart';
 import 'package:fluffychat/pages/chat_list/search_title.dart';
 import 'package:fluffychat/pages/chat_list/space_view.dart';
 import 'package:fluffychat/s_comm/keys/room_list.dart';
+import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/public_room_dialog.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -76,8 +77,23 @@ class ChatListViewBody extends StatelessWidget {
                   spaceDelegateCandidates[room.id] == null,
             )
             .toList();
-        // s-comm: vim's j/k/Enter in the room list.
-        SCommRoomList.attach(context, rooms, controller.onChatTap);
+        // s-comm: vim's j/k/Enter and Alt+Up/Down follow the list shown.
+        SCommRoomList.attach(
+          context,
+          filter.isEmpty
+              ? rooms
+              : rooms
+                    .where(
+                      (room) => room
+                          .getLocalizedDisplayname(
+                            MatrixLocals(L10n.of(context)),
+                          )
+                          .toLowerCase()
+                          .contains(filter),
+                    )
+                    .toList(),
+          controller.onChatTap,
+        );
 
         return CustomScrollView(
           controller: controller.scrollController,

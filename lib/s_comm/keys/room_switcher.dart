@@ -2,7 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/keys/history.dart';
+import 'package:fluffychat/s_comm/keys/room_list.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:flutter/services.dart';
@@ -25,20 +28,21 @@ Future<void> showRoomSwitcher(
   );
   if (room == null || !context.mounted) return;
   if (room.isSpace) {
-    context.go('/rooms?spaceId=${Uri.encodeQueryComponent(room.id)}');
+    SCommHistory.openSpace(context, room.id, keepChat: false);
     return;
   }
   context.go('/rooms/${room.id}');
 }
 
-/// Opens the room [offset] places after the current one in the room list.
+/// Opens the room [offset] places after the current one in the room list as
+/// it is shown: in the open space, with the filter and hidden rooms.
 void switchRoomBy(
   BuildContext context,
   Client client,
   String? currentRoomId,
   int offset,
 ) {
-  final rooms = client.rooms
+  final rooms = (SCommRoomList.shownRooms ?? _defaultRooms(client))
       .where((r) => !r.isSpace && r.membership == Membership.join)
       .toList();
   if (rooms.isEmpty) return;
@@ -47,6 +51,16 @@ void switchRoomBy(
       ? (offset > 0 ? 0 : rooms.length - 1)
       : (index + offset) % rooms.length;
   context.go('/rooms/${rooms[next].id}');
+}
+
+/// What the room list shows when it opens, without a filter.
+List<Room> _defaultRooms(Client client) {
+  if (!AppSettings.hideRoomsInSpaces.value) return client.rooms;
+  final inSpaces = {
+    for (final space in client.rooms.where((r) => r.isSpace))
+      for (final child in space.spaceChildren) ?child.roomId,
+  };
+  return client.rooms.where((r) => !inSpaces.contains(r.id)).toList();
 }
 
 class _RoomSwitcher extends StatefulWidget {

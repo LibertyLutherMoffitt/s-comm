@@ -11,6 +11,7 @@ import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
+import 'package:fluffychat/s_comm/keys/history.dart';
 import 'package:fluffychat/s_comm/keys/room_list.dart';
 import 'package:fluffychat/s_comm/keys/room_switcher.dart';
 import 'package:fluffychat/s_comm/keys/vim_macros.dart';
@@ -26,7 +27,8 @@ import 'package:matrix/matrix.dart';
 
 /// s-comm's keyboard layer, around the whole app.
 ///
-/// Always on: Ctrl+K jumps to a room, Alt+Up/Down switch rooms, and in a
+/// Always on: Ctrl+K jumps to a room, Alt+Up/Down switch rooms and with
+/// Shift spaces, Alt+Left/Right go back and forward, and in a
 /// chat Alt+R replies, Alt+E edits, Alt+= reacts and Alt+1…9 send a quick
 /// reaction, to the selected message or else the newest one.
 ///
@@ -46,6 +48,18 @@ class SCommKeyboard extends StatefulWidget {
 
 class _SCommKeyboardState extends State<SCommKeyboard> {
   late final _VimEngine _vim = _VimEngine(this);
+
+  @override
+  void initState() {
+    super.initState();
+    SCommHistory.start();
+  }
+
+  @override
+  void dispose() {
+    SCommHistory.stop();
+    super.dispose();
+  }
 
   BuildContext? get _navContext =>
       FluffyChatApp.router.routerDelegate.navigatorKey.currentContext;
@@ -101,6 +115,23 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
         keyboard.isAltPressed &&
         !keyboard.isControlPressed &&
         !macOptionTyping) {
+      if (!_inPopup) {
+        final nav = _navContext;
+        final back = key == LogicalKeyboardKey.arrowLeft;
+        if (!keyboard.isShiftPressed &&
+            (back || key == LogicalKeyboardKey.arrowRight)) {
+          if (nav != null) SCommHistory.go(nav, _client, back ? -1 : 1);
+          return KeyEventResult.handled;
+        }
+        final up = key == LogicalKeyboardKey.arrowUp;
+        if (keyboard.isShiftPressed &&
+            (up || key == LogicalKeyboardKey.arrowDown)) {
+          if (nav != null) {
+            SCommHistory.switchSpaceBy(nav, _client, up ? -1 : 1);
+          }
+          return KeyEventResult.handled;
+        }
+      }
       if (key == LogicalKeyboardKey.arrowUp ||
           key == LogicalKeyboardKey.arrowDown) {
         final nav = _navContext;
@@ -815,7 +846,9 @@ Future<void> showKeyboardHelp(BuildContext context) {
 const _helpText = '''
 Everywhere
   Ctrl+K            jump to a room
-  Alt+Up / Alt+Down previous / next room
+  Alt+Up / Alt+Down previous / next room in the list
+  Alt+Shift+Up/Down previous / next space
+  Alt+Left / Right  back / forward
   Alt+R  Alt+E      reply / edit (selected, else newest message)
   Alt+=  Alt+1..9   react / quick reaction 1..9
 

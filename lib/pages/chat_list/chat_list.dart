@@ -14,6 +14,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_view.dart';
 import 'package:fluffychat/s_comm/default_emote_pack.dart';
+import 'package:fluffychat/s_comm/keys/history.dart';
 import 'package:fluffychat/s_comm/settings_sync.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
@@ -93,9 +94,15 @@ class ChatListController extends State<ChatList>
 
   String? get activeSpaceId => _activeSpaceId;
 
+  // s-comm: the space picked last, while it still loads. Its visit is kept
+  // for Alt+Left/Right.
+  String? wantedSpaceId;
+
   Future<void> setActiveSpace(String spaceId) async {
+    wantedSpaceId = spaceId;
+    SCommHistory.visits.onSpace(spaceId);
     await Matrix.of(context).client.getRoomById(RoomId(spaceId))!.postLoad();
-    if (!mounted) return;
+    if (!mounted || wantedSpaceId != spaceId) return;
     if (!FluffyThemes.isColumnMode(context) &&
         !AppSettings.displayNavigationRail.value) {
       await AppSettings.displayNavigationRail.setItem(true);
@@ -106,9 +113,13 @@ class ChatListController extends State<ChatList>
     });
   }
 
-  void clearActiveSpace() => setState(() {
-    _activeSpaceId = null;
-  });
+  void clearActiveSpace() {
+    wantedSpaceId = null;
+    SCommHistory.visits.onSpace(null);
+    setState(() {
+      _activeSpaceId = null;
+    });
+  }
 
   Future<void> _onCallEvent(CallEvent? event) async {
     switch (event) {
@@ -412,6 +423,7 @@ class ChatListController extends State<ChatList>
 
   @override
   void initState() {
+    SCommHistory.listOpened(this, widget.activeSpace);
     _initReceiveSharingIntent();
 
     scrollController.addListener(_onScroll);
@@ -485,6 +497,7 @@ class ChatListController extends State<ChatList>
 
   @override
   void dispose() {
+    SCommHistory.listClosed(this);
     _intentDataStreamSubscription?.cancel();
     _intentFileStreamSubscription?.cancel();
     _callEventSubscription?.cancel();
@@ -944,9 +957,9 @@ class ChatListController extends State<ChatList>
 
   void setActiveClient(Client client) {
     context.go('/rooms');
+    clearActiveSpace();
     setState(() {
       activeFilter = ActiveFilter.allChats;
-      _activeSpaceId = null;
       Matrix.of(context).setActiveClient(client);
     });
     _clientStream.add(client);
@@ -954,8 +967,8 @@ class ChatListController extends State<ChatList>
 
   void setActiveBundle(String bundle) {
     context.go('/rooms');
+    clearActiveSpace();
     setState(() {
-      _activeSpaceId = null;
       Matrix.of(context).activeBundle = bundle;
       if (!Matrix.of(
         context,
