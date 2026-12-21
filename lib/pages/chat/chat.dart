@@ -394,6 +394,8 @@ class ChatController extends State<ChatPageWithRoom>
   KeyEventResult _customEnterKeyHandling(FocusNode node, KeyEvent evt) {
     if (evt is KeyDownEvent &&
         evt.logicalKey == LogicalKeyboardKey.arrowUp &&
+        // s-comm: Alt+↑ switches rooms instead.
+        !HardwareKeyboard.instance.isAltPressed &&
         !PlatformInfos.isMobile &&
         editEvent == null &&
         replyEvent == null &&
