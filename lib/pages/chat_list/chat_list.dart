@@ -14,6 +14,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_view.dart';
 import 'package:fluffychat/s_comm/default_emote_pack.dart';
+import 'package:fluffychat/s_comm/settings_sync.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -442,6 +443,7 @@ class ChatListController extends State<ChatList>
         UpdateNotifier.showUpdateDialog(context);
         UpdateNotifier.showUpdateAvailableBanner(context);
         enableDefaultEmotePack(Matrix.of(context).client);
+        startSettingsSync(context, Matrix.of(context).client);
       }
 
       // Workaround for system UI overlay style not applied on app start
