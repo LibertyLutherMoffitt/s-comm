@@ -1,0 +1,729 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+
+import 'package:collection/collection.dart';
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
+import 'package:fluffychat/pages/chat/chat.dart';
+import 'package:fluffychat/s_comm/keys/chat_target.dart';
+import 'package:fluffychat/s_comm/keys/room_switcher.dart';
+import 'package:fluffychat/s_comm/keys/vim_macros.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/widgets/fluffy_chat_app.dart';
+import 'package:fluffychat/widgets/future_loading_dialog.dart';
+import 'package:fluffychat/widgets/matrix.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
+/// s-comm's keyboard layer, around the whole app.
+///
+/// Always on: Ctrl+K jumps to a room, Alt+Up/Down switch rooms, and in a
+/// chat Alt+R replies, Alt+E edits, Alt+= reacts and Alt+1…9 send a quick
+/// reaction, to the selected message or else the newest one.
+///
+/// With vim mode on (Settings > Keyboard), Escape leaves the message field
+/// for normal mode, where j/k move a cursor over the messages and keys and
+/// `:` commands work like iamb's (see [_VimEngine]).
+class SCommKeyboard extends StatefulWidget {
+  final Widget child;
+  const SCommKeyboard({super.key, required this.child});
+
+  @override
+  State<SCommKeyboard> createState() => _SCommKeyboardState();
+}
+
+class _SCommKeyboardState extends State<SCommKeyboard> {
+  late final _VimEngine _vim = _VimEngine(this);
+
+  BuildContext? get _navContext =>
+      FluffyChatApp.router.routerDelegate.navigatorKey.currentContext;
+
+  Client get _client => Matrix.of(context).client;
+
+  static bool get _isTyping {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) return false;
+    return focusContext.widget is EditableText ||
+        focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  static bool get _inPopup {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) return false;
+    return ModalRoute.of(focusContext) is PopupRoute;
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    final key = event.logicalKey;
+    final chat = SCommChat.active;
+    final isDown = event is KeyDownEvent;
+
+    // Shortcuts that work everywhere.
+    if (isDown && keyboard.isControlPressed && !keyboard.isAltPressed) {
+      if (key == LogicalKeyboardKey.keyK && !_inPopup) {
+        _roomSwitcher();
+        return KeyEventResult.handled;
+      }
+    }
+    if (isDown && keyboard.isAltPressed && !keyboard.isControlPressed) {
+      if (key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.arrowDown) {
+        final nav = _navContext;
+        if (nav != null) {
+          switchRoomBy(
+            nav,
+            _client,
+            chat?.roomId,
+            key == LogicalKeyboardKey.arrowDown ? 1 : -1,
+          );
+        }
+        return KeyEventResult.handled;
+      }
+      if (chat != null && !_inPopup) {
+        if (key == LogicalKeyboardKey.keyR) {
+          SCommChat.reply(chat);
+          return KeyEventResult.handled;
+        }
+        if (key == LogicalKeyboardKey.keyE) {
+          SCommChat.edit(chat);
+          return KeyEventResult.handled;
+        }
+        if (key == LogicalKeyboardKey.equal) {
+          SCommChat.reactWithPicker(chat, chat.context);
+          return KeyEventResult.handled;
+        }
+        final digit = _digits.indexOf(key);
+        if (digit >= 0) {
+          SCommChat.reactWithQuickReaction(chat, digit);
+          return KeyEventResult.handled;
+        }
+      }
+    }
+
+    if (_inPopup) return KeyEventResult.ignored;
+
+    if (SCommSettings.vimMode.value) {
+      // Escape in the message field: back to normal mode.
+      if (isDown &&
+          key == LogicalKeyboardKey.escape &&
+          chat != null &&
+          chat.inputFocus.hasPrimaryFocus) {
+        chat.inputFocus.unfocus();
+        SCommChat.cursorToNewest(chat);
+        _vim.reset();
+        return KeyEventResult.handled;
+      }
+      if (!_isTyping) {
+        final token = _token(event);
+        if (token != null) {
+          _vim.feed(token);
+          return KeyEventResult.handled;
+        }
+      }
+      return KeyEventResult.ignored;
+    }
+
+    // Without vim mode, Escape outside a text field drops the cursor.
+    if (isDown &&
+        key == LogicalKeyboardKey.escape &&
+        chat != null &&
+        !_isTyping &&
+        (SCommChat.cursorEventId != null || chat.selectedEvents.isNotEmpty)) {
+      SCommChat.cancel(chat);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  static final _digits = [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.digit2,
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.digit4,
+    LogicalKeyboardKey.digit5,
+    LogicalKeyboardKey.digit6,
+    LogicalKeyboardKey.digit7,
+    LogicalKeyboardKey.digit8,
+    LogicalKeyboardKey.digit9,
+  ];
+
+  /// The vim name of a key press, e.g. `j`, `G`, `<Enter>`, `<C-d>`.
+  static String? _token(KeyEvent event) {
+    final key = event.logicalKey;
+    final keyboard = HardwareKeyboard.instance;
+    const named = {
+      'Enter': 'Enter',
+      'Numpad Enter': 'Enter',
+      'Escape': 'Esc',
+      'Tab': 'Tab',
+      'Backspace': 'BS',
+      'Arrow Up': 'Up',
+      'Arrow Down': 'Down',
+      'Arrow Left': 'Left',
+      'Arrow Right': 'Right',
+    };
+    final name = named[key.keyLabel];
+    if (keyboard.isControlPressed || keyboard.isMetaPressed) {
+      final label = name ?? key.keyLabel.toLowerCase();
+      if (label.isEmpty || keyboard.isMetaPressed) return null;
+      return normaliseKey('<C-$label>');
+    }
+    if (name != null) return '<$name>';
+    if (key == LogicalKeyboardKey.space) return '<Space>';
+    final character = event.character;
+    if (character == null || character.isEmpty) return null;
+    if (character.codeUnitAt(0) < 0x20) return null;
+    return character;
+  }
+
+  Future<void> _roomSwitcher([
+    RoomSwitcherFilter filter = RoomSwitcherFilter.all,
+  ]) async {
+    final nav = _navContext;
+    if (nav == null) return;
+    await showRoomSwitcher(nav, _client, filter: filter);
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    autofocus: true,
+    onKeyEvent: _onKey,
+    child: Stack(
+      children: [
+        widget.child,
+        ValueListenableBuilder<String?>(
+          valueListenable: _vim.pendingDisplay,
+          builder: (context, pending, _) => pending == null
+              ? const SizedBox.shrink()
+              : Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: IgnorePointer(
+                    child: Material(
+                      elevation: 2,
+                      borderRadius: BorderRadius.circular(6),
+                      color: Theme.of(context).colorScheme.inverseSurface,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          pending,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onInverseSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    ),
+  );
+}
+
+typedef _Action = FutureOr<void> Function(int count);
+
+/// Vim normal mode, as in iamb: counts, multi-key sequences, macros and an
+/// `:` command line.
+class _VimEngine {
+  final _SCommKeyboardState keyboard;
+  _VimEngine(this.keyboard);
+
+  static const _sep = '\u001f';
+  final List<String> _pending = [];
+  String _count = '';
+  Timer? _timeout;
+
+  /// What's typed so far, shown in the corner like vim's `showcmd`.
+  final ValueNotifier<String?> pendingDisplay = ValueNotifier(null);
+
+  final List<String> history = [];
+
+  void reset() {
+    _timeout?.cancel();
+    _pending.clear();
+    _count = '';
+    pendingDisplay.value = null;
+  }
+
+  ChatController? get _chat => SCommChat.active;
+
+  BuildContext? get _nav => keyboard._navContext;
+
+  Map<String, _Action>? _bindingsCache;
+  int _bindingsVersion = -1;
+
+  Map<String, _Action> get _bindings {
+    if (_bindingsCache != null &&
+        _bindingsVersion == SCommSettings.changes.value) {
+      return _bindingsCache!;
+    }
+    final map = <String, _Action>{..._builtins};
+    for (final macro in loadVimMacros().entries) {
+      map[parseKeys(macro.key).join(_sep)] = (count) async {
+        for (var i = 0; i < count; i++) {
+          await runKeys(macro.value);
+        }
+      };
+    }
+    _bindingsVersion = SCommSettings.changes.value;
+    return _bindingsCache = map;
+  }
+
+  void _withChat(void Function(ChatController c) f) {
+    final c = _chat;
+    if (c != null) f(c);
+  }
+
+  late final Map<String, _Action> _builtins = {
+    for (final entry in <String, _Action>{
+      'j': (n) => _withChat((c) => SCommChat.moveCursor(c, -n)),
+      '<Down>': (n) => _withChat((c) => SCommChat.moveCursor(c, -n)),
+      'k': (n) => _withChat((c) => SCommChat.moveCursor(c, n)),
+      '<Up>': (n) => _withChat((c) => SCommChat.moveCursor(c, n)),
+      '<C-d>': (n) => _withChat((c) => SCommChat.moveCursor(c, -10 * n)),
+      '<C-u>': (n) => _withChat((c) => SCommChat.moveCursor(c, 10 * n)),
+      '<C-f>': (n) => _withChat((c) => SCommChat.moveCursor(c, -20 * n)),
+      '<C-b>': (n) => _withChat((c) => SCommChat.moveCursor(c, 20 * n)),
+      'gg': (_) => _withChat(SCommChat.cursorToOldestLoaded),
+      'G': (_) => _withChat(SCommChat.cursorToNewest),
+      'zz': (_) => _withChat((c) {
+        final e = SCommChat.cursorEvent(c);
+        if (e != null) SCommChat.setCursor(c, e);
+      }),
+      'i': (_) => _withChat(SCommChat.focusComposer),
+      'a': (_) => _withChat(SCommChat.focusComposer),
+      'I': (_) => _withChat(SCommChat.focusComposer),
+      'A': (_) => _withChat(SCommChat.focusComposer),
+      'o': (_) => _withChat(SCommChat.focusComposer),
+      'O': (_) => _withChat(SCommChat.focusComposer),
+      'r': (_) => _withChat(SCommChat.reply),
+      'R': (_) => _withChat(SCommChat.reply),
+      '<Enter>': (_) => _withChat(SCommChat.open),
+      'yy': (_) => _withChat(SCommChat.copy),
+      'Y': (_) => _withChat(SCommChat.copy),
+      '"+y': (_) => _withChat(SCommChat.copy),
+      '"+y\$': (_) => _withChat(SCommChat.copy),
+      'dd': (_) => _withChat(SCommChat.redact),
+      '"_d': (_) => _withChat(SCommChat.redact),
+      '"_D': (_) => _withChat(SCommChat.redact),
+      'p': (_) => _withChat(SCommChat.pasteIntoComposer),
+      'P': (_) => _withChat(SCommChat.pasteIntoComposer),
+      '"+p': (_) => _withChat(SCommChat.pasteIntoComposer),
+      '"+P': (_) => _withChat(SCommChat.pasteIntoComposer),
+      'v': (_) => _withChat(SCommChat.toggleSelectCursor),
+      'V': (_) => _withChat(SCommChat.toggleSelectCursor),
+      'x': (_) => _withChat(SCommChat.toggleSelectCursor),
+      '<Esc>': (_) => _withChat(SCommChat.cancel),
+      'gt': _switchRoom,
+      'gT': (n) => _switchRoom(-n),
+      '<C-n>': _switchRoom,
+      '<C-p>': (n) => _switchRoom(-n),
+      '<C-k>': (_) => keyboard._roomSwitcher(),
+      '<C-o>': (_) => _nav?.go('/rooms'),
+      'ZZ': (_) => _nav?.go('/rooms'),
+      'ZQ': (_) => _nav?.go('/rooms'),
+      ':': (_) => openCommandLine(''),
+      '/': (_) => _withChat((c) => _nav?.go('/rooms/${c.roomId}/search')),
+      '?': (_) => showHelp(),
+    }.entries)
+      parseKeys(entry.key).join(_sep): entry.value,
+  };
+
+  void _switchRoom(int by) {
+    final nav = _nav;
+    if (nav == null) return;
+    switchRoomBy(nav, keyboard._client, _chat?.roomId, by);
+  }
+
+  void feed(String token) {
+    _timeout?.cancel();
+    if (_pending.isEmpty &&
+        RegExp(r'^[0-9]$').hasMatch(token) &&
+        (token != '0' || _count.isNotEmpty) &&
+        !_bindings.containsKey(token)) {
+      _count += token;
+      pendingDisplay.value = _count;
+      return;
+    }
+    _pending.add(token);
+    final key = _pending.join(_sep);
+    final bindings = _bindings;
+    final exact = bindings[key];
+    final isPrefix = bindings.keys.any((k) => k.startsWith('$key$_sep'));
+    final count = int.tryParse(_count) ?? 1;
+    if (exact != null && !isPrefix) {
+      reset();
+      exact(count);
+      return;
+    }
+    if (isPrefix) {
+      pendingDisplay.value = _count + _pending.join();
+      // Like vim's timeoutlen: an ambiguous prefix runs after a pause.
+      _timeout = Timer(const Duration(milliseconds: 1000), () {
+        reset();
+        exact?.call(count);
+      });
+      return;
+    }
+    reset();
+  }
+
+  /// Runs a macro's right-hand side: `:cmd<Enter>` runs a command, `:cmd `
+  /// opens the command line with it typed, anything else is fed as keys.
+  Future<void> runKeys(String keys) async {
+    if (keys.startsWith(':')) {
+      final tokens = parseKeys(keys.substring(1));
+      final enter = tokens.indexOf('<Enter>');
+      final text = (enter == -1 ? tokens : tokens.sublist(0, enter))
+          .map((t) => t == '<Space>' ? ' ' : t)
+          .join();
+      if (enter == -1) {
+        await openCommandLine(text);
+      } else {
+        await runCommand(text);
+      }
+      return;
+    }
+    final tokens = parseKeys(keys);
+    final key = tokens.join(_sep);
+    final builtin = _builtins[key];
+    if (builtin != null) {
+      await builtin(1);
+      return;
+    }
+    for (final t in tokens) {
+      feed(t);
+    }
+  }
+
+  Future<void> openCommandLine(String initial) async {
+    final nav = _nav;
+    if (nav == null) return;
+    final command = await showGeneralDialog<String>(
+      context: nav,
+      barrierDismissible: true,
+      barrierLabel: 'Command line',
+      barrierColor: Colors.transparent,
+      pageBuilder: (context, _, _) =>
+          _CommandLine(initial: initial, history: history),
+    );
+    if (command == null || command.trim().isEmpty) return;
+    history.remove(command);
+    history.add(command);
+    await runCommand(command);
+  }
+
+  void _say(String message) {
+    final nav = _nav;
+    if (nav == null) return;
+    ScaffoldMessenger.maybeOf(nav)?.showSnackBar(
+      SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
+    );
+  }
+
+  Future<String?> _resolveEmoji(String arg) async {
+    final shortcode = arg.trim().replaceAll(':', '');
+    if (shortcode.isEmpty) return null;
+    final known = emojiShortcodes[shortcode];
+    if (known != null) return known;
+    if (shortcode.runes.any((r) => r > 0x7f)) return shortcode;
+    final results = await EmojiPickerUtils().searchEmoji(
+      shortcode.replaceAll('_', ' '),
+      getDefaultEmojiLocale(const Locale('en')),
+    );
+    return results.firstOrNull?.emoji;
+  }
+
+  /// iamb's commands, as far as they make sense here.
+  Future<void> runCommand(String input) async {
+    final line = input.trim().replaceFirst(RegExp(r'^:'), '');
+    final space = line.indexOf(' ');
+    final name = space == -1 ? line : line.substring(0, space);
+    final arg = space == -1 ? '' : line.substring(space + 1).trim();
+    final chat = _chat;
+    final nav = _nav;
+    if (nav == null) return;
+
+    switch (name) {
+      case 'chats':
+        return keyboard._roomSwitcher();
+      case 'rooms':
+        return keyboard._roomSwitcher(RoomSwitcherFilter.groups);
+      case 'dms':
+        return keyboard._roomSwitcher(RoomSwitcherFilter.dms);
+      case 'spaces':
+        return keyboard._roomSwitcher(RoomSwitcherFilter.spaces);
+      case 'join':
+        return _join(arg);
+      case 'q' || 'quit' || 'close' || 'q!' || 'quit!':
+        nav.go('/rooms');
+        return;
+      case 'help' || 'h':
+        return showHelp();
+      case 'vim':
+        await SCommSettings.vimMode.setItem(arg != 'off');
+        _say(arg == 'off' ? 'Vim mode off' : 'Vim mode on');
+        return;
+    }
+
+    if (chat == null) {
+      _say('Open a room first for :$name');
+      return;
+    }
+    switch (name) {
+      case 'reply':
+        SCommChat.reply(chat);
+      case 'edit':
+        SCommChat.edit(chat);
+      case 'react' || 'react!':
+        if (arg.isEmpty) {
+          if (chat.mounted) {
+            await SCommChat.reactWithPicker(chat, chat.context);
+          }
+          return;
+        }
+        final emoji = name == 'react!' ? arg : await _resolveEmoji(arg);
+        if (emoji == null) {
+          _say('No emoji called $arg');
+          return;
+        }
+        await SCommChat.react(chat, emoji);
+      case 'unreact':
+        final emoji = arg.isEmpty ? null : await _resolveEmoji(arg);
+        await SCommChat.unreact(chat, emoji);
+      case 'redact' || 'delete':
+        await SCommChat.redact(chat);
+      case 'open':
+        SCommChat.open(chat);
+      case 'download':
+        SCommChat.download(chat);
+      case 'pin' || 'unpin':
+        SCommChat.pin(chat);
+      case 'copy' || 'yank':
+        SCommChat.copy(chat);
+      case 'cancel' || 'cancel!':
+        SCommChat.cancel(chat);
+      case 'upload':
+        await chat.sendFileAction();
+      case 'thread':
+        final event = SCommChat.target(chat);
+        if (event != null) chat.enterThread(event.eventId);
+      case 'leave':
+        await chat.leaveChat();
+      case 'members':
+        _nav?.go('/rooms/${chat.roomId}/details/members');
+      case 'details' || 'room':
+        _nav?.go('/rooms/${chat.roomId}/details');
+      case 'search':
+        _nav?.go('/rooms/${chat.roomId}/search');
+      case 'message':
+        SCommChat.focusComposer(chat);
+      default:
+        _say('Not a command: :$name (try :help)');
+    }
+  }
+
+  Future<void> _join(String arg) async {
+    final nav = _nav;
+    if (nav == null) return;
+    final client = keyboard._client;
+    if (arg.isEmpty) return keyboard._roomSwitcher();
+    if (arg.startsWith('!') || arg.startsWith('#')) {
+      final known = client.rooms.firstWhereOrNull(
+        (r) =>
+            r.membership == Membership.join &&
+            (r.id == arg ||
+                r.canonicalAlias == arg ||
+                r
+                        .getState(EventTypes.RoomCanonicalAlias)
+                        ?.content
+                        .tryGetList<String>('alt_aliases')
+                        ?.contains(arg) ==
+                    true),
+      );
+      if (known != null) {
+        nav.go('/rooms/${known.id}');
+        return;
+      }
+      final result = await showFutureLoadingDialog(
+        context: nav,
+        future: () => client.joinRoom(arg),
+      );
+      final roomId = result.result;
+      if (roomId != null && nav.mounted) nav.go('/rooms/$roomId');
+      return;
+    }
+    final query = arg.toLowerCase();
+    final room = client.rooms.firstWhereOrNull(
+      (r) =>
+          r.membership == Membership.join &&
+          r.getLocalizedDisplayname().toLowerCase().contains(query),
+    );
+    if (room == null) {
+      _say('No room matching $arg');
+      return;
+    }
+    nav.go('/rooms/${room.id}');
+  }
+
+  Future<void> showHelp() async {
+    final nav = _nav;
+    if (nav != null) await showKeyboardHelp(nav);
+  }
+}
+
+/// Lists the shortcuts, the vim keys and the user's macros.
+Future<void> showKeyboardHelp(BuildContext context) {
+  final macros = loadVimMacros();
+  return showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Keyboard'),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: SelectableText(
+            '$_helpText\nYour macros (Settings > Chat > Vim macros):\n'
+            '${macros.entries.map((e) => '  ${e.key.padRight(10)} ${e.value}').join('\n')}',
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+}
+
+const _helpText = '''
+Everywhere
+  Ctrl+K            jump to a room
+  Alt+Up / Alt+Down previous / next room
+  Alt+R  Alt+E      reply / edit (selected, else newest message)
+  Alt+=  Alt+1..9   react / quick reaction 1..9
+
+Vim mode: normal mode (Esc leaves the message field)
+  j k  Up Down      next / previous message (counts work: 5k)
+  Ctrl-d Ctrl-u     half a page    gg G  oldest loaded / newest
+  i a o             write a message
+  r  g<Enter>       reply          ge  edit
+  =x  gr            react          gu  unreact
+  Enter  gx  gX     open / open / download
+  yy  p             copy message / paste into the message field
+  dd                delete (redact)
+  v                 select or unselect, then j/k and v again
+  gt gT  Ctrl-k     next / previous room, jump to a room
+  -  _  g-  g_      chats, DMs, rooms, spaces
+  /                 search this room
+  :                 command line
+  ZZ  :q            close the room
+
+Commands
+  :chats :dms :rooms :spaces :join <room>
+  :reply :edit :react <emoji or shortcode> :react! <text>
+  :unreact [emoji] :redact :open :download :pin :copy
+  :cancel :upload :thread :search :members :details :leave
+  :q :help :vim off
+''';
+
+class _CommandLine extends StatefulWidget {
+  final String initial;
+  final List<String> history;
+  const _CommandLine({required this.initial, required this.history});
+
+  @override
+  State<_CommandLine> createState() => _CommandLineState();
+}
+
+class _CommandLineState extends State<_CommandLine> {
+  late final _controller = TextEditingController(text: widget.initial);
+  late int _historyIndex = widget.history.length;
+
+  void _history(int delta) {
+    if (widget.history.isEmpty) return;
+    _historyIndex = (_historyIndex + delta).clamp(0, widget.history.length);
+    final text = _historyIndex == widget.history.length
+        ? ''
+        : widget.history[_historyIndex];
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerHigh,
+        elevation: 8,
+        child: SafeArea(
+          top: false,
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  _history(-1),
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  _history(1),
+              const SingleActivator(
+                LogicalKeyboardKey.keyP,
+                control: true,
+              ): () =>
+                  _history(-1),
+              const SingleActivator(
+                LogicalKeyboardKey.keyN,
+                control: true,
+              ): () =>
+                  _history(1),
+            },
+            child: TextField(
+              controller: _controller,
+              autofocus: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: const TextStyle(fontFamily: 'monospace'),
+              onSubmitted: (text) => Navigator.of(context).pop(text),
+              onChanged: (text) {
+                if (text.isEmpty) Navigator.of(context).pop();
+              },
+              decoration: const InputDecoration(
+                prefixText: ':',
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

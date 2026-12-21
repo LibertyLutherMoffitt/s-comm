@@ -19,6 +19,7 @@ import 'package:fluffychat/pages/chat/start_poll_bottom_sheet.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
+import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
@@ -465,6 +466,7 @@ class ChatController extends State<ChatPageWithRoom>
     web.window.addEventListener('paste', _handleClipboardFilePasteWeb);
 
     super.initState();
+    SCommChat.attach(this);
     _displayChatDetailsColumn = ValueNotifier(
       AppSettings.displayChatDetailsColumn.value,
     );
@@ -741,6 +743,7 @@ class ChatController extends State<ChatPageWithRoom>
 
   @override
   void dispose() {
+    SCommChat.detach(this);
     timeline?.cancelSubscriptions();
     timeline = null;
     _storeInputTimeoutTimer?.cancel();
@@ -1471,6 +1474,9 @@ class ChatController extends State<ChatPageWithRoom>
   void editSelectedEventAction() {
     _startEditingEvent(selectedEvents.first, clearSelection: true);
   }
+
+  /// s-comm: public, for the keyboard shortcuts.
+  void editLastSentMessage() => _editLastSentMessage();
 
   void _editLastSentMessage() {
     final timeline = this.timeline;
