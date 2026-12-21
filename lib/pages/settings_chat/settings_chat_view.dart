@@ -7,6 +7,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
@@ -95,7 +96,7 @@ class SettingsChatView extends StatelessWidget {
                         ),
                         body: SizedBox(
                           height: double.infinity,
-                          child: EmojiPicker(
+                          child: SCommEmojiPicker(
                             onEmojiSelected: (_, emoji) =>
                                 Navigator.of(context).pop(emoji.emoji),
                             config: Config(

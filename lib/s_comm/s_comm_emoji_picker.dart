@@ -1,0 +1,218 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// FluffyChat's emoji picker with a search field, a row of favorites and a
+/// row of recently used emojis on top. Long-press an emoji in those rows or
+/// in the search results to add it to or remove it from the favorites.
+class SCommEmojiPicker extends StatefulWidget {
+  final void Function(Category? category, Emoji emoji) onEmojiSelected;
+  final VoidCallback? onBackspacePressed;
+  final Config config;
+  final bool autofocusSearch;
+
+  const SCommEmojiPicker({
+    super.key,
+    required this.onEmojiSelected,
+    this.onBackspacePressed,
+    this.config = const Config(),
+    this.autofocusSearch = false,
+  });
+
+  /// Remembers [emoji] as most recently used.
+  static Future<void> rememberRecent(String emoji) async {
+    final recent = [
+      emoji,
+      ...SCommSettings.recentEmojis.value.where((e) => e != emoji),
+    ].take(24).toList();
+    await SCommSettings.recentEmojis.setItem(recent);
+  }
+
+  @override
+  State<SCommEmojiPicker> createState() => _SCommEmojiPickerState();
+}
+
+class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
+  final TextEditingController _search = TextEditingController();
+  List<Emoji>? _results;
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String query) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 150), () async {
+      if (query.trim().isEmpty) {
+        if (mounted) setState(() => _results = null);
+        return;
+      }
+      final emojiSet = (widget.config.emojiSet ?? getDefaultEmojiLocale)(
+        widget.config.locale,
+      );
+      final results = await EmojiPickerUtils().searchEmoji(
+        query,
+        emojiSet,
+        checkPlatformCompatibility: widget.config.checkPlatformCompatibility,
+      );
+      if (mounted && _search.text == query) {
+        setState(() => _results = results);
+      }
+    });
+  }
+
+  void _select(Category? category, Emoji emoji) {
+    SCommEmojiPicker.rememberRecent(emoji.emoji);
+    widget.onEmojiSelected(category, emoji);
+    setState(() {});
+  }
+
+  Future<void> _toggleFavorite(String emoji) async {
+    final favorites = SCommSettings.favoriteEmojis.value;
+    final isFavorite = favorites.contains(emoji);
+    await SCommSettings.favoriteEmojis.setItem(
+      isFavorite
+          ? favorites.where((e) => e != emoji).toList()
+          : [...favorites, emoji],
+    );
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          isFavorite
+              ? '$emoji removed from favorites'
+              : '$emoji added to favorites',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Widget _emojiButton(String emoji, {String name = ''}) => Tooltip(
+    message: name.isEmpty ? 'Long-press to favorite' : name,
+    waitDuration: const Duration(milliseconds: 600),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => _select(null, Emoji(emoji, name)),
+      onLongPress: () => _toggleFavorite(emoji),
+      onSecondaryTap: () => _toggleFavorite(emoji),
+      child: SizedBox.square(
+        dimension: 40,
+        child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
+      ),
+    ),
+  );
+
+  Widget _row(String label, IconData icon, List<String> emojis) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Tooltip(
+              message: label,
+              child: Icon(icon, size: 18, color: theme.colorScheme.primary),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [for (final e in emojis) _emojiButton(e)],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final favorites = SCommSettings.favoriteEmojis.value;
+    final recent = SCommSettings.recentEmojis.value;
+    final results = _results;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): () {
+                if (_search.text.isNotEmpty) {
+                  _search.clear();
+                  _onSearchChanged('');
+                } else {
+                  Navigator.of(context).maybePop();
+                }
+              },
+            },
+            child: TextField(
+              controller: _search,
+              autofocus: widget.autofocusSearch,
+              onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) {
+                final first = _results?.firstOrNull;
+                if (first != null) _select(null, first);
+              },
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search_outlined),
+                hintText: 'Search emojis',
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _search.clear();
+                          _onSearchChanged('');
+                        },
+                      ),
+              ),
+            ),
+          ),
+        ),
+        if (results != null)
+          Expanded(
+            child: results.isEmpty
+                ? const Center(child: Text('No emojis found'))
+                : GridView.extent(
+                    maxCrossAxisExtent: 44,
+                    padding: const EdgeInsets.all(8),
+                    children: [
+                      for (final e in results)
+                        _emojiButton(e.emoji, name: e.name),
+                    ],
+                  ),
+          )
+        else ...[
+          if (favorites.isNotEmpty)
+            _row('Favorites (long-press to remove)', Icons.star, favorites),
+          if (recent.isNotEmpty) _row('Recently used', Icons.history, recent),
+          Expanded(
+            child: EmojiPicker(
+              onEmojiSelected: _select,
+              onBackspacePressed: widget.onBackspacePressed,
+              config: widget.config,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
