@@ -81,7 +81,9 @@ final _running = <Client>{};
 /// Keeps the shared settings in step with the account, from now until the
 /// client signs out. The first round lets what's on the account win and
 /// uploads only what it doesn't have yet. After that, a change on either
-/// side is copied to the other within a few seconds.
+/// side is copied to the other on the next sync, which is right away for a
+/// change from another device and within half a minute for one made here
+/// (an s-comm setting goes up straight away).
 void startSettingsSync(BuildContext context, Client client) {
   if (!client.isLogged() || !_running.add(client)) return;
   _SettingsSync(client, ThemeController.of(context)).start();
@@ -91,27 +93,22 @@ class _SettingsSync {
   final Client client;
   final ThemeController theme;
   Map<String, String>? _base;
-  Timer? _timer;
   StreamSubscription<SyncUpdate>? _sub;
   bool _busy = false;
 
   _SettingsSync(this.client, this.theme);
 
   void start() {
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _round());
-    _sub = client.onSync.stream
-        .where(
-          (s) =>
-              s.accountData?.any((e) => e.type == sCommSettingsSyncType) ??
-              false,
-        )
-        .listen((_) => _round());
+    // No timer: every sync is a chance to compare, and a pending timer
+    // would outlive the widget tests.
+    _sub = client.onSync.stream.listen((_) => _round());
+    SCommSettings.changes.addListener(_round);
     _round();
   }
 
   void _stop() {
-    _timer?.cancel();
     _sub?.cancel();
+    SCommSettings.changes.removeListener(_round);
     _running.remove(client);
   }
 
