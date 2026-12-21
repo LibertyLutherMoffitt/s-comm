@@ -78,6 +78,9 @@ final Map<String, Object> sCommSyncedSettings = {
 
 final _running = <Client>{};
 
+/// The account whose settings this device shares.
+const _ownerKey = 'top.ws42.scomm.settings_sync_owner';
+
 /// Keeps the shared settings in step with the account, from now until the
 /// client signs out. The first round after signing in lets what's on the
 /// account win and uploads only what it doesn't have yet. After that, a
@@ -86,10 +89,37 @@ final _running = <Client>{};
 /// one made here (an s-comm setting goes up straight away). What was last
 /// agreed on is stored, so a change made just before closing the app, or
 /// offline, still goes up on the next start.
-void startSettingsSync(BuildContext context, Client client) {
-  if (!client.isLogged() || !_running.add(client)) return;
-  _SettingsSync(client, ThemeController.of(context)).start();
+///
+/// All accounts on a device use the same settings, so only one of them is
+/// kept in step: the first to sign in, until it signs out. With more, one
+/// account's settings would end up on the other's devices.
+void startSettingsSync(
+  BuildContext context,
+  Client client,
+  List<Client> clients,
+) {
+  final store = AppSettings.store;
+  final owner = store.getString(_ownerKey);
+  final synced = settingsSyncClient(client, clients, owner);
+  if (!synced.isLogged() || !_running.add(synced)) return;
+  final sync = _SettingsSync(synced, ThemeController.of(context));
+  if (owner != synced.userID) {
+    store.setString(_ownerKey, synced.userID!);
+    // Taking over from another account: what is on this device isn't a
+    // change made to this one, so its own settings win again.
+    if (owner != null) store.remove(sync._baseKey);
+  }
+  sync.start();
 }
+
+/// The account to keep in step: the [owner] while it is signed in, or else
+/// the [active] one.
+@visibleForTesting
+Client settingsSyncClient(Client active, List<Client> clients, String? owner) =>
+    clients
+        .where((c) => owner != null && c.isLogged() && c.userID == owner)
+        .firstOrNull ??
+    active;
 
 class _SettingsSync {
   final Client client;
@@ -153,9 +183,11 @@ class _SettingsSync {
 
     if (!mapEquals(merged, remote)) {
       final content = <String, Object?>{
-        'settings': {
-          for (final e in merged.entries) e.key: jsonDecode(e.value),
-        },
+        'settings': settingsToUpload(
+          merged,
+          client.accountData[sCommSettingsSyncType]?.content
+              .tryGetMap<String, Object?>('settings'),
+        ),
       };
       final before = client.accountData[sCommSettingsSyncType];
       await client.setAccountData(
@@ -282,6 +314,21 @@ Map<String, String> mergeSyncedSettings(
   }
   return merged;
 }
+
+/// The [merged] settings, plus those on the account ([raw]) that this version
+/// doesn't know or can't read: a newer s-comm on another device put them
+/// there, and would take their absence for a reset.
+@visibleForTesting
+Map<String, Object?> settingsToUpload(
+  Map<String, String> merged,
+  Map<String, Object?>? raw,
+) => {
+  for (final e in (raw ?? const <String, Object?>{}).entries)
+    if (sCommSyncedSettings[e.key] == null ||
+        !_fits(e.value, sCommSyncedSettings[e.key]!))
+      e.key: e.value,
+  for (final e in merged.entries) e.key: jsonDecode(e.value),
+};
 
 bool _fits(Object? value, Object example) => switch (example) {
   bool() => value is bool,

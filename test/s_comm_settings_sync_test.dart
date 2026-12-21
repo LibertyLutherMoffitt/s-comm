@@ -24,4 +24,15 @@ void main() {
       key: 'there',
     });
   });
+
+  test('an upload keeps settings only a newer version knows', () {
+    expect(
+      settingsToUpload(
+        {key: '"dark"'},
+        {'from.the.future': 1, key: 'light', 'primary_color': 'unreadable'},
+      ),
+      {key: 'dark', 'from.the.future': 1, 'primary_color': 'unreadable'},
+    );
+    expect(settingsToUpload({}, {key: 'light'}), isEmpty, reason: 'reset');
+  });
 }

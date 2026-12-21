@@ -455,7 +455,11 @@ class ChatListController extends State<ChatList>
         UpdateNotifier.showUpdateDialog(context);
         UpdateNotifier.showUpdateAvailableBanner(context);
         enableDefaultEmotePack(Matrix.of(context).client);
-        startSettingsSync(context, Matrix.of(context).client);
+        startSettingsSync(
+          context,
+          Matrix.of(context).client,
+          Matrix.of(context).widget.clients,
+        );
       }
 
       // Workaround for system UI overlay style not applied on app start
