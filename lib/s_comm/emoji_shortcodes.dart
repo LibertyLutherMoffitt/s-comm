@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:math';
+
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/s_comm/emoji_names.dart';
@@ -91,7 +93,17 @@ abstract final class SCommShortcodes {
       return 3;
     }
 
-    return [for (var r = 0; r < 4; r++) ...all.where((e) => rank(e) == r)];
+    // Within a rank the shortest shortcode first, so :fir puts :fire:
+    // ahead of :first_quarter_moon:.
+    int length(Emoji e) => (sCommEmojiShortcodes[e.emoji] ?? [e.name])
+        .map((n) => n.length)
+        .reduce(min);
+    return [
+      for (var r = 0; r < 3; r++)
+        ...all.where((e) => rank(e) == r).toList()
+          ..sort((a, b) => length(a).compareTo(length(b))),
+      ...all.where((e) => rank(e) == 3),
+    ];
   }
 
   /// A `:name:` for [emoji], as Discord shows it, or null if it's not one.

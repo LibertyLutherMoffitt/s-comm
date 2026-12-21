@@ -10,6 +10,8 @@ import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/matrix.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -232,15 +234,42 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
               onToggleFavorite: _toggleFavorite,
             ),
           Expanded(
-            child: EmojiPicker(
-              onEmojiSelected: _select,
-              onBackspacePressed: widget.onBackspacePressed,
-              config: widget.config,
+            // Right-click any emoji in the grid to add or remove it as a
+            // quick reaction.
+            child: Listener(
+              onPointerDown: (e) {
+                if (e.buttons != kSecondaryMouseButton) return;
+                final emoji = _emojiAt(e.position);
+                if (emoji != null) _toggleFavorite(emoji);
+              },
+              child: EmojiPicker(
+                onEmojiSelected: _select,
+                onBackspacePressed: widget.onBackspacePressed,
+                config: widget.config,
+              ),
             ),
           ),
         ],
       ],
     );
+  }
+
+  /// The emoji drawn at [position] on screen, if any.
+  String? _emojiAt(Offset position) {
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      result,
+      position,
+      View.of(context).viewId,
+    );
+    for (final entry in result.path) {
+      final target = entry.target;
+      if (target is RenderParagraph) {
+        final text = target.text.toPlainText().trim();
+        if (SCommShortcodes.isEmoji(text)) return text;
+      }
+    }
+    return null;
   }
 }
 
