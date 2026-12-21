@@ -10,18 +10,43 @@ import 'package:matrix/matrix.dart';
 abstract class SCommRoomList {
   static List<Room> _rooms = const [];
   static void Function(Room room)? _open;
+  static BuildContext? _context;
+
+  /// The room the list still has to scroll to. Only a cursor move sets it,
+  /// so the list doesn't jump back while someone scrolls it by hand.
+  static String? _reveal;
 
   /// The room under the cursor, if the cursor is shown.
   static final ValueNotifier<String?> cursor = ValueNotifier(null);
 
   /// Called by the room list each time it builds, with the rooms in the
   /// order shown and what a tap on one does.
-  static void attach(List<Room> rooms, void Function(Room room) open) {
+  static void attach(
+    BuildContext context,
+    List<Room> rooms,
+    void Function(Room room) open,
+  ) {
+    _context = context;
     _rooms = rooms;
     _open = open;
   }
 
-  static bool get hasRooms => _rooms.isNotEmpty;
+  /// Whether the room list is on screen, not closed or under another page
+  /// such as Settings, and has rooms.
+  static bool get isShown {
+    final context = _context;
+    return context != null &&
+        context.mounted &&
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        _rooms.isNotEmpty;
+  }
+
+  /// Puts the cursor on a room and scrolls to it.
+  static void moveTo(String? roomId) {
+    if (cursor.value == roomId) return;
+    _reveal = roomId;
+    cursor.value = roomId;
+  }
 
   static int get _index => _rooms.indexWhere((r) => r.id == cursor.value);
 
@@ -33,24 +58,24 @@ abstract class SCommRoomList {
     final next = i == -1
         ? (delta > 0 ? 0 : _rooms.length - 1)
         : (i + delta).clamp(0, _rooms.length - 1);
-    cursor.value = _rooms[next].id;
+    moveTo(_rooms[next].id);
   }
 
-  static void first() => _rooms.isEmpty ? null : cursor.value = _rooms.first.id;
+  static void first() => _rooms.isEmpty ? null : moveTo(_rooms.first.id);
 
-  static void last() => _rooms.isEmpty ? null : cursor.value = _rooms.last.id;
+  static void last() => _rooms.isEmpty ? null : moveTo(_rooms.last.id);
 
   /// Opens the room under the cursor. Returns whether there was one.
   static bool open() {
     final i = _index;
     final open = _open;
     if (i == -1 || open == null) return false;
-    cursor.value = null;
+    hide();
     open(_rooms[i]);
     return true;
   }
 
-  static void hide() => cursor.value = null;
+  static void hide() => moveTo(null);
 }
 
 /// Outlines a room in the list while the vim cursor is on it, and scrolls
@@ -70,13 +95,18 @@ class SCommRoomListCursor extends StatelessWidget {
     valueListenable: SCommRoomList.cursor,
     builder: (context, cursor, child) {
       final on = cursor == roomId;
-      if (on) {
+      if (on && SCommRoomList._reveal == roomId) {
+        SCommRoomList._reveal = null;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) {
+          if (!context.mounted) return;
+          // Each only scrolls if the room is cut off on its side.
+          for (final policy in const [
+            ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          ]) {
             Scrollable.ensureVisible(
               context,
-              alignment: 0.5,
-              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+              alignmentPolicy: policy,
               duration: const Duration(milliseconds: 120),
             );
           }

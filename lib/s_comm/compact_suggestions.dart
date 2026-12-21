@@ -2,9 +2,11 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart' show Room;
 
 /// The open suggestion list of the message field, for the keyboard: Tab
 /// and Shift+Tab move through it, Enter takes the highlighted one.
@@ -14,11 +16,12 @@ abstract class SCommSuggestions {
   /// The message field's own key handling asks this first. While the
   /// list is open, Tab / Shift+Tab move the highlight and Enter takes it.
   /// Taking a suggestion for a `+:` reaction also sends it, through
-  /// [send]. Returns null for keys it leaves alone.
+  /// [send], unless it turns out not to be one. Returns null for keys it leaves alone.
   static KeyEventResult? handleKey(
     KeyEvent event,
     BuildContext? fieldContext,
     TextEditingController text,
+    Room room,
     VoidCallback send,
   ) {
     final open = _open;
@@ -41,7 +44,9 @@ abstract class SCommSuggestions {
         event is KeyDownEvent) {
       final reacting = RegExp(r'^\+:\S*$').hasMatch(text.text.trim());
       open.take();
-      if (reacting) send();
+      if (reacting && SCommShortcodes.reactionFor(text.text, room) != null) {
+        send();
+      }
       return KeyEventResult.handled;
     }
     return null;

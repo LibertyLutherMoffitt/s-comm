@@ -77,7 +77,7 @@ class ChatListViewBody extends StatelessWidget {
             )
             .toList();
         // s-comm: vim's j/k/Enter in the room list.
-        SCommRoomList.attach(rooms, controller.onChatTap);
+        SCommRoomList.attach(context, rooms, controller.onChatTap);
 
         return CustomScrollView(
           controller: controller.scrollController,

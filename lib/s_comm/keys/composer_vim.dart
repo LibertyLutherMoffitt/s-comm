@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -62,11 +63,17 @@ abstract class SCommComposerVim {
 
   static bool get isNormal => _mode != _Mode.insert;
 
-  /// Whether the chat's own key handling should leave [event] to vim:
-  /// everything in normal mode, and Escape while typing.
-  static bool takes(KeyEvent event) =>
+  /// Whether normal mode is on for [controller]'s draft, not another room's.
+  static bool isNormalFor(TextEditingController controller) =>
+      isNormal && _controller == controller;
+
+  /// Whether the chat's own key handling should leave [event] in the field
+  /// of [controller] to vim: everything in normal mode, and Escape while
+  /// typing.
+  static bool takes(KeyEvent event, TextEditingController controller) =>
       SCommSettings.vimMode.value &&
-      (isNormal || event.logicalKey == LogicalKeyboardKey.escape);
+      (isNormalFor(controller) ||
+          event.logicalKey == LogicalKeyboardKey.escape);
 
   // ---------------------------------------------------------------- modes
 
@@ -101,6 +108,24 @@ abstract class SCommComposerVim {
     _keys.clear();
     pending.value = '';
     if (c != null) _select(TextSelection.collapsed(offset: _cur));
+  }
+
+  /// Lets go of a draft whose chat is closing. Call before disposing
+  /// [controller].
+  static void detach(TextEditingController controller) {
+    if (_controller != controller) return;
+    controller.removeListener(_onChanged);
+    _controller = null;
+    _mode = _Mode.insert;
+    _keys.clear();
+    _undo.clear();
+    _redo.clear();
+    // The corner display can't rebuild while the chat is being taken down.
+    scheduleMicrotask(() {
+      if (_mode != _Mode.insert) return;
+      label.value = null;
+      pending.value = '';
+    });
   }
 
   static void _setMode(_Mode mode) {
@@ -157,25 +182,34 @@ abstract class SCommComposerVim {
     final start = _lineStart(i);
     final end = _lineEnd(i);
     if (end == start) return start;
-    return i.clamp(start, end - 1);
+    return _charStart(i.clamp(start, end - 1));
   }
 
-  static bool _isLow(int i) =>
-      i > 0 &&
-      i < _t.length &&
-      (_t.codeUnitAt(i) & 0xFC00) == 0xDC00 &&
-      (_t.codeUnitAt(i - 1) & 0xFC00) == 0xD800;
+  // Characters as people see them: an emoji can be several code units long
+  // (even several emojis joined, like 👨‍🚒), and must never be cut in half.
 
+  /// The start of the character that [i] is on or inside.
+  static int _charStart(int i) => i < 0 || i >= _t.length
+      ? i.clamp(0, _t.length)
+      : CharacterRange.at(_t, i, i + 1).stringBeforeLength;
+
+  /// The start of the character after the one at [i].
   static int _next(int i) {
-    i++;
-    if (_isLow(i)) i++;
-    return min(i, _t.length);
+    if (i >= _t.length) return _t.length;
+    final char = CharacterRange.at(_t, i, i + 1);
+    return char.stringBeforeLength + char.current.length;
   }
 
-  static int _prev(int i) {
-    i--;
-    if (_isLow(i)) i--;
-    return max(i, 0);
+  static int _prev(int i) => i <= 0 ? 0 : _charStart(i - 1);
+
+  /// The end of [count] characters from the cursor, within its line.
+  static int _charsEnd(int count) {
+    final lineEnd = _lineEnd(_cur);
+    var end = _cur;
+    for (var n = 0; n < count && end < lineEnd; n++) {
+      end = _next(end);
+    }
+    return end;
   }
 
   static final _wordChar = RegExp(r'[\p{L}\p{N}_]', unicode: true);
@@ -408,7 +442,9 @@ abstract class SCommComposerVim {
         var p = i;
         if (n > 1) p = _lineDown(i, n - 1);
         final end = _lineEnd(p);
-        return (to: max(end - 1, _lineStart(p)), kind: _Kind.inclusive);
+        // On an empty line there is no last character to include.
+        if (end == _lineStart(p)) return (to: end, kind: _Kind.exclusive);
+        return (to: end - 1, kind: _Kind.inclusive);
       case 'w' || 'W':
         final big = key == 'W';
         if (op == 'c' && _cls(i, big) != 0) {
@@ -440,6 +476,7 @@ abstract class SCommComposerVim {
         }
         return (to: p, kind: _Kind.exclusive);
       case 'j' || '<Down>':
+        if (_lineEnd(i) >= len) return null;
         return (to: _lineDown(i, n), kind: _Kind.linewise);
       case 'k' || '<Up>':
         final p = _lineUp(i, n);
@@ -486,6 +523,7 @@ abstract class SCommComposerVim {
   /// `iw`, `a"`, `i(` and friends: the range [start, end).
   static (int, int)? _textObject(String which, String obj) {
     final i = _cur;
+    final len = _t.length;
     final inner = which == 'i';
     switch (obj) {
       case 'w' || 'W':
@@ -517,7 +555,7 @@ abstract class SCommComposerVim {
         final end = _lineEnd(i);
         int? open;
         int? close;
-        if (_t[i] == obj) {
+        if (i < len && _t[i] == obj) {
           final before = _t.substring(start, i).split(obj).length - 1;
           if (before.isOdd) {
             close = i;
@@ -603,6 +641,11 @@ abstract class SCommComposerVim {
 
   static void _operate(String op, int s, int e, bool linewise, String? reg) {
     final t = _t;
+    if (s >= e && !linewise) {
+      // Nothing there: keep the register, and only c still does its part.
+      if (op == 'c') _insertAt(s);
+      return;
+    }
     if (op == 'y') {
       _yank(t.substring(s, e), linewise, reg);
       _cur = _normalClamp(s);
@@ -848,7 +891,7 @@ abstract class SCommComposerVim {
       if (_mode == _Mode.normal || _mode == _Mode.visual) {
         _cur = _mode == _Mode.normal
             ? _normalClamp(_cur)
-            : _cur.clamp(0, max(_t.length - 1, 0));
+            : _charStart(_cur.clamp(0, max(_t.length - 1, 0)));
       }
       if (key == 'G' && count > 1) {
         // 3G: line 3.
@@ -900,11 +943,7 @@ abstract class SCommComposerVim {
       case 'x' || '<Del>':
         if (visual) return _run(['d']);
         if (t.isEmpty || _cur >= _lineEnd(_cur)) return _Run.done;
-        var e = _cur;
-        for (var n = 0; n < count && e < _lineEnd(_cur); n++) {
-          e = _next(e);
-        }
-        _operate('d', _cur, e, false, reg);
+        _operate('d', _cur, _charsEnd(count), false, reg);
       case 'X':
         var s = _cur;
         for (var n = 0; n < count && s > _lineStart(_cur); n++) {
@@ -959,13 +998,14 @@ abstract class SCommComposerVim {
         var ch = k[i];
         if (ch == '<Space>') ch = ' ';
         if (_isSpecial(ch)) return _Run.done;
-        final end = min(_cur + count, _lineEnd(_cur));
+        final end = _charsEnd(count);
+        final replaced = t.substring(_cur, end).characters.length;
         _snapshot();
-        _setText(t.replaceRange(_cur, end, ch * (end - _cur)), _cur);
-        _cur = end - 1;
+        _setText(t.replaceRange(_cur, end, ch * replaced), _cur);
+        _cur += ch.length * (replaced - 1);
       case '~':
         if (t.isEmpty || _cur >= _lineEnd(_cur)) return _Run.done;
-        final end = min(_cur + count, _lineEnd(_cur));
+        final end = _charsEnd(count);
         _operate('~', _cur, end, false, reg);
         _cur = _normalClamp(end);
       case 'J':

@@ -395,11 +395,14 @@ class ChatController extends State<ChatPageWithRoom>
 
   KeyEventResult _customEnterKeyHandling(FocusNode node, KeyEvent evt) {
     // s-comm: vim's normal mode on the draft takes the keys.
-    if (SCommComposerVim.takes(evt)) return KeyEventResult.ignored;
+    if (SCommComposerVim.takes(evt, sendController)) {
+      return KeyEventResult.ignored;
+    }
     final suggestion = SCommSuggestions.handleKey(
       evt,
       node.context,
       sendController,
+      room,
       send,
     );
     if (suggestion != null) return suggestion;
@@ -758,6 +761,7 @@ class ChatController extends State<ChatPageWithRoom>
   @override
   void dispose() {
     SCommChat.detach(this);
+    SCommComposerVim.detach(sendController);
     timeline?.cancelSubscriptions();
     timeline = null;
     _storeInputTimeoutTimer?.cancel();
@@ -1765,6 +1769,9 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   bool supportLiveKitCalls = false;
+
+  // s-comm: for Escape in vim's normal mode.
+  void cancelEdit() => _cancelEditWithConfirmation();
 
   Future<void> _cancelEditWithConfirmation() async {
     final originalText = editEvent!

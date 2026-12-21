@@ -32,7 +32,8 @@ import 'package:matrix/matrix.dart';
 ///
 /// With vim mode on (Settings > Chat), Escape in the message field switches
 /// to normal mode on the draft ([SCommComposerVim]); k on its first line or
-/// a second Escape goes up to the messages, where j/k move a cursor and keys
+/// a second Escape goes up to the messages (or, while editing a message,
+/// Escape cancels the edit), where j/k move a cursor and keys
 /// and `:` commands work like iamb's (see [_VimEngine]). In the room list,
 /// j/k move through the rooms and Enter opens one.
 class SCommKeyboard extends StatefulWidget {
@@ -62,6 +63,17 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
     final focusContext = FocusManager.instance.primaryFocus?.context;
     if (focusContext == null) return false;
     return ModalRoute.of(focusContext) is PopupRoute;
+  }
+
+  /// Whether [focus] is the text selection area around a chat's messages,
+  /// which takes the focus on a click. It has no use for Enter or arrows.
+  static bool _isSelectionArea(FocusNode focus) {
+    var result = false;
+    focus.context?.visitAncestorElements((element) {
+      result = element.widget is SelectableRegion;
+      return !result && element.widget is! Focus;
+    });
+    return result;
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -129,10 +141,16 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
       final composer = chat != null && chat.inputFocus.hasPrimaryFocus
           ? chat
           : null;
-      if (composer == null && SCommComposerVim.isNormal) {
+      // Normal mode belongs to one draft: not to another room's.
+      if (SCommComposerVim.isNormal &&
+          (composer == null ||
+              !SCommComposerVim.isNormalFor(composer.sendController))) {
         SCommComposerVim.exit();
       }
       if (composer != null) return _composerKey(composer, event);
+      if (!_isTyping && SCommChat.typeAhead(chat, event)) {
+        return KeyEventResult.handled;
+      }
       if (!_isTyping) {
         final token = _token(event);
         // A focused button or switch (reached with Tab) keeps Enter, Space
@@ -143,6 +161,7 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
             focus != null &&
             focus != node &&
             focus is! FocusScopeNode &&
+            !_isSelectionArea(focus) &&
             const {
               '<Enter>',
               '<Space>',
@@ -192,6 +211,10 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
         return KeyEventResult.ignored;
       case ComposerVimResult.toMessages:
         SCommComposerVim.exit();
+        if (token == '<Esc>' && chat.editEvent != null) {
+          chat.cancelEdit();
+          return KeyEventResult.handled;
+        }
         chat.inputFocus.unfocus();
         SCommChat.cursorToNewest(chat);
         _vim.reset();
@@ -376,7 +399,7 @@ class _VimEngine {
   void _toRoomList() {
     final roomId = _chat?.roomId;
     _nav?.go('/rooms');
-    SCommRoomList.cursor.value = roomId;
+    SCommRoomList.moveTo(roomId);
   }
 
   late final Map<String, _Action> _builtins = {
@@ -491,8 +514,8 @@ class _VimEngine {
 
   Map<String, _Action> _available(Map<String, _Action> all) {
     final chat = _chat;
-    final inList = chat == null && SCommRoomList.hasRooms;
-    final listing = chat == null && SCommRoomList.cursor.value != null;
+    final inList = chat == null && SCommRoomList.isShown;
+    final listing = inList && SCommRoomList.cursor.value != null;
     return {
       for (final e in all.entries)
         if (chat != null || !_chatOnly.contains(e.key))

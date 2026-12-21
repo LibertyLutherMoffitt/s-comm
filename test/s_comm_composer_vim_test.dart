@@ -151,4 +151,51 @@ void main() {
     expect(run('hi|', '<Tab>'), ComposerVimResult.ignored);
     expect(LogicalKeyboardKey.tab, isNotNull);
   });
+
+  test('an empty draft or line has nothing to act on', () {
+    for (final keys in ['ci"', 'di"', "da'", 'ya`', r'd$', 'D', 'diw']) {
+      run('|', keys);
+      expect(c.text, '', reason: keys);
+    }
+    for (final keys in [r'd$', 'D', 'di"', r'y$']) {
+      run('a\n|\nb', keys);
+      expect(c.text, 'a\n\nb', reason: keys);
+    }
+    run('a\n|\nb', r'c$');
+    expect(c.text, 'a\n\nb');
+    expect(SCommComposerVim.isNormal, isFalse);
+    run('one\ntwo|', 'dj');
+    expect(c.text, 'one\ntwo', reason: 'no line below');
+    run('one\ntwo\nthree|', 'ggdj');
+    expect(c.text, 'three');
+  });
+
+  test('emojis are one character', () {
+    for (final emoji in ['😀', '❤️', '👨‍🚒']) {
+      run('a${emoji}b|', '0lrx');
+      expect(c.text, 'axb');
+      run('a$emoji|', 'rx');
+      expect(c.text, 'ax', reason: 'Escape lands on the whole emoji');
+      run('a${emoji}b|', '02~');
+      expect(c.text, 'A${emoji}b');
+      run('a${emoji}b|', '0lx');
+      expect(c.text, 'ab');
+      run('a${emoji}b|', '03rz');
+      expect(c.text, 'zzz');
+    }
+  });
+
+  test('normal mode belongs to one draft', () async {
+    run('hi|', '');
+    final other = TextEditingController(text: 'other');
+    expect(SCommComposerVim.isNormalFor(c), isTrue);
+    expect(SCommComposerVim.isNormalFor(other), isFalse);
+    SCommComposerVim.detach(other);
+    expect(SCommComposerVim.isNormal, isTrue);
+    SCommComposerVim.detach(c);
+    c.dispose();
+    expect(SCommComposerVim.isNormal, isFalse);
+    await Future<void>.delayed(Duration.zero);
+    expect(SCommComposerVim.label.value, isNull);
+  });
 }

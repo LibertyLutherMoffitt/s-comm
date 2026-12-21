@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
@@ -258,19 +260,51 @@ abstract class SCommChat {
     c.onSelectMessage(event);
   }
 
+  static Timer? _focusTimer;
+  static String _typedAhead = '';
+
   static void focusComposer(ChatController c) {
     clearCursor(c);
-    // After the key that asked for it (i, a, o) is done, or the desktop's
-    // input method types that letter into the field.
-    Future.delayed(const Duration(milliseconds: 50), () {
-      if (c.mounted) c.inputFocus.requestFocus();
+    _typedAhead = '';
+    _focusSoon(c);
+  }
+
+  /// Focuses the message field after the key that asked for it (i, a, o) is
+  /// done, or the desktop's input method types that letter into the field.
+  static void _focusSoon(ChatController c) {
+    _focusTimer?.cancel();
+    _focusTimer = Timer(const Duration(milliseconds: 50), () {
+      _focusTimer = null;
+      final typed = _typedAhead;
+      _typedAhead = '';
+      if (!c.mounted) return;
+      if (typed.isNotEmpty) {
+        _insert(c, typed);
+        c.onInputBarChanged(c.sendController.text);
+      }
+      c.inputFocus.requestFocus();
     });
   }
 
-  static Future<void> pasteIntoComposer(ChatController c) async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = data?.text;
-    if (text == null) return;
+  /// While the message field is about to get the focus, keeps what is typed
+  /// for it. Returns false when it isn't, and the key means something else.
+  static bool typeAhead(ChatController? c, KeyEvent event) {
+    if (c == null || _focusTimer?.isActive != true) return false;
+    final keyboard = HardwareKeyboard.instance;
+    final character = event.character;
+    if (character != null &&
+        character.isNotEmpty &&
+        character.codeUnitAt(0) >= 0x20 &&
+        character.codeUnitAt(0) != 0x7f &&
+        !keyboard.isControlPressed &&
+        !keyboard.isMetaPressed) {
+      _typedAhead += character;
+      _focusSoon(c);
+    }
+    return true;
+  }
+
+  static void _insert(ChatController c, String text) {
     final controller = c.sendController;
     final selection = controller.selection;
     final start = selection.isValid ? selection.start : controller.text.length;
@@ -279,6 +313,13 @@ abstract class SCommChat {
       text: controller.text.replaceRange(start, end, text),
       selection: TextSelection.collapsed(offset: start + text.length),
     );
+  }
+
+  static Future<void> pasteIntoComposer(ChatController c) async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (text == null || !c.mounted) return;
+    _insert(c, text);
     focusComposer(c);
   }
 }
