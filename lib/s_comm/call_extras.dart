@@ -34,7 +34,8 @@ abstract class SCommCallVolume {
 
   static double of(String userId) => _load()[userId] ?? 1.0;
 
-  static final Map<String, double> _applied = {};
+  /// By track object: after rejoining, a new track can have the old ID.
+  static final _applied = Expando<double>();
 
   static Future<void> set(
     String userId,
@@ -60,13 +61,12 @@ abstract class SCommCallVolume {
     final track = audio?.track;
     if (track is! lk.RemoteAudioTrack) return;
     final volume = of(userId);
-    final key = track.getCid();
-    if (_applied[key] == volume) return;
+    if (_applied[track] == volume) return;
     _apply(track, volume);
   }
 
   static Future<void> _apply(lk.AudioTrack track, double volume) async {
-    _applied[track.getCid()] = volume;
+    _applied[track] = volume;
     try {
       if (kIsWeb) {
         // livekit_client plays each remote track in its own <audio>.
@@ -75,11 +75,15 @@ abstract class SCommCallVolume {
         );
         if (element is html.MediaElement) {
           element.volume = volume.clamp(0.0, 1.0);
+        } else {
+          // Not playing yet: try again on the next update.
+          _applied[track] = null;
         }
       } else {
         await rtc.Helper.setVolume(volume, track.mediaStreamTrack);
       }
     } catch (e, s) {
+      _applied[track] = null;
       Logs().w('Unable to set call volume', e, s);
     }
   }
@@ -265,7 +269,6 @@ class SCommCallTileButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    SCommCallVolume.applyRemembered(user.id, audio);
     final videoTrack = video?.track;
     final remoteAudio = audio?.track is lk.RemoteAudioTrack;
     final volume = SCommCallVolume.of(user.id);
