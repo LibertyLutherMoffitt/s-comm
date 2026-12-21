@@ -43,6 +43,7 @@ typedef _Motion = ({int to, _Kind kind});
 abstract class SCommComposerVim {
   static _Mode _mode = _Mode.insert;
   static TextEditingController? _controller;
+  static void Function(String text)? _onEdited;
 
   /// `NORMAL`, `VISUAL` or `VISUAL LINE`, or null while typing.
   static final ValueNotifier<String?> label = ValueNotifier(null);
@@ -79,7 +80,13 @@ abstract class SCommComposerVim {
 
   /// Escape while typing: normal mode on the draft. Like vim, the cursor
   /// steps back onto the last character typed.
-  static void enter(TextEditingController controller) {
+  /// [onEdited] is told the text after each change made here, which the text
+  /// field itself doesn't report.
+  static void enter(
+    TextEditingController controller, {
+    void Function(String text)? onEdited,
+  }) {
+    _onEdited = onEdited;
     if (_controller != controller) {
       try {
         _controller?.removeListener(_onChanged);
@@ -116,6 +123,7 @@ abstract class SCommComposerVim {
     if (_controller != controller) return;
     controller.removeListener(_onChanged);
     _controller = null;
+    _onEdited = null;
     _mode = _Mode.insert;
     _keys.clear();
     _undo.clear();
@@ -256,6 +264,7 @@ abstract class SCommComposerVim {
       selection: TextSelection.collapsed(offset: cursor.clamp(0, text.length)),
     );
     _selfEdit = false;
+    _onEdited?.call(text);
   }
 
   /// Shows the cursor as a block over its character, or the selection.
@@ -968,6 +977,16 @@ abstract class SCommComposerVim {
         if (visual) {
           final a = min(_anchor, _cur);
           final b = max(_anchor, _cur);
+          if (_mode == _Mode.visualLine) {
+            // Whole lines, whatever was yanked.
+            final s = _lineStart(a);
+            final e = _lineEnd(b);
+            _setMode(_Mode.normal);
+            _snapshot();
+            _setText(t.replaceRange(s, e, _register), s);
+            _cur = _firstNonBlank(s);
+            return _Run.done;
+          }
           final saved = (_register, _registerLinewise);
           _setMode(_Mode.normal);
           _operate('d', a, min(_next(b), t.length), false, '_');

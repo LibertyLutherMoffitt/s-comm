@@ -90,6 +90,16 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
     return result;
   }
 
+  /// Whether text is selected there, which Ctrl+C then copies.
+  static bool _hasSelectedText(FocusNode focus) {
+    final area = focus.context
+        ?.findAncestorStateOfType<SelectableRegionState>();
+    return area != null &&
+        area.contextMenuButtonItems.any(
+          (item) => item.type == ContextMenuButtonType.copy,
+        );
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final keyboard = HardwareKeyboard.instance;
@@ -139,7 +149,7 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
           switchRoomBy(
             nav,
             _client,
-            chat?.roomId,
+            SCommChat.openRoomId,
             key == LogicalKeyboardKey.arrowDown ? 1 : -1,
           );
         }
@@ -201,7 +211,10 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
               '<Left>',
               '<Right>',
             }.contains(token);
-        if (token != null && !controlFocused && _vim.feed(token)) {
+        if (token != null &&
+            !controlFocused &&
+            !(token == '<C-c>' && focus != null && _hasSelectedText(focus)) &&
+            _vim.feed(token)) {
           return KeyEventResult.handled;
         }
       }
@@ -227,7 +240,10 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
     if (!SCommComposerVim.isNormal) {
       if (event is KeyDownEvent &&
           event.logicalKey == LogicalKeyboardKey.escape) {
-        SCommComposerVim.enter(chat.sendController);
+        SCommComposerVim.enter(
+          chat.sendController,
+          onEdited: chat.onDraftEdited,
+        );
         _vim.reset();
         return KeyEventResult.handled;
       }
@@ -428,7 +444,7 @@ class _VimEngine {
 
   /// Back to the room list, with its cursor on the room that was open.
   void _toRoomList() {
-    final roomId = _chat?.roomId;
+    final roomId = SCommChat.openRoomId;
     _nav?.go('/rooms');
     SCommRoomList.moveTo(roomId);
   }
@@ -510,7 +526,7 @@ class _VimEngine {
   void _switchRoom(int by) {
     final nav = _nav;
     if (nav == null) return;
-    switchRoomBy(nav, keyboard._client, _chat?.roomId, by);
+    switchRoomBy(nav, keyboard._client, SCommChat.openRoomId, by);
   }
 
   /// Builtins that act on the open chat. Without a chat they don't apply,

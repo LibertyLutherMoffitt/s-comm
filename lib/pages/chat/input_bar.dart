@@ -157,7 +157,8 @@ class InputBar extends StatelessWidget {
           'type': 'emoji',
           'emoji': emoji.emoji,
           'label': SCommShortcodes.nameFor(emoji.emoji) ?? emoji.name,
-          'current_word': ':$emoteSearch',
+          // s-comm: as typed, or :D isn't found again to replace it.
+          'current_word': ':${emojiMatch[2]}',
         });
         if (ret.length > maxResults) {
           break;

@@ -764,6 +764,10 @@ class ChatController extends State<ChatPageWithRoom>
     SCommComposerVim.detach(sendController);
     timeline?.cancelSubscriptions();
     timeline = null;
+    // s-comm: don't lose what was typed just before leaving the room.
+    if (_storeInputTimeoutTimer?.isActive == true) {
+      AppSettings.store.setString('draft_$roomId', sendController.text);
+    }
     _storeInputTimeoutTimer?.cancel();
     _shortcodeTimer?.cancel();
     typingCoolDown?.cancel();
@@ -826,7 +830,7 @@ class ChatController extends State<ChatPageWithRoom>
         : null;
     final reactTo = reaction == null
         ? null
-        : replyEvent ?? SCommChat.target(this);
+        : replyEvent ?? SCommChat.sentTarget(this);
     if (reaction != null && reactTo != null) {
       // ignore: unawaited_futures
       room.sendReaction(reactTo.eventId, reaction);
@@ -1700,17 +1704,7 @@ class ChatController extends State<ChatPageWithRoom>
       final expanded = SCommShortcodes.expand(sendController.value, room);
       if (expanded != null) sendController.value = expanded;
     });
-    if (_inputTextIsEmpty != text.isEmpty) {
-      setState(() {
-        _inputTextIsEmpty = text.isEmpty;
-      });
-    }
-
-    _storeInputTimeoutTimer?.cancel();
-    _storeInputTimeoutTimer = Timer(_storeInputTimeout, () async {
-      final prefs = Matrix.of(context).store;
-      await prefs.setString('draft_$roomId', text);
-    });
+    onDraftEdited(text);
     if (text.endsWith(' ') && Matrix.of(context).hasComplexBundles) {
       final clients = currentRoomBundle;
       for (final client in clients) {
@@ -1745,6 +1739,22 @@ class ChatController extends State<ChatPageWithRoom>
         );
       }
     }
+  }
+
+  /// s-comm: updates the send button and stores the draft. Also for edits
+  /// that don't come from the text field, such as vim's.
+  void onDraftEdited(String text) {
+    if (_inputTextIsEmpty != text.isEmpty) {
+      setState(() {
+        _inputTextIsEmpty = text.isEmpty;
+      });
+    }
+
+    _storeInputTimeoutTimer?.cancel();
+    _storeInputTimeoutTimer = Timer(_storeInputTimeout, () async {
+      final prefs = Matrix.of(context).store;
+      await prefs.setString('draft_$roomId', text);
+    });
   }
 
   bool _inputTextIsEmpty = true;

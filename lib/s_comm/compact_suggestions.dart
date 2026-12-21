@@ -17,6 +17,15 @@ abstract class SCommSuggestions {
   /// list is open, Tab / Shift+Tab move the highlight and Enter takes it.
   /// Taking a suggestion for a `+:` reaction also sends it, through
   /// [send], unless it turns out not to be one. Returns null for keys it leaves alone.
+  /// Whether what was typed is more likely a smiley like :D or :p than the
+  /// start of an emoji's name: a single letter.
+  @visibleForTesting
+  static bool isSmiley(TextEditingValue value) {
+    final cursor = value.selection.baseOffset;
+    final typed = cursor < 0 ? value.text : value.text.substring(0, cursor);
+    return RegExp(r'(?:^|\s):-?[\p{L}\p{N}]$', unicode: true).hasMatch(typed);
+  }
+
   static KeyEventResult? handleKey(
     KeyEvent event,
     BuildContext? fieldContext,
@@ -30,6 +39,7 @@ abstract class SCommSuggestions {
     final key = event.logicalKey;
     final shift = HardwareKeyboard.instance.isShiftPressed;
     if (key == LogicalKeyboardKey.tab) {
+      open._chosen = true;
       Actions.maybeInvoke(
         fieldContext,
         shift
@@ -42,6 +52,9 @@ abstract class SCommSuggestions {
             key == LogicalKeyboardKey.numpadEnter) &&
         !shift &&
         event is KeyDownEvent) {
+      if (!open._chosen && open._highlighted == 0 && isSmiley(text.value)) {
+        return null;
+      }
       final reacting = RegExp(r'^\+:\S*$').hasMatch(text.text.trim());
       open.take();
       if (reacting && SCommShortcodes.reactionFor(text.text, room) != null) {
@@ -71,6 +84,9 @@ class _Suggestions<T extends Object> extends StatefulWidget {
 
 class _SuggestionsState<T extends Object> extends State<_Suggestions<T>> {
   int _highlighted = 0;
+
+  /// Whether Tab picked a row, so Enter surely means that one.
+  bool _chosen = false;
 
   void take() {
     if (widget.options.isEmpty) return;

@@ -198,4 +198,23 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(SCommComposerVim.label.value, isNull);
   });
+
+  test('V p replaces whole lines', () {
+    run('|new\nold text\nend', '0yiwj0Vp');
+    expect(c.text, 'new\nnew\nend');
+    run('|one\ntwo\nthree', '0yyjVjp');
+    expect(c.text, 'one\none');
+  });
+
+  test('reports its edits, so the draft is saved', () {
+    run('|some text', '');
+    String? edited;
+    SCommComposerVim.enter(c, onEdited: (text) => edited = text);
+    SCommComposerVim.feed('d');
+    expect(edited, null);
+    SCommComposerVim.feed('d');
+    expect(edited, '');
+    SCommComposerVim.feed('u');
+    expect(edited, 'some text');
+  });
 }

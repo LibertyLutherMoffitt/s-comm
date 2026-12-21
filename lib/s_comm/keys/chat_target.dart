@@ -19,9 +19,19 @@ import 'package:matrix/matrix.dart';
 /// keyboard shortcuts and vim mode.
 abstract class SCommChat {
   static ChatController? _active;
+
+  /// The chat on screen, or null while another page such as its details or
+  /// search covers it.
   static ChatController? get active {
     final c = _active;
-    return (c != null && c.mounted) ? c : null;
+    if (c == null || !c.mounted) return null;
+    return (ModalRoute.of(c.context)?.isCurrent ?? true) ? c : null;
+  }
+
+  /// The room that is open, also while its details or search cover the chat.
+  static String? get openRoomId {
+    final c = _active;
+    return c != null && c.mounted ? c.roomId : null;
   }
 
   /// The message under the keyboard cursor (vim's j/k), if any.
@@ -66,6 +76,17 @@ abstract class SCommChat {
       cursorEvent(c) ??
       visibleEvents(c).firstWhereOrNull(_isMessage);
 
+  /// Like [target], for what needs the message to be on the server, such as
+  /// a reaction: the newest message that is, or null if the one selected or
+  /// under the cursor isn't.
+  static Event? sentTarget(ChatController c) {
+    final chosen = c.selectedEvents.singleOrNull ?? cursorEvent(c);
+    if (chosen != null) return chosen.status.isSent ? chosen : null;
+    return visibleEvents(
+      c,
+    ).firstWhereOrNull((e) => _isMessage(e) && e.status.isSent);
+  }
+
   static void setCursor(ChatController c, Event event) {
     cursorEventId = event.eventId;
     c.scrollToEventIdMarker = event.eventId;
@@ -106,7 +127,7 @@ abstract class SCommChat {
   }
 
   static void reply(ChatController c) {
-    final event = target(c);
+    final event = sentTarget(c);
     if (event == null) return;
     clearCursor(c);
     c.replyAction(replyTo: event);
@@ -114,6 +135,8 @@ abstract class SCommChat {
 
   /// Edits the target if it's yours, else your last message.
   static void edit(ChatController c) {
+    // Starting again would put the message being edited over the draft.
+    if (c.editEvent != null) return;
     final event = target(c);
     clearCursor(c);
     if (event != null && event.senderId == c.room.client.userID) {
@@ -136,12 +159,13 @@ abstract class SCommChat {
       .whereType<String>()
       .toSet();
 
-  /// Reacts to the target with [emoji]; reacting again takes it back.
-  static Future<void> react(ChatController c, String emoji) async {
-    final event = target(c);
-    if (event == null) return;
+  /// Reacts to [on], or else the target, with [emoji]; reacting again takes
+  /// it back.
+  static Future<void> react(ChatController c, String emoji, {Event? on}) async {
+    final event = on ?? sentTarget(c);
+    if (event == null || c.timeline == null) return;
     if (_ownReactionKeys(c, event).contains(emoji)) {
-      await unreact(c, emoji);
+      await unreact(c, emoji, event);
       return;
     }
     await event.room.sendReaction(event.eventId, emoji);
@@ -156,25 +180,34 @@ abstract class SCommChat {
     ChatController c,
     BuildContext context,
   ) async {
-    final event = target(c);
+    // Chosen now: a newer message may come in while the picker is open.
+    final event = sentTarget(c);
     if (event == null) return;
     final emoji = await pickEmoji(context);
-    if (emoji != null) await react(c, emoji);
+    if (emoji != null) await react(c, emoji, on: event);
   }
 
-  /// Takes back your reaction [emoji] on the target, or all of them.
-  static Future<void> unreact(ChatController c, [String? emoji]) async {
-    final event = target(c);
-    if (event == null) return;
+  /// Takes back your reaction [emoji] on [on] or else the target, or all of
+  /// them.
+  static Future<void> unreact(
+    ChatController c, [
+    String? emoji,
+    Event? on,
+  ]) async {
+    final event = on ?? sentTarget(c);
+    final timeline = c.timeline;
+    if (event == null || timeline == null) return;
+    // A copy: the timeline drops each one as its removal syncs.
     final own = event
-        .aggregatedEvents(c.timeline!, RelationshipTypes.reaction)
+        .aggregatedEvents(timeline, RelationshipTypes.reaction)
         .where((e) => e.senderId == c.room.client.userID)
         .where(
           (e) =>
               emoji == null ||
               e.content.tryGetMap<String, Object?>('m.relates_to')?['key'] ==
                   emoji,
-        );
+        )
+        .toList();
     for (final r in own) {
       await r.redactEvent();
     }
@@ -196,7 +229,8 @@ abstract class SCommChat {
   }
 
   static Future<void> redact(ChatController c) async {
-    if (c.selectedEvents.isEmpty) {
+    final selectedHere = c.selectedEvents.isEmpty;
+    if (selectedHere) {
       final event = target(c);
       if (event == null) return;
       _selectOnly(c, event);
@@ -206,6 +240,10 @@ abstract class SCommChat {
       return;
     }
     await c.redactEventsAction();
+    if (!c.mounted) return;
+    // Still selected if it was cancelled, and the next delete would take it
+    // instead of the message under the cursor.
+    if (selectedHere) c.clearSelectedEvents();
     clearCursor(c);
   }
 
@@ -320,6 +358,7 @@ abstract class SCommChat {
     final text = data?.text;
     if (text == null || !c.mounted) return;
     _insert(c, text);
+    c.onInputBarChanged(c.sendController.text);
     focusComposer(c);
   }
 }
