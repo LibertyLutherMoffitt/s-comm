@@ -58,31 +58,31 @@ Future<void> showMessageContextMenu(
         ),
       if (canReact) const PopupMenuDivider(),
       if (controller.room.canSendDefaultMessages)
-        _item(_Action.reply, Icons.reply_outlined, l10n.reply, 'R'),
+        _Item(_Action.reply, Icons.reply_outlined, l10n.reply, 'R'),
       if (canThread)
-        _item(_Action.thread, Icons.message_outlined, l10n.replyInThread),
-      if (canEdit) _item(_Action.edit, Icons.edit_outlined, l10n.edit, 'E'),
+        _Item(_Action.thread, Icons.message_outlined, l10n.replyInThread),
+      if (canEdit) _Item(_Action.edit, Icons.edit_outlined, l10n.edit, 'E'),
       if (canReact)
-        _item(
+        _Item(
           _Action.react,
           Icons.add_reaction_outlined,
           l10n.customReaction,
           '=',
         ),
-      _item(_Action.copy, Icons.copy_outlined, l10n.copyToClipboard),
-      _item(_Action.forward, Icons.forward_outlined, l10n.forward),
+      _Item(_Action.copy, Icons.copy_outlined, l10n.copyToClipboard),
+      _Item(_Action.forward, Icons.forward_outlined, l10n.forward),
       if (canPin)
-        _item(
+        _Item(
           _Action.pin,
           Icons.push_pin_outlined,
           isPinned ? l10n.unpin : l10n.pinMessage,
         ),
       if (canSave)
-        _item(_Action.save, Icons.download_outlined, l10n.downloadFile),
-      _item(_Action.select, Icons.check_circle_outline, l10n.select),
-      _item(_Action.info, Icons.info_outlined, l10n.messageInfo),
+        _Item(_Action.save, Icons.download_outlined, l10n.downloadFile),
+      _Item(_Action.select, Icons.check_circle_outline, l10n.select),
+      _Item(_Action.info, Icons.info_outlined, l10n.messageInfo),
       if (canRedact)
-        _item(
+        _Item(
           _Action.redact,
           Icons.delete_outlined,
           l10n.redactMessage,
@@ -149,27 +149,55 @@ enum _Action {
   redact,
 }
 
-PopupMenuItem<_Action> _item(
-  _Action value,
-  IconData icon,
-  String label, [
-  String? shortcut,
-  Color? color,
-]) => PopupMenuItem<_Action>(
-  value: value,
-  child: Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, color: color),
-      const SizedBox(width: 12),
-      Text(label, style: color == null ? null : TextStyle(color: color)),
-      if (shortcut != null) ...[
-        const SizedBox(width: 24),
-        Opacity(opacity: 0.5, child: Text(shortcut)),
+class _Item extends PopupMenuItem<_Action> {
+  _Item(
+    _Action value,
+    IconData icon,
+    String label, [
+    String? shortcut,
+    Color? color,
+  ]) : super(
+         value: value,
+         child: _ItemRow(
+           icon: icon,
+           label: label,
+           shortcut: shortcut,
+           color: color,
+         ),
+       );
+}
+
+class _ItemRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String? shortcut;
+  final Color? color;
+
+  const _ItemRow({
+    required this.icon,
+    required this.label,
+    this.shortcut,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = this.color;
+    final shortcut = this.shortcut;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: color),
+        const SizedBox(width: 12),
+        Text(label, style: color == null ? null : TextStyle(color: color)),
+        if (shortcut != null) ...[
+          const SizedBox(width: 24),
+          Opacity(opacity: 0.5, child: Text(shortcut)),
+        ],
       ],
-    ],
-  ),
-);
+    );
+  }
+}
 
 class _ReactionsMenuEntry extends PopupMenuEntry<_Action> {
   final List<String> reactions;

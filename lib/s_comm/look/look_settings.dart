@@ -45,51 +45,6 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
     if (mounted) setState(() {});
   }
 
-  Widget _swatch(Color? color) => Container(
-    width: 28,
-    height: 28,
-    decoration: BoxDecoration(
-      color: color,
-      shape: BoxShape.circle,
-      border: Border.all(color: Theme.of(context).colorScheme.outline),
-    ),
-    child: color == null ? const Icon(Icons.auto_awesome, size: 14) : null,
-  );
-
-  Widget _heading(String text) => ListTile(
-    title: Text(
-      text,
-      style: TextStyle(
-        color: Theme.of(context).colorScheme.secondary,
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-  );
-
-  Widget _choice<T extends Enum>(
-    String title,
-    List<T> values,
-    T current,
-    String Function(T) label,
-    SCommSetting<String> setting,
-  ) => ListTile(
-    title: Text(title),
-    trailing: DropdownButton<T>(
-      value: current,
-      underline: const SizedBox.shrink(),
-      items: [
-        for (final v in values)
-          DropdownMenuItem(value: v, child: Text(label(v))),
-      ],
-      onChanged: (v) async {
-        if (v == null) return;
-        await setting.setItem(v.name);
-        await SCommSettings.themePreset.setItem('');
-        setState(() {});
-      },
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -97,7 +52,7 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _heading('s-comm looks'),
+        _Heading('s-comm looks'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Wrap(
@@ -126,7 +81,7 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
         ListTile(
           title: const Text('Main colour'),
           subtitle: const Text('Any colour, or one of the presets'),
-          trailing: _swatch(ThemeController.of(context).primaryColor),
+          trailing: _Swatch(ThemeController.of(context).primaryColor),
           onTap: () => _pick(
             'Main colour',
             ThemeController.of(context).primaryColor,
@@ -138,7 +93,7 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           subtitle: const Text(
             'Used in dark mode if it is dark, in light mode if it is light',
           ),
-          trailing: _swatch(SCommLook.backgroundColor),
+          trailing: _Swatch(SCommLook.backgroundColor),
           onTap: () => _pick(
             'Background colour',
             SCommLook.backgroundColor,
@@ -147,7 +102,7 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
         ),
         ListTile(
           title: const Text('Accent colour'),
-          trailing: _swatch(SCommLook.accentColor),
+          trailing: _Swatch(SCommLook.accentColor),
           onTap: () => _pick(
             'Accent colour',
             SCommLook.accentColor,
@@ -168,8 +123,8 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
                 : SCommSystemFont.family!,
           ),
         Divider(color: theme.dividerColor),
-        _heading('Messages'),
-        _choice(
+        _Heading('Messages'),
+        _Choice(
           'Bubble shape',
           BubbleShape.values,
           SCommLook.bubbleShape,
@@ -180,8 +135,9 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
             BubbleShape.none => 'No bubbles',
           },
           SCommSettings.bubbleShape,
+          () => setState(() {}),
         ),
-        _choice(
+        _Choice(
           'Layout',
           MessageLayout.values,
           SCommLook.layout,
@@ -193,14 +149,15 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
             MessageLayout.center => 'All in the middle',
           },
           SCommSettings.messageLayout,
+          () => setState(() {}),
         ),
         Divider(color: theme.dividerColor),
-        _heading('Profile pictures'),
+        _Heading('Profile pictures'),
         const SCommSwitchListTile(
           setting: SCommSettings.showAvatars,
           title: 'Show profile pictures in chats',
         ),
-        _choice(
+        _Choice(
           'Shape',
           AvatarShape.values,
           SCommLook.avatarShape,
@@ -212,8 +169,9 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
             AvatarShape.hexagon => 'Hexagon',
           },
           SCommSettings.avatarShape,
+          () => setState(() {}),
         ),
-        _choice(
+        _Choice(
           'Outline',
           AvatarOutline.values,
           SCommLook.avatarOutline,
@@ -223,6 +181,7 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
             AvatarOutline.thick => 'Thick',
           },
           SCommSettings.avatarOutline,
+          () => setState(() {}),
         ),
         ListTile(
           title: const Text('Size in chats'),
@@ -241,4 +200,74 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
       ],
     );
   }
+}
+
+class _Swatch extends StatelessWidget {
+  final Color? color;
+  const _Swatch(this.color);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 28,
+    height: 28,
+    decoration: BoxDecoration(
+      color: color,
+      shape: BoxShape.circle,
+      border: Border.all(color: Theme.of(context).colorScheme.outline),
+    ),
+    child: color == null ? const Icon(Icons.auto_awesome, size: 14) : null,
+  );
+}
+
+class _Heading extends StatelessWidget {
+  final String text;
+  const _Heading(this.text);
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    title: Text(
+      text,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.secondary,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+  );
+}
+
+class _Choice<T extends Enum> extends StatelessWidget {
+  final String title;
+  final List<T> values;
+  final T current;
+  final String Function(T) label;
+  final SCommSetting<String> setting;
+  final VoidCallback onChanged;
+
+  const _Choice(
+    this.title,
+    this.values,
+    this.current,
+    this.label,
+    this.setting,
+    this.onChanged,
+  );
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    title: Text(title),
+    trailing: DropdownButton<T>(
+      value: current,
+      underline: const SizedBox.shrink(),
+      items: [
+        for (final v in values)
+          DropdownMenuItem(value: v, child: Text(label(v))),
+      ],
+      onChanged: (v) async {
+        if (v == null) return;
+        await setting.setItem(v.name);
+        await SCommSettings.themePreset.setItem('');
+        onChanged();
+      },
+    ),
+  );
 }

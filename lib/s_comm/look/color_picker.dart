@@ -54,41 +54,6 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
     super.dispose();
   }
 
-  Widget _slider(
-    String label,
-    double value,
-    double max,
-    List<Color> gradient,
-    ValueChanged<double> onChanged,
-  ) => Row(
-    children: [
-      SizedBox(width: 88, child: Text(label)),
-      Expanded(
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              height: 10,
-              margin: const EdgeInsets.symmetric(horizontal: 24),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(5),
-                gradient: LinearGradient(colors: gradient),
-              ),
-            ),
-            Slider(
-              value: value,
-              max: max,
-              activeColor: Colors.transparent,
-              inactiveColor: Colors.transparent,
-              thumbColor: _hsv.toColor(),
-              onChanged: onChanged,
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
     final color = _hsv.toColor();
@@ -122,15 +87,22 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                 ],
               ),
               const SizedBox(height: 16),
-              _slider('Hue', _hsv.hue, 360, [
+              _GradientSlider('Hue', _hsv.hue, 360, _hsv.toColor(), [
                 for (var h = 0; h <= 360; h += 60)
                   HSVColor.fromAHSV(1, h.toDouble(), 1, 1).toColor(),
               ], (v) => _set(_hsv.withHue(v))),
-              _slider('Saturation', _hsv.saturation, 1, [
-                _hsv.withSaturation(0).toColor(),
-                _hsv.withSaturation(1).toColor(),
-              ], (v) => _set(_hsv.withSaturation(v))),
-              _slider('Brightness', _hsv.value, 1, [
+              _GradientSlider(
+                'Saturation',
+                _hsv.saturation,
+                1,
+                _hsv.toColor(),
+                [
+                  _hsv.withSaturation(0).toColor(),
+                  _hsv.withSaturation(1).toColor(),
+                ],
+                (v) => _set(_hsv.withSaturation(v)),
+              ),
+              _GradientSlider('Brightness', _hsv.value, 1, _hsv.toColor(), [
                 Colors.black,
                 _hsv.withValue(1).toColor(),
               ], (v) => _set(_hsv.withValue(v))),
@@ -197,4 +169,52 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
       ],
     );
   }
+}
+
+class _GradientSlider extends StatelessWidget {
+  final String label;
+  final double value;
+  final double max;
+  final Color thumb;
+  final List<Color> gradient;
+  final ValueChanged<double> onChanged;
+
+  const _GradientSlider(
+    this.label,
+    this.value,
+    this.max,
+    this.thumb,
+    this.gradient,
+    this.onChanged,
+  );
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      SizedBox(width: 88, child: Text(label)),
+      Expanded(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              height: 10,
+              margin: const EdgeInsets.symmetric(horizontal: 24),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(5),
+                gradient: LinearGradient(colors: gradient),
+              ),
+            ),
+            Slider(
+              value: value,
+              max: max,
+              activeColor: Colors.transparent,
+              inactiveColor: Colors.transparent,
+              thumbColor: thumb,
+              onChanged: onChanged,
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 }

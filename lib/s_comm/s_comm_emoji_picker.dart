@@ -117,45 +117,6 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
     );
   }
 
-  Widget _emojiButton(String emoji, {String name = ''}) => Tooltip(
-    message: name.isEmpty ? 'Long-press to favorite' : name,
-    waitDuration: const Duration(milliseconds: 600),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: () => _select(null, Emoji(emoji, name)),
-      onLongPress: () => _toggleFavorite(emoji),
-      onSecondaryTap: () => _toggleFavorite(emoji),
-      child: SizedBox.square(
-        dimension: 40,
-        child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
-      ),
-    ),
-  );
-
-  Widget _row(String label, IconData icon, List<String> emojis) {
-    final theme = Theme.of(context);
-    return SizedBox(
-      height: 44,
-      child: Row(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Tooltip(
-              message: label,
-              child: Icon(icon, size: 18, color: theme.colorScheme.primary),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [for (final e in emojis) _emojiButton(e)],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final favorites = SCommSettings.favoriteEmojis.value;
@@ -212,14 +173,32 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
                     padding: const EdgeInsets.all(8),
                     children: [
                       for (final e in results)
-                        _emojiButton(e.emoji, name: e.name),
+                        _EmojiButton(
+                          emoji: e.emoji,
+                          name: e.name,
+                          onSelect: (emoji) => _select(null, emoji),
+                          onToggleFavorite: _toggleFavorite,
+                        ),
                     ],
                   ),
           )
         else ...[
           if (favorites.isNotEmpty)
-            _row('Favorites (long-press to remove)', Icons.star, favorites),
-          if (recent.isNotEmpty) _row('Recently used', Icons.history, recent),
+            _EmojiRow(
+              label: 'Favorites (long-press to remove)',
+              icon: Icons.star,
+              emojis: favorites,
+              onSelect: (emoji) => _select(null, emoji),
+              onToggleFavorite: _toggleFavorite,
+            ),
+          if (recent.isNotEmpty)
+            _EmojiRow(
+              label: 'Recently used',
+              icon: Icons.history,
+              emojis: recent,
+              onSelect: (emoji) => _select(null, emoji),
+              onToggleFavorite: _toggleFavorite,
+            ),
           Expanded(
             child: EmojiPicker(
               onEmojiSelected: _select,
@@ -229,6 +208,84 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _EmojiButton extends StatelessWidget {
+  final String emoji;
+  final String name;
+  final ValueChanged<Emoji> onSelect;
+  final ValueChanged<String> onToggleFavorite;
+
+  const _EmojiButton({
+    required this.emoji,
+    this.name = '',
+    required this.onSelect,
+    required this.onToggleFavorite,
+  });
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: name.isEmpty ? 'Long-press to favorite' : name,
+    waitDuration: const Duration(milliseconds: 600),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => onSelect(Emoji(emoji, name)),
+      onLongPress: () => onToggleFavorite(emoji),
+      onSecondaryTap: () => onToggleFavorite(emoji),
+      child: SizedBox.square(
+        dimension: 40,
+        child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
+      ),
+    ),
+  );
+}
+
+class _EmojiRow extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final List<String> emojis;
+  final ValueChanged<Emoji> onSelect;
+  final ValueChanged<String> onToggleFavorite;
+
+  const _EmojiRow({
+    required this.label,
+    required this.icon,
+    required this.emojis,
+    required this.onSelect,
+    required this.onToggleFavorite,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Tooltip(
+              message: label,
+              child: Icon(icon, size: 18, color: theme.colorScheme.primary),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final e in emojis)
+                  _EmojiButton(
+                    emoji: e,
+                    onSelect: onSelect,
+                    onToggleFavorite: onToggleFavorite,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
