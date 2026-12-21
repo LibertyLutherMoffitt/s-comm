@@ -7,10 +7,12 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
+import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/settings_switch_list_tile.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -135,6 +137,21 @@ class SettingsChatView extends StatelessWidget {
                     }
                   },
                 ),
+              ListTile(
+                title: const Text('Quick reactions'),
+                subtitle: Text(
+                  Matrix.of(context).client.quickReactions.join(' '),
+                  style: const TextStyle(fontSize: 20),
+                ),
+                trailing: const Icon(Icons.chevron_right_outlined),
+                onTap: () async {
+                  await QuickReactionsEditor.show(
+                    context,
+                    Matrix.of(context).client,
+                  );
+                  controller.updateState();
+                },
+              ),
               Divider(color: theme.dividerColor),
               ListTile(
                 title: Text(
