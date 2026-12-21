@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/string_color.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:fluffychat/widgets/presence_builder.dart';
@@ -73,14 +74,20 @@ class Avatar extends StatelessWidget {
                 : Colors.black,
             shape:
                 shapeBorder ??
-                RoundedSuperellipseBorder(
-                  borderRadius: borderRadius,
-                  side: BorderSide.none,
-                ),
+                (this.borderRadius == null
+                    // s-comm: the avatar shape and outline setting.
+                    ? SCommLook.avatarBorder(size, theme.colorScheme.primary)
+                    : RoundedSuperellipseBorder(
+                        borderRadius: borderRadius,
+                        side: BorderSide.none,
+                      )),
             clipBehavior: Clip.antiAlias,
             child: MxcImage(
               client: client,
-              borderRadius: borderRadius,
+              // s-comm: the Material's shape clips our avatar shapes.
+              borderRadius: this.borderRadius == null
+                  ? BorderRadius.zero
+                  : borderRadius,
               key: ValueKey(mxContent.toString()),
               cacheKey:
                   '${mxContent}_${size}_${animated ? 'animated' : 'static'}',

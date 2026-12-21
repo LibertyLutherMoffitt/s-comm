@@ -15,7 +15,13 @@ class SCommSetting<T> {
   const SCommSetting(this.key, this.defaultValue);
 
   T get value {
-    final stored = AppSettings.store.get(key);
+    final Object? stored;
+    try {
+      stored = AppSettings.store.get(key);
+    } catch (_) {
+      // Settings not loaded yet (early startup, some tests).
+      return defaultValue;
+    }
     if (stored is T) return stored;
     if (defaultValue is List<String> && stored is List) {
       return stored.cast<String>() as T;
@@ -39,18 +45,26 @@ class SCommSetting<T> {
       default:
         await store.remove(key);
     }
-    SCommSettings.changes.value++;
+    _notify();
   }
 
   Future<void> reset() async {
     await AppSettings.store.remove(key);
+    _notify();
+  }
+
+  void _notify() {
     SCommSettings.changes.value++;
+    if (key.contains('.theme.')) SCommSettings.lookChanges.value++;
   }
 }
 
 abstract class SCommSettings {
   /// Bumped on every change, so the app can rebuild its theme.
   static final ValueNotifier<int> changes = ValueNotifier(0);
+
+  /// Bumped when a look setting changes, so the app rebuilds its theme.
+  static final ValueNotifier<int> lookChanges = ValueNotifier(0);
 
   static const _p = 'top.ws42.scomm';
 
@@ -76,7 +90,6 @@ abstract class SCommSettings {
 
   // Look
   static const themePreset = SCommSetting<String>('$_p.theme.preset', '');
-  static const primaryColor = SCommSetting<int>('$_p.theme.primary', 0);
   static const backgroundColor = SCommSetting<int>('$_p.theme.background', 0);
   static const accentColor = SCommSetting<int>('$_p.theme.accent', 0);
   static const amoled = SCommSetting<bool>('$_p.theme.amoled', false);
@@ -96,6 +109,10 @@ abstract class SCommSettings {
   static const avatarScale = SCommSetting<double>(
     '$_p.theme.avatar_scale',
     1.0,
+  );
+  static const avatarOutline = SCommSetting<String>(
+    '$_p.theme.avatar_outline',
+    'none',
   );
   static const useSystemFont = SCommSetting<bool>(
     '$_p.theme.system_font',

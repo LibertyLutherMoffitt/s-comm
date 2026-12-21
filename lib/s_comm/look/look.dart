@@ -1,0 +1,342 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:math';
+
+import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/s_comm/look/system_font.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:material_ui/material_ui.dart';
+
+enum BubbleShape { round, square, hexagonal, none }
+
+enum MessageLayout {
+  /// Others on the left, mine on the right (the default).
+  split,
+
+  /// Mine on the left, others on the right.
+  mirrored,
+  left,
+  right,
+  center,
+}
+
+enum MessageSide { left, right, center }
+
+enum AvatarShape { circle, squircle, rounded, square, hexagon }
+
+enum AvatarOutline { none, thin, thick }
+
+/// A named look, applied in one tap from Settings > Style.
+class LookPreset {
+  final String id;
+  final String name;
+  final Color? primary;
+  final Color? background;
+  final Color? accent;
+  final bool amoled;
+  final BubbleShape bubbleShape;
+  final MessageLayout layout;
+  final bool showAvatars;
+  final AvatarShape avatarShape;
+
+  const LookPreset({
+    required this.id,
+    required this.name,
+    this.primary,
+    this.background,
+    this.accent,
+    this.amoled = false,
+    this.bubbleShape = BubbleShape.round,
+    this.layout = MessageLayout.split,
+    this.showAvatars = true,
+    this.avatarShape = AvatarShape.circle,
+  });
+}
+
+/// s-comm's theming, kept in its own files so FluffyChat updates don't
+/// conflict with it. Upstream code calls in at a few places only.
+abstract class SCommLook {
+  static const colorPresets = <(String, Color)>[
+    ('Watermelon', Color(0xFFE5484D)),
+    ('Rind', Color(0xFF2F9E44)),
+    ('ws42 grey', Color(0xFF6B7A8F)),
+    ('Budgie', Color(0xFF8FB339)),
+    ('Ocean', Color(0xFF1E88E5)),
+    ('Grape', Color(0xFF7048E8)),
+    ('Sunset', Color(0xFFF76707)),
+    ('Gold', Color(0xFFF2C94C)),
+    ('Teal', Color(0xFF0CA678)),
+    ('Rose', Color(0xFFE64980)),
+    ('FluffyChat', AppConfig.primaryColor),
+  ];
+
+  static const presets = <LookPreset>[
+    LookPreset(id: 'fluffychat', name: 'FluffyChat'),
+    LookPreset(
+      id: 'ws42',
+      name: 'ws42 (watermelon)',
+      primary: Color(0xFFE5484D),
+      accent: Color(0xFF2F9E44),
+      avatarShape: AvatarShape.squircle,
+    ),
+    LookPreset(
+      id: 'discord',
+      name: 'Discord',
+      primary: Color(0xFF5865F2),
+      background: Color(0xFF313338),
+      bubbleShape: BubbleShape.none,
+      layout: MessageLayout.left,
+    ),
+    LookPreset(
+      id: 'signal',
+      name: 'Signal',
+      primary: Color(0xFF3A76F0),
+      background: Color(0xFF121212),
+    ),
+    LookPreset(
+      id: 'google_messages',
+      name: 'Google Messages',
+      primary: Color(0xFF0B57D0),
+      accent: Color(0xFF00639B),
+    ),
+    LookPreset(
+      id: 'telegram',
+      name: 'Telegram',
+      primary: Color(0xFF2AABEE),
+      background: Color(0xFF17212B),
+      bubbleShape: BubbleShape.square,
+    ),
+    LookPreset(
+      id: 'terminal',
+      name: 'Terminal (iamb)',
+      primary: Color(0xFF2F9E44),
+      accent: Color(0xFF1E88E5),
+      amoled: true,
+      bubbleShape: BubbleShape.none,
+      layout: MessageLayout.left,
+      showAvatars: false,
+    ),
+    LookPreset(id: 'amoled', name: 'AMOLED', amoled: true, showAvatars: false),
+  ];
+
+  static Color? _color(SCommSetting<int> setting) =>
+      setting.value == 0 ? null : Color(setting.value);
+
+  static Color? get backgroundColor => _color(SCommSettings.backgroundColor);
+  static Color? get accentColor => _color(SCommSettings.accentColor);
+  static bool get amoled => SCommSettings.amoled.value;
+
+  static T _enum<T extends Enum>(List<T> values, String name, T fallback) =>
+      values.where((v) => v.name == name).firstOrNull ?? fallback;
+
+  static BubbleShape get bubbleShape => _enum(
+    BubbleShape.values,
+    SCommSettings.bubbleShape.value,
+    BubbleShape.round,
+  );
+
+  static MessageLayout get layout => _enum(
+    MessageLayout.values,
+    SCommSettings.messageLayout.value,
+    MessageLayout.split,
+  );
+
+  static AvatarShape get avatarShape => _enum(
+    AvatarShape.values,
+    SCommSettings.avatarShape.value,
+    AvatarShape.circle,
+  );
+
+  static AvatarOutline get avatarOutline => _enum(
+    AvatarOutline.values,
+    SCommSettings.avatarOutline.value,
+    AvatarOutline.none,
+  );
+
+  static bool get showAvatarsInChat => SCommSettings.showAvatars.value;
+
+  static double get avatarScale => SCommSettings.avatarScale.value;
+
+  static String? get fontFamily =>
+      SCommSettings.useSystemFont.value ? SCommSystemFont.family : null;
+
+  /// Our colours on top of the seed-generated scheme.
+  static ColorScheme adjust(ColorScheme scheme) {
+    final dark = scheme.brightness == Brightness.dark;
+    final accent = accentColor;
+    if (accent != null) {
+      final a = ColorScheme.fromSeed(
+        seedColor: accent,
+        brightness: scheme.brightness,
+      );
+      scheme = scheme.copyWith(
+        secondary: a.primary,
+        onSecondary: a.onPrimary,
+        secondaryContainer: a.primaryContainer,
+        onSecondaryContainer: a.onPrimaryContainer,
+        tertiary: a.tertiary,
+        onTertiary: a.onTertiary,
+        tertiaryContainer: a.tertiaryContainer,
+        onTertiaryContainer: a.onTertiaryContainer,
+      );
+    }
+    if (dark && amoled) {
+      return scheme.copyWith(
+        surface: Colors.black,
+        surfaceDim: Colors.black,
+        surfaceBright: const Color(0xFF1A1A1A),
+        surfaceContainerLowest: Colors.black,
+        surfaceContainerLow: const Color(0xFF060606),
+        surfaceContainer: const Color(0xFF0C0C0C),
+        surfaceContainerHigh: const Color(0xFF121212),
+        surfaceContainerHighest: const Color(0xFF181818),
+        onSurface: Colors.white,
+        primaryContainer: Color.lerp(scheme.primaryContainer, Colors.black, .5),
+        secondaryContainer: Color.lerp(
+          scheme.secondaryContainer,
+          Colors.black,
+          .5,
+        ),
+        tertiaryContainer: Color.lerp(
+          scheme.tertiaryContainer,
+          Colors.black,
+          .5,
+        ),
+      );
+    }
+    final background = backgroundColor;
+    // A background only fits the mode with the same brightness, or the text
+    // would vanish: a dark background is used in dark mode, a light one in
+    // light mode.
+    if (background != null &&
+        (ThemeData.estimateBrightnessForColor(background) ==
+            scheme.brightness)) {
+      final towards = dark ? Colors.white : Colors.black;
+      Color step(double t) => Color.lerp(background, towards, t)!;
+      return scheme.copyWith(
+        surface: background,
+        surfaceDim: Color.lerp(background, Colors.black, .06),
+        surfaceBright: step(.08),
+        surfaceContainerLowest: Color.lerp(background, Colors.black, .04),
+        surfaceContainerLow: step(.025),
+        surfaceContainer: step(.05),
+        surfaceContainerHigh: step(.08),
+        surfaceContainerHighest: step(.11),
+      );
+    }
+    return scheme;
+  }
+
+  /// Which side a message goes on.
+  static MessageSide sideOf({required bool ownMessage}) => switch (layout) {
+    MessageLayout.split => ownMessage ? MessageSide.right : MessageSide.left,
+    MessageLayout.mirrored => ownMessage ? MessageSide.left : MessageSide.right,
+    MessageLayout.left => MessageSide.left,
+    MessageLayout.right => MessageSide.right,
+    MessageLayout.center => MessageSide.center,
+  };
+
+  /// The bubble's outline. [rounded] is FluffyChat's shape, with the flat
+  /// corner towards the sender.
+  static ShapeBorder bubbleBorder(BorderRadius rounded) =>
+      switch (bubbleShape) {
+        BubbleShape.round ||
+        BubbleShape.none => RoundedRectangleBorder(borderRadius: rounded),
+        BubbleShape.square => RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(3),
+        ),
+        BubbleShape.hexagonal => BeveledRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConfig.borderRadius * 0.8),
+        ),
+      };
+
+  /// Whether messages are drawn without a bubble, like Discord.
+  static bool get noBubbles => bubbleShape == BubbleShape.none;
+
+  /// The avatar outline shape for a [size]-pixel avatar.
+  static ShapeBorder avatarBorder(double size, Color outlineColor) {
+    final side = switch (avatarOutline) {
+      AvatarOutline.none => BorderSide.none,
+      AvatarOutline.thin => BorderSide(
+        color: outlineColor,
+        width: max(1, size / 32),
+      ),
+      AvatarOutline.thick => BorderSide(
+        color: outlineColor,
+        width: max(2, size / 16),
+      ),
+    };
+    return switch (avatarShape) {
+      AvatarShape.circle => CircleBorder(side: side),
+      AvatarShape.squircle => RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(size / 3),
+        side: side,
+      ),
+      AvatarShape.rounded => RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(size / 5),
+        side: side,
+      ),
+      AvatarShape.square => RoundedRectangleBorder(side: side),
+      AvatarShape.hexagon => _HexagonBorder(side: side),
+    };
+  }
+
+  static Future<void> applyPreset(
+    LookPreset preset, {
+    required Future<void> Function(Color? color) setPrimaryColor,
+  }) async {
+    await SCommSettings.themePreset.setItem(preset.id);
+    await setPrimaryColor(preset.primary);
+    await SCommSettings.backgroundColor.setItem(
+      preset.background?.toARGB32() ?? 0,
+    );
+    await SCommSettings.accentColor.setItem(preset.accent?.toARGB32() ?? 0);
+    await SCommSettings.amoled.setItem(preset.amoled);
+    await SCommSettings.bubbleShape.setItem(preset.bubbleShape.name);
+    await SCommSettings.messageLayout.setItem(preset.layout.name);
+    await SCommSettings.showAvatars.setItem(preset.showAvatars);
+    await SCommSettings.avatarShape.setItem(preset.avatarShape.name);
+  }
+}
+
+/// A pointy-top hexagon, for avatars.
+class _HexagonBorder extends OutlinedBorder {
+  const _HexagonBorder({super.side});
+
+  Path _path(Rect rect) {
+    final c = rect.center;
+    final r = min(rect.width, rect.height) / 2;
+    final path = Path();
+    for (var i = 0; i < 6; i++) {
+      final angle = pi / 6 + i * pi / 3;
+      final p = Offset(c.dx + r * cos(angle), c.dy + r * sin(angle));
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    return path..close();
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _path(rect.deflate(side.strokeInset));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none || side.width == 0) return;
+    canvas.drawPath(
+      _path(rect.deflate(side.strokeInset)),
+      side.toPaint()..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  ShapeBorder scale(double t) => _HexagonBorder(side: side.scale(t));
+
+  @override
+  _HexagonBorder copyWith({BorderSide? side}) =>
+      _HexagonBorder(side: side ?? this.side);
+}

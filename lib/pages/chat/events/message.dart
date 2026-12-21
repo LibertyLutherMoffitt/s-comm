@@ -10,6 +10,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
@@ -107,7 +108,16 @@ class Message extends StatelessWidget {
 
     final client = Matrix.of(context).client;
     final ownMessage = event.senderId == client.userID;
-    final alignment = ownMessage ? Alignment.topRight : Alignment.topLeft;
+    // s-comm: the layout setting decides which side a message goes on.
+    final side = SCommLook.sideOf(ownMessage: ownMessage);
+    final onRight = side == MessageSide.right;
+    final centered = side == MessageSide.center;
+    final alignment = centered
+        ? Alignment.topCenter
+        : onRight
+        ? Alignment.topRight
+        : Alignment.topLeft;
+    final ownBubble = ownMessage && !SCommLook.noBubbles;
 
     var color = theme.colorScheme.surfaceContainerHigh;
     final displayTime =
@@ -130,17 +140,19 @@ class Message extends StatelessWidget {
         previousEvent!.senderId == event.senderId &&
         previousEvent!.originServerTs.sameEnvironment(event.originServerTs);
 
-    final textColor = ownMessage
+    final textColor = ownBubble
         ? theme.onBubbleColor
         : theme.colorScheme.onSurface;
 
-    final linkColor = ownMessage
+    final linkColor = ownBubble
         ? theme.brightness == Brightness.light
               ? theme.colorScheme.primaryFixed
               : theme.colorScheme.onTertiaryContainer
         : theme.colorScheme.primary;
 
-    final rowMainAxisAlignment = ownMessage
+    final rowMainAxisAlignment = centered
+        ? MainAxisAlignment.center
+        : onRight
         ? MainAxisAlignment.end
         : MainAxisAlignment.start;
 
@@ -155,15 +167,18 @@ class Message extends StatelessWidget {
           : roundedCorner,
       bottomRight: ownMessage ? hardCorner : roundedCorner,
     );
-    const avatarSize = Avatar.defaultSize;
+    final avatarSize = SCommLook.showAvatarsInChat
+        ? Avatar.defaultSize * SCommLook.avatarScale
+        : 0.0;
     final noBubble =
+        SCommLook.noBubbles ||
         ({
-          MessageTypes.Video,
-          MessageTypes.Image,
-          MessageTypes.Sticker,
-        }.contains(event.messageType) &&
-        event.fileDescription == null &&
-        !event.redacted);
+              MessageTypes.Video,
+              MessageTypes.Image,
+              MessageTypes.Sticker,
+            }.contains(event.messageType) &&
+            event.fileDescription == null &&
+            !event.redacted);
 
     if (ownMessage) {
       color = displayEvent.status.isError
@@ -240,7 +255,11 @@ class Message extends StatelessWidget {
           ),
           child: Column(
             mainAxisSize: .min,
-            crossAxisAlignment: ownMessage ? .end : .start,
+            crossAxisAlignment: centered
+                ? .center
+                : onRight
+                ? .end
+                : .start,
             children: <Widget>[
               Stack(
                 clipBehavior: Clip.none,
@@ -275,8 +294,8 @@ class Message extends StatelessWidget {
                     children: [
                       if (longPressSelect && !event.redacted)
                         SizedBox(
-                          height: avatarSize,
-                          width: avatarSize,
+                          height: Avatar.defaultSize,
+                          width: Avatar.defaultSize,
                           child: IconButton(
                             padding: EdgeInsets.zero,
                             tooltip: L10n.of(context).select,
@@ -288,7 +307,9 @@ class Message extends StatelessWidget {
                             onPressed: () => onSelect(event),
                           ),
                         )
-                      else if (nextEventSameSender || ownMessage)
+                      else if (nextEventSameSender ||
+                          ownMessage ||
+                          !SCommLook.showAvatarsInChat)
                         SizedBox(width: avatarSize)
                       else
                         FutureBuilder<User?>(
@@ -319,7 +340,7 @@ class Message extends StatelessWidget {
                             Padding(
                               padding: EdgeInsets.only(left: 8.0),
                               child: Row(
-                                mainAxisAlignment: ownMessage ? .end : .start,
+                                mainAxisAlignment: rowMainAxisAlignment,
                                 children: [
                                   if (sender.powerLevel.role !=
                                           PowerLevelRole.user &&
@@ -436,11 +457,13 @@ class Message extends StatelessWidget {
                                   ),
                                   animateIn: animateIn,
                                   child: Container(
-                                    decoration: BoxDecoration(
+                                    decoration: ShapeDecoration(
                                       color: noBubble
                                           ? Colors.transparent
                                           : color,
-                                      borderRadius: borderRadius,
+                                      shape: SCommLook.bubbleBorder(
+                                        borderRadius,
+                                      ),
                                     ),
                                     clipBehavior: Clip.antiAlias,
                                     child: BubbleBackground(
@@ -557,19 +580,21 @@ class Message extends StatelessWidget {
                               child: !hasReactions
                                   ? const SizedBox.shrink()
                                   : Container(
-                                      alignment: ownMessage
+                                      alignment: centered
+                                          ? Alignment.center
+                                          : onRight
                                           ? Alignment.centerRight
                                           : Alignment.centerLeft,
                                       padding: EdgeInsets.only(
                                         top: 1.0,
                                         left: 8.0,
-                                        right: ownMessage ? 0 : 12.0,
+                                        right: onRight ? 0 : 12.0,
                                       ),
                                       child: MessageReactions(event, timeline),
                                     ),
                             ),
                             Row(
-                              mainAxisAlignment: ownMessage ? .end : .start,
+                              mainAxisAlignment: rowMainAxisAlignment,
                               children: [
                                 const SizedBox(width: 8),
                                 if (event.status.isSent &&
@@ -643,7 +668,9 @@ class Message extends StatelessWidget {
                               ],
                             ),
                             Align(
-                              alignment: ownMessage
+                              alignment: centered
+                                  ? Alignment.bottomCenter
+                                  : onRight
                                   ? Alignment.bottomRight
                                   : Alignment.bottomLeft,
                               child: AnimatedSize(
@@ -870,7 +897,7 @@ class Message extends StatelessWidget {
                   child: threadChildren.isEmpty
                       ? const SizedBox.shrink()
                       : Padding(
-                          padding: const EdgeInsets.only(
+                          padding: EdgeInsets.only(
                             top: 2.0,
                             bottom: 8.0,
                             left: avatarSize + 8,
