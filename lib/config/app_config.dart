@@ -15,7 +15,7 @@ abstract class AppConfig {
   static const bool hideTypingUsernames = false;
 
   static const String inviteLinkPrefix = 'https://matrix.to/#/';
-  static const String deepLinkPrefix = 'im.fluffychat://chat/';
+  static const String deepLinkPrefix = 's-comm://chat/';
   static const String schemePrefix = 'matrix:';
   static const String pushNotificationsChannelId = 'fluffychat_push';
   // Pushers register as `<this>.<device ID>`; our Sygnal serves
@@ -31,16 +31,22 @@ abstract class AppConfig {
       'https://ko-fi.com/post/How-to-use-end-to-end-encryption-in-FluffyChat-A5O725WDR5';
   static const String howDoIGetStickersTutorial =
       'https://ko-fi.com/post/How-to-add-a-sticker-pack-to-FluffyChat-N4N01OXATI';
-  static const String appId = 'im.fluffychat.app';
-  static const String appOpenUrlScheme = 'im.fluffychat';
+  // Windows AppUserModelID for notifications. Must differ from FluffyChat's
+  // `im.fluffychat.app` so both can be installed side by side.
+  static const String appId = 'top.ws42.scomm';
+  static const String appOpenUrlScheme = 's-comm';
+  // Name that secure-storage keys were created with before the rebrand. Keep
+  // it, or existing installs lose their session backup.
+  static const String legacyStorageName = 'FluffyChat';
   // Login redirect (SSO) on Android, iOS and macOS. Must differ from
   // FluffyChat's `im.fluffychat.auth`, or the phone may finish the login in
   // the wrong app. Keep in step with the CallbackActivity in
   // android/app/src/main/AndroidManifest.xml.
   static const String appSsoUrlScheme = 's-comm';
-  // Identifies the notification activation callback on Windows. Never change!
+  // Identifies the notification activation callback on Windows. Never change
+  // it again! s-comm uses its own, so it doesn't clash with FluffyChat's.
   static const String windowsNotificationGuid =
-      '4894dfda-c70a-4ebc-b139-acae55f3988d';
+      'b6f1e8c2-5a3d-4f7e-9c21-3d8a4e6b0f52';
 
   static const String sourceCodeUrl =
       'https://github.com/krille-chan/fluffychat';

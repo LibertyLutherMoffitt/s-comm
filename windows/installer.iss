@@ -1,4 +1,4 @@
-﻿; Inno Setup script for the FluffyChat Windows installer.
+﻿; Inno Setup script for the s-comm Windows installer.
 ; Build with: scripts/package-windows.ps1
 
 #ifndef AppVersion
@@ -10,31 +10,32 @@
 #endif
 
 [Setup]
-; Never change the AppId! Inno Setup uses it to detect an existing
-; installation, so that a new installer updates it in place.
-AppId={{4914EA58-B990-4CA5-BFAA-8EAC9A24F6A5}
-AppName=FluffyChat
+; Never change the AppId again! Inno Setup uses it to detect an existing
+; installation, so that a new installer updates it in place. s-comm has its
+; own, so it installs alongside FluffyChat instead of over it.
+AppId={{7C2E5B1A-93D4-4F6E-A8B0-2D51C9E3F7A4}
+AppName=s-comm
 AppVersion={#AppVersion}
-AppVerName=FluffyChat {#AppVersion}
-AppPublisher=Christian Kußowski
-AppPublisherURL=https://fluffychat.im
-AppSupportURL=https://github.com/krille-chan/fluffychat/issues
-AppUpdatesURL=https://github.com/krille-chan/fluffychat/releases
+AppVerName=s-comm {#AppVersion}
+AppPublisher=s-comm contributors
+AppPublisherURL=https://github.com/LibertyLutherMoffitt/s-comm
+AppSupportURL=https://github.com/LibertyLutherMoffitt/s-comm/issues
+AppUpdatesURL=https://github.com/LibertyLutherMoffitt/s-comm/releases
 VersionInfoVersion={#AppVersion}
 ; Per-user installation into %LOCALAPPDATA%\Programs, so that neither the
 ; installation nor updates require admin rights.
 PrivilegesRequired=lowest
-DefaultDirName={autopf}\FluffyChat
+DefaultDirName={autopf}\s-comm
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
 RestartApplications=yes
 SetupIconFile=runner\resources\app_icon.ico
-UninstallDisplayIcon={app}\fluffychat.exe
+UninstallDisplayIcon={app}\s-comm.exe
 LicenseFile=..\LICENSE
 OutputDir=..\build\windows\installer
-OutputBaseFilename=fluffychat-windows-x64-setup
+OutputBaseFilename=s-comm-windows-x64-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -66,8 +67,8 @@ Type: filesandordirs; Name: "{app}\data"
 Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\FluffyChat"; Filename: "{app}\fluffychat.exe"
-Name: "{autodesktop}\FluffyChat"; Filename: "{app}\fluffychat.exe"; Tasks: desktopicon
+Name: "{autoprograms}\s-comm"; Filename: "{app}\s-comm.exe"
+Name: "{autodesktop}\s-comm"; Filename: "{app}\s-comm.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\fluffychat.exe"; Description: "{cm:LaunchProgram,FluffyChat}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\s-comm.exe"; Description: "{cm:LaunchProgram,s-comm}"; Flags: nowait postinstall skipifsilent
