@@ -7,14 +7,16 @@ import 'dart:async';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/widgets/matrix.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// FluffyChat's emoji picker with a search field, a row of favorites and a
-/// row of recently used emojis on top. Right-click or long-press an emoji in
-/// those rows or in the search results to add it to or remove it from the
-/// favorites.
+/// FluffyChat's emoji picker with a search field, a row of quick reactions
+/// and a row of recently used emojis on top. Right-click or long-press an
+/// emoji in those rows or in the search results to add it to or remove it
+/// from the quick reactions, which the right-click menu and Alt+1…9 use.
 class SCommEmojiPicker extends StatefulWidget {
   final void Function(Category? category, Emoji emoji) onEmojiSelected;
   final VoidCallback? onBackspacePressed;
@@ -109,22 +111,36 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
     setState(() {});
   }
 
+  /// The quick reactions as last changed here, until the account data
+  /// change comes back from the server.
+  List<String>? _quick;
+
+  List<String> get _quickReactions =>
+      _quick ?? Matrix.of(context).client.quickReactions;
+
   Future<void> _toggleFavorite(String emoji) async {
-    final favorites = SCommSettings.favoriteEmojis.value;
-    final isFavorite = favorites.contains(emoji);
-    await SCommSettings.favoriteEmojis.setItem(
-      isFavorite
-          ? favorites.where((e) => e != emoji).toList()
-          : [...favorites, emoji],
-    );
-    if (!mounted) return;
-    setState(() {});
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    final quick = _quickReactions;
+    final isQuick = quick.contains(emoji);
+    final updated = isQuick
+        ? quick.where((e) => e != emoji).toList()
+        : [...quick, emoji];
+    setState(() => _quick = updated);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await Matrix.of(context).client.setQuickReactions(updated);
+    } catch (e) {
+      if (mounted) setState(() => _quick = quick);
+      messenger?.showSnackBar(
+        SnackBar(content: Text('Could not save quick reactions: $e')),
+      );
+      return;
+    }
+    messenger?.showSnackBar(
       SnackBar(
         content: Text(
-          isFavorite
-              ? '$emoji removed from favorites'
-              : '$emoji added to favorites',
+          isQuick
+              ? '$emoji removed from quick reactions'
+              : '$emoji added to quick reactions',
         ),
         duration: const Duration(seconds: 2),
       ),
@@ -133,7 +149,7 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final favorites = SCommSettings.favoriteEmojis.value;
+    final favorites = _quickReactions;
     final recent = SCommSettings.recentEmojis.value;
     final results = _results;
     return Column(
@@ -198,11 +214,11 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
           )
         else ...[
           _EmojiRow(
-            label: 'Favorites',
+            label: 'Quick reactions (right-click or long-press to remove)',
             hint:
                 'Right-click or long-press an emoji in Recently used or '
-                'in a search to keep it here',
-            icon: Icons.star,
+                'in a search to make it a quick reaction',
+            icon: Icons.bolt,
             emojis: favorites,
             onSelect: (emoji) => _select(null, emoji),
             onToggleFavorite: _toggleFavorite,
@@ -244,8 +260,8 @@ class _EmojiButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: name.isEmpty
-        ? 'Right-click or long-press to add to or remove from favorites'
-        : '$name (right-click or long-press to favorite)',
+        ? 'Right-click or long-press to add or remove as a quick reaction'
+        : '$name (right-click or long-press: quick reaction)',
     waitDuration: const Duration(milliseconds: 600),
     child: InkWell(
       borderRadius: BorderRadius.circular(8),

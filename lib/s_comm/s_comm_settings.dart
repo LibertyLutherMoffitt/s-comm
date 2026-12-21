@@ -79,10 +79,6 @@ abstract class SCommSettings {
     '$_p.emoji.recent',
     <String>[],
   );
-  static const favoriteEmojis = SCommSetting<List<String>>(
-    '$_p.emoji.favorites',
-    <String>[],
-  );
 
   // Desktop
   static const vimMode = SCommSetting<bool>('$_p.vim.enabled', false);
