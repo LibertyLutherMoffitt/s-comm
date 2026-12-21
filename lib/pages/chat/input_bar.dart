@@ -489,7 +489,7 @@ class InputBar extends StatelessWidget {
               onSelected,
               Matrix.of(context).client,
             ).sCommHighlight(context, i),
-          ).compactSCommSuggestions(),
+          ).compactSCommSuggestions(suggestions, onSelected),
         );
       },
       displayStringForOption: insertSuggestion,
