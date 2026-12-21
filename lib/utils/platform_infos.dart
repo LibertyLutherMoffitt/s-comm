@@ -121,7 +121,7 @@ abstract class PlatformInfos {
       applicationIcon: ClipRRect(
         borderRadius: BorderRadius.circular(64),
         child: Image.asset(
-          './assets/logo/mini/logo_mini.png',
+          'assets/s-comm/logo.png', // s-comm: our logo
           width: 64,
           height: 64,
         ),
