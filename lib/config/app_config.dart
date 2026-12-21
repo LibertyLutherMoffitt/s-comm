@@ -49,12 +49,14 @@ abstract class AppConfig {
       'b6f1e8c2-5a3d-4f7e-9c21-3d8a4e6b0f52';
 
   static const String sourceCodeUrl =
-      'https://github.com/krille-chan/fluffychat';
+      'https://github.com/LibertyLutherMoffitt/s-comm';
   static const String supportUrl =
-      'https://github.com/krille-chan/fluffychat/issues';
-  static const String changelogUrl = 'https://fluffychat.im/changelog/';
+      'https://github.com/LibertyLutherMoffitt/s-comm/issues';
+  static const String changelogUrl =
+      'https://github.com/LibertyLutherMoffitt/s-comm/releases';
+  // `/latest` skips drafts and pre-releases.
   static const String latestReleaseApiUrl =
-      'https://api.github.com/repos/krille-chan/fluffychat/releases/latest';
+      'https://api.github.com/repos/LibertyLutherMoffitt/s-comm/releases/latest';
   static const String helpUrl =
       'https://ko-fi.com/post/How-can-I-support-FluffyChat-J2G325WE6I';
 
@@ -63,7 +65,7 @@ abstract class AppConfig {
   static final Uri newIssueUrl = Uri(
     scheme: 'https',
     host: 'github.com',
-    path: '/krille-chan/fluffychat/issues/new',
+    path: '/LibertyLutherMoffitt/s-comm/issues/new',
   );
 
   static final Uri homeserverList = Uri(

@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/s_comm_version.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,6 +66,7 @@ abstract class PlatformInfos {
       '${AppSettings.applicationName.value} ${isWeb ? 'web' : Platform.operatingSystem}${kReleaseMode ? '' : 'Debug'}';
 
   static Future<String> getVersion() async {
+    if (sCommBuildVersion.isNotEmpty) return sCommBuildVersion;
     var version = kIsWeb ? 'Web' : 'Unknown';
     try {
       version = (await PackageInfo.fromPlatform()).version;

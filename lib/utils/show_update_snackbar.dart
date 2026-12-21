@@ -8,6 +8,8 @@ import 'dart:convert';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/s_comm_updates.dart';
+import 'package:fluffychat/s_comm/s_comm_version.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:http/http.dart' as http;
@@ -19,14 +21,17 @@ import 'package:url_launcher/url_launcher_string.dart';
 abstract class UpdateNotifier {
   static const String versionStoreKey = 'last_known_version';
   static const String dismissedUpdateStoreKey = 'dismissed_update_version';
-  static const String _windowsInstallerAssetName =
-      'fluffychat-windows-x64-setup.exe';
 
-  /// Checks GitHub for a newer release with a Windows installer and
-  /// displays a banner with a download link. Only for Windows, as all other
-  /// platforms get updated by their store or package manager.
+  /// Checks s-comm's GitHub releases for a newer version and displays a
+  /// banner with a download link. Only for release builds on Windows,
+  /// Android and Linux outside Nix: web is updated by its server and Nix
+  /// builds by the user's flake.
   static Future<void> showUpdateAvailableBanner(BuildContext context) async {
-    if (!PlatformInfos.isWindows || !AppSettings.checkForUpdates.value) return;
+    if (!AppSettings.checkForUpdates.value) return;
+    final assetSuffix = SCommUpdates.assetSuffixForThisPlatform();
+    if (assetSuffix == null) return;
+    final currentVersion = SCommVersion.tryParse(sCommBuildVersion);
+    if (currentVersion == null) return;
 
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     final l10n = L10n.of(context);
@@ -45,21 +50,20 @@ abstract class UpdateNotifier {
       );
       if (response.statusCode != 200) return;
       final release = jsonDecode(response.body) as Map<String, Object?>;
-      latestVersion = (release['tag_name'] as String).replaceFirst(
-        RegExp('^v'),
-        '',
-      );
-      final installer = (release['assets'] as List)
+      final latest = SCommVersion.tryParse(release['tag_name'] as String);
+      if (latest == null || !(latest > currentVersion)) return;
+      latestVersion = latest.toString();
+      final asset = (release['assets'] as List)
           .cast<Map<String, Object?>>()
-          .firstWhere((asset) => asset['name'] == _windowsInstallerAssetName);
-      downloadUrl = installer['browser_download_url'] as String;
+          .firstWhere((asset) {
+            final name = asset['name'] as String;
+            return name.startsWith('s-comm-') && name.endsWith(assetSuffix);
+          });
+      downloadUrl = asset['browser_download_url'] as String;
     } catch (e, s) {
       Logs().w('Unable to check for updates', e, s);
       return;
     }
-
-    final currentVersion = await PlatformInfos.getVersion();
-    if (latestVersion == currentVersion) return;
 
     final store = await SharedPreferences.getInstance();
     if (store.getString(dismissedUpdateStoreKey) == latestVersion) return;
