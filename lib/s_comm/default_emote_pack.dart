@@ -4,10 +4,10 @@
 
 import 'package:matrix/matrix.dart';
 
-/// The room holding the ws42.top emoji pack (MSC2545 `im.ponies.room_emotes`
-/// state). Keep the images there, not in the app, so a new emoji needs no
-/// release.
-const sCommDefaultEmotePackRoom = '#emoji:ws42.top';
+/// The ws42.top room whose emotes (MSC2545 `im.ponies.room_emotes`
+/// state) are the default pack. Everyone is already in #general, so nobody
+/// joins a new room, and a new emoji needs no release.
+const sCommDefaultEmotePackRoom = '#general:ws42.top';
 const _homeserver = 'ws42.top';
 const _doneKey = 'top.ws42.scomm.default_emote_pack';
 const _emoteRoomsKey = 'im.ponies.emote_rooms';
