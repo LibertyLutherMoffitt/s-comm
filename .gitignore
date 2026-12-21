@@ -192,7 +192,9 @@ android/key.properties
 android/key.jks
 android/keys.json
 android/Gemfile.lock
-android/app/google-services.json
+# android/app/google-services.json is committed: s-comm's Firebase app config
+# (not a secret). FCM itself is still added at build time by
+# scripts/add-firebase-messaging.sh.
 
 # iOS
 ios/Runner.ipa
@@ -209,7 +211,7 @@ test/vodozemac
 .fvm/
 
 # Copied in by scripts/add-firebase-messaging.sh
-android/app/src/main/kotlin/chat/fluffy/fluffychat/FcmPushService.kt
+android/app/src/main/kotlin/top/ws42/scomm/FcmPushService.kt
 
 # Nix: the flake's lock file pins nixpkgs, so it is committed.
 !/flake.lock

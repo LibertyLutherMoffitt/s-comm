@@ -33,7 +33,11 @@ abstract class AppConfig {
       'https://ko-fi.com/post/How-to-add-a-sticker-pack-to-FluffyChat-N4N01OXATI';
   static const String appId = 'im.fluffychat.app';
   static const String appOpenUrlScheme = 'im.fluffychat';
-  static const String appSsoUrlScheme = 'im.fluffychat.auth';
+  // Login redirect (SSO) on Android, iOS and macOS. Must differ from
+  // FluffyChat's `im.fluffychat.auth`, or the phone may finish the login in
+  // the wrong app. Keep in step with the CallbackActivity in
+  // android/app/src/main/AndroidManifest.xml.
+  static const String appSsoUrlScheme = 's-comm';
   // Identifies the notification activation callback on Windows. Never change!
   static const String windowsNotificationGuid =
       '4894dfda-c70a-4ebc-b139-acae55f3988d';

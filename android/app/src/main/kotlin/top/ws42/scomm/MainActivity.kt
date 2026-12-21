@@ -1,4 +1,4 @@
-package chat.fluffy.fluffychat
+package top.ws42.scomm
 
 import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.android.FlutterFragmentActivity

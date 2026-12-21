@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-package chat.fluffy.fluffychat
+package top.ws42.scomm
 
 import com.famedly.fcm_shared_isolate.FcmSharedIsolateService
 

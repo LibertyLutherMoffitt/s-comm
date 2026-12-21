@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "810253994608",
+    "project_id": "fir-comm-3d306",
+    "storage_bucket": "fir-comm-3d306.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:810253994608:android:058e5e57568136c6c9c2b5",
+        "android_client_info": {
+          "package_name": "top.ws42.scomm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAVgL5gv_ck1R6q1vzs3KiqY4SpTc2zI7w"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
