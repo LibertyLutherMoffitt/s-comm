@@ -54,6 +54,7 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
         onDownloadProgress: fileSize == null
             ? null
             : (progress) {
+                if (!mounted) return;
                 final progressPercentage = progress / fileSize;
                 setState(() {
                   _downloadProgress = progressPercentage < 1
@@ -62,6 +63,8 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
                 });
               },
       );
+
+      if (!mounted) return;
 
       // Dispose the controllers if we already have them.
       _disposeControllers();
@@ -87,11 +90,14 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
         if (await file.exists() == false) {
           await file.writeAsBytes(videoFile.bytes);
         }
+        if (!mounted) return;
         videoPlayerController = VideoPlayerController.file(file);
       }
       _videoPlayerController = videoPlayerController;
 
       await videoPlayerController.initialize();
+      // Closed meanwhile, and dispose took care of the player.
+      if (!mounted) return;
 
       // Create a ChewieController on top.
       setState(() {

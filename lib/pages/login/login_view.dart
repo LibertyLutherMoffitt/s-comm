@@ -122,6 +122,8 @@ class LoginView extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 SsoBesidePasswordButtons(
+                  // Another server has other providers.
+                  key: ValueKey(controller.widget.client.homeserver),
                   client: controller.widget.client,
                   enabled: !controller.loading,
                 ),

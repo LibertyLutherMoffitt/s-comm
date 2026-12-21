@@ -109,7 +109,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="s-comm" android:path="/login"/>
+                <!-- Only s-comm:/login. Android ignores a path without a host,
+                     and this would take the s-comm://chat/ links too. -->
+                <data android:scheme="s-comm" android:sspPrefix="/login"/>
             </intent-filter>
         </activity>
 

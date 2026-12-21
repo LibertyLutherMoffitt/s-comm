@@ -119,6 +119,9 @@ class Message extends StatelessWidget {
         : Alignment.topLeft;
     final ownBubble = ownMessage && !SCommLook.noBubbles;
     final hideOwnIdentity = ownMessage && SCommLook.ownMessagesStandApart;
+    // s-comm: in a direct chat the side and bubble tell who wrote it, unless
+    // the look has neither.
+    final hideName = event.room.isDirectChat && SCommLook.ownMessagesStandApart;
 
     var color = theme.colorScheme.surfaceContainerHigh;
     final displayTime =
@@ -380,7 +383,7 @@ class Message extends StatelessWidget {
                                             displayname,
                                             style: TextStyle(
                                               fontWeight: FontWeight.bold,
-                                              color: event.room.isDirectChat
+                                              color: hideName
                                                   ? Colors.transparent
                                                   : (theme.brightness ==
                                                             Brightness.light
@@ -391,7 +394,7 @@ class Message extends StatelessWidget {
                                                               .colorScheme
                                                               .primaryContainer),
                                               fontSize: 11,
-                                              shadows: event.room.isDirectChat
+                                              shadows: hideName
                                                   ? null
                                                   : wallpaperTextShadow,
                                             ),
