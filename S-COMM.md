@@ -38,7 +38,7 @@ shared between your s-comm apps through account data
 (`top.ws42.scomm.settings`; device-only settings listed in
 lib/s_comm/settings_sync.dart).
 
-Still open: app icon (FluffyChat's; logo ideas in progress), FluffyChat in
+Still open: FluffyChat in
 translated strings, auto-translation, notification hooks, Muninn, Go Secure.
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
@@ -417,8 +417,11 @@ Web and desktop don't need any of this.
 - **FCM is still added at build time**, as upstream does: run
   `scripts/add-firebase-messaging.sh` before `flutter build apk`. Committing its
   result would fail upstream's "no Firebase in pubspec.lock" CI check.
-- **Not done yet:** the display name and icon are still FluffyChat's, and iOS/macOS
-  keep `im.fluffychat.app`.
+- **App icon: done.** s-comm's own (a black-rind watermelon slice in a gold
+  hexagon, thirteen beams, three hexagon stars set on them), drawn and rendered
+  for Android, web, Windows and Linux by `assets/s-comm/logo/build_icons.py`.
+  The drafts are in the history of the `branding` branch (commit fa72f59).
+- **Not done yet:** iOS/macOS keep `im.fluffychat.app` and FluffyChat's icon.
 
 Note on the redirect scheme: Matrix servers that use MAS (native OIDC, e.g.
 matrix.org) want a native app's redirect scheme to be the reversed host of its

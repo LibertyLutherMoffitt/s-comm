@@ -154,9 +154,11 @@ flutter.buildFlutterApplication (
     postInstall = ''
       for size in 48 64 128 256 512; do
         mkdir -p $out/share/icons/hicolor/''${size}x''${size}/apps
-        magick assets/logo/img/logo.png -resize ''${size}x''${size} \
+        magick assets/s-comm/logo/png/s-comm-mark-1024.png -resize ''${size}x''${size} \
           $out/share/icons/hicolor/''${size}x''${size}/apps/s-comm.png
       done
+      install -Dm644 assets/s-comm/logo/s-comm-mark.svg \
+        $out/share/icons/hicolor/scalable/apps/s-comm.svg
     '';
   }
   // lib.optionalAttrs (targetFlutterPlatform == "web") (
