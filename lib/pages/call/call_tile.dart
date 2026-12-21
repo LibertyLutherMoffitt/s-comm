@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/s_comm/call_extras.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
@@ -77,6 +78,17 @@ class CallTile extends StatelessWidget {
                   onTap: onTap,
                 ),
               ),
+              // s-comm: full screen and per-person volume.
+              if (onTap != null && width >= 120 && height >= 96)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: SCommCallTileButtons(
+                    user: user,
+                    video: this.video,
+                    audio: audio,
+                  ),
+                ),
               if (handRaised)
                 Positioned(
                   top: 8,

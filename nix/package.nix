@@ -10,6 +10,8 @@
   fetchzip,
   imagemagick,
   libGL,
+  libepoxy,
+  mpv-unwrapped,
   webkitgtk_4_1,
   copyDesktopItems,
   makeDesktopItem,
@@ -101,6 +103,13 @@ flutter.buildFlutterApplication (
       webkitgtk_4_1
     ];
 
+    # media_kit_video (videos in the app, through video_player_media_kit)
+    # links libmpv and libepoxy.
+    buildInputs = [
+      mpv-unwrapped
+      libepoxy
+    ];
+
     env.CXXFLAGS = "-include cstdint";
 
     # libwebrtc dlopen()s libGL.so.1 to import screen-share frames sent as
@@ -113,7 +122,11 @@ flutter.buildFlutterApplication (
       "--prefix"
       "LD_LIBRARY_PATH"
       ":"
-      (lib.makeLibraryPath [ libGL ])
+      # media_kit also dlopen()s libmpv for audio and video.
+      (lib.makeLibraryPath [
+        libGL
+        mpv-unwrapped
+      ])
     ];
 
     desktopItems = [

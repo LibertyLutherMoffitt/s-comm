@@ -1,0 +1,170 @@
+# SPDX-FileCopyrightText: 2026-Present s-comm contributors
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Builds s-comm for Android (signed APK), Linux, Windows and web.
+# Runs on every push to s-comm, by hand, and from the release workflow.
+name: Build
+
+on:
+  push:
+    branches: [ s-comm ]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Release tag, e.g. v2.12.0-scomm.1
+        type: string
+        required: true
+
+concurrency:
+  group: build-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    runs-on: ubuntu-26.04
+    outputs:
+      build_args: ${{ steps.version.outputs.build_args }}
+      version: ${{ steps.version.outputs.version }}
+      suffix: ${{ steps.version.outputs.suffix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - id: version
+        run: ./scripts/s-comm-version.sh "${{ inputs.ref }}"
+
+  android:
+    needs: version
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: ./.github/actions/free_up_space
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: Add Firebase Messaging (push via our Sygnal)
+        run: ./scripts/add-firebase-messaging.sh
+      - name: Set up signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          IS_RELEASE: ${{ needs.version.outputs.version != '' }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/key.jks
+            {
+              echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+              echo "keyPassword=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+              echo "keyAlias=${ANDROID_KEY_ALIAS:-key}"
+              echo "storeFile=../key.jks"
+            } > android/key.properties
+          elif [ "$IS_RELEASE" = "true" ]; then
+            echo "::error::Releases need the ANDROID_KEYSTORE_* secrets, or phones can't update the app."
+            exit 1
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: signing this dev APK with a throwaway key."
+            keytool -genkeypair -keystore android/key.jks -alias key -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass throwaway -keypass throwaway -dname "CN=s-comm dev build"
+            printf 'storePassword=throwaway\nkeyPassword=throwaway\nkeyAlias=key\nstoreFile=../key.jks\n' > android/key.properties
+          fi
+      - run: flutter pub get
+      - run: flutter build apk --release ${{ needs.version.outputs.build_args }}
+      - run: mv build/app/outputs/flutter-apk/app-release.apk s-comm-${{ needs.version.outputs.suffix }}.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: s-comm-${{ needs.version.outputs.suffix }}.apk
+
+  linux:
+    needs: version
+    strategy:
+      matrix:
+        arch: [ x64, arm64 ]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install git wget curl clang cmake ninja-build pkg-config libgtk-3-dev libblkid-dev liblzma-dev libjsoncpp-dev cmake-data libsecret-1-dev libsecret-1-0 librhash1 libssl-dev libwebkit2gtk-4.1-dev libpulse-dev libmpv-dev libepoxy-dev -y
+      - run: echo "FLUTTER_VERSION=$(yq '.flutter' < .fvmrc)" >> $GITHUB_ENV
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 --branch ${{ env.FLUTTER_VERSION }} https://github.com/flutter/flutter.git ../flutter
+          ../flutter/bin/flutter doctor
+      - uses: dtolnay/rust-toolchain@stable
+      - run: ../flutter/bin/flutter pub get
+      - run: ../flutter/bin/flutter build linux --release --target-platform linux-${{ matrix.arch }} ${{ needs.version.outputs.build_args }}
+      - run: tar -czf s-comm-${{ needs.version.outputs.suffix }}-linux-${{ matrix.arch }}.tar.gz -C build/linux/${{ matrix.arch }}/release/bundle/ .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: s-comm-${{ needs.version.outputs.suffix }}-linux-${{ matrix.arch }}.tar.gz
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      # Workaround for https://github.com/subosito/flutter-action/issues/408
+      - run: choco install unzip -y
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - run: choco install innosetup -y
+      - run: flutter pub get
+      - run: flutter build windows --release ${{ needs.version.outputs.build_args }}
+      - run: ./scripts/package-windows.ps1 -BuildMode Release
+      - name: Name the files
+        shell: bash
+        run: |
+          mv build/windows/installer/s-comm-windows-x64-setup.exe s-comm-${{ needs.version.outputs.suffix }}-windows-x64-setup.exe
+          mv build/windows/installer/s-comm-windows-x64.zip s-comm-${{ needs.version.outputs.suffix }}-windows-x64.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            s-comm-${{ needs.version.outputs.suffix }}-windows-x64-setup.exe
+            s-comm-${{ needs.version.outputs.suffix }}-windows-x64.zip
+
+  web:
+    needs: version
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter pub get
+      - name: Prepare web
+        run: ./scripts/prepare-web.sh
+      - run: rm ./assets/vodozemac/.gitignore
+      - run: flutter build web --release --dart-define=FLUTTER_WEB_CANVASKIT_URL=canvaskit/ --base-href "/" ${{ needs.version.outputs.build_args }}
+      - run: tar -czf s-comm-${{ needs.version.outputs.suffix }}-web.tar.gz -C build/web .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: s-comm-${{ needs.version.outputs.suffix }}-web.tar.gz

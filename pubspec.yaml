@@ -67,7 +67,7 @@ dependencies:
   material_ui: 1.14.0
   matrix: ^20.0.0
   media_kit_libs_linux: ^1.2.1
-  media_kit_libs_windows_audio: ^1.0.9
+  media_kit_libs_windows_video: ^1.0.11
   mime: ^2.1.0
   native_imaging: ^2.0.0
   ogg_caf_converter: ^0.4.1
@@ -96,6 +96,7 @@ dependencies:
   url_launcher: ^6.3.3
   uuid: ^4.7.0
   video_player: ^2.14.1
+  video_player_media_kit: ^2.0.0
   wakelock_plus: ^1.8.0
 
 dev_dependencies:
@@ -118,9 +119,28 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
-    - assets/logo/mini/
+    # s-comm: only the CC BY logos. The mascot and banner are FluffyChat's
+    # own artwork, all rights reserved, so builds must not ship them.
+    - assets/logo/mini/logo_mini.png
+    - assets/logo/mini/logo_mono_mini.png
     - assets/sounds/
+    - assets/s-comm/
     - assets/vodozemac/0.10.0/
+    # s-comm: fonts (SIL OFL 1.1, licence shown in the app's licence list).
+    - LICENSES/OFL-1.1.txt
+    # Colour emoji for desktops, where the system font often draws emoji in
+    # black and white. Android and the web have colour emoji already.
+    - path: assets/fonts/emoji/NotoColorEmoji.ttf
+      platforms: [linux, windows]
+
+  fonts:
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/JetBrainsMono-Italic.ttf
+          style: italic
 
 hooks:
   user_defines:

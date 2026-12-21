@@ -13,6 +13,7 @@ import 'package:fluffychat/pages/call/call_tile.dart';
 import 'package:fluffychat/pages/call/call_view_model.dart';
 import 'package:fluffychat/pages/call/start_time.dart';
 import 'package:fluffychat/pages/call/utils/get_call_tiles.dart';
+import 'package:fluffychat/s_comm/call_extras.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -212,6 +213,13 @@ class CallPage extends StatelessWidget {
                               : Axis.horizontal;
 
                           final tiles = liveKitRoom.getCallTiles(room);
+                          // s-comm: here, as not every tile is always built.
+                          for (final tile in tiles) {
+                            SCommCallVolume.applyRemembered(
+                              tile.user.id,
+                              tile.audio,
+                            );
+                          }
 
                           final focused =
                               (viewModel.value.focusedTrack == null

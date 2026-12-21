@@ -6,6 +6,7 @@
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/reactors_tooltip.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -28,7 +29,9 @@ class MessageReactions extends StatelessWidget {
     final reactionMap = <String, _ReactionEntry>{};
     final client = Matrix.of(context).client;
 
-    for (final e in allReactionEvents) {
+    final reactionsByTime = allReactionEvents.toList()
+      ..sort((a, b) => a.originServerTs.compareTo(b.originServerTs));
+    for (final e in reactionsByTime) {
       final key = e.content
           .tryGetMap<String, Object?>('m.relates_to')
           ?.tryGet<String>('key');
@@ -48,8 +51,16 @@ class MessageReactions extends StatelessWidget {
       }
     }
 
-    final reactionList = reactionMap.values.toList();
-    reactionList.sort((a, b) => b.count - a.count > 0 ? 1 : -1);
+    // Most-used reaction first; ties keep the order they were first used in.
+    // (The old comparator never returned 0, so equal counts jumped around.)
+    final firstSeen = {for (final (i, key) in reactionMap.keys.indexed) key: i};
+    final reactionList = reactionMap.values.toList()
+      ..sort((a, b) {
+        final byCount = b.count.compareTo(a.count);
+        return byCount != 0
+            ? byCount
+            : firstSeen[a.key]!.compareTo(firstSeen[b.key]!);
+      });
     final ownMessage = event.senderId == event.room.client.userID;
     return SelectionContainer.disabled(
       child: Wrap(
@@ -87,7 +98,7 @@ class MessageReactions extends StatelessWidget {
                 client: client,
                 reactionEntry: r,
               ).show(context),
-            ),
+            ).withSCommReactors(r.key, r.reactors),
           ),
         ],
       ),

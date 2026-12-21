@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/s_comm_version.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,8 +35,8 @@ abstract class PlatformInfos {
 
   static bool get usesTouchscreen => !isMobile;
 
-  static bool get supportsVideoPlayer =>
-      !PlatformInfos.isWindows && !PlatformInfos.isLinux;
+  // s-comm: Linux and Windows play videos through video_player_media_kit.
+  static bool get supportsVideoPlayer => true;
 
   static bool get supportsCustomImageResizer =>
       PlatformInfos.isWeb || PlatformInfos.isMobile;
@@ -65,6 +66,7 @@ abstract class PlatformInfos {
       '${AppSettings.applicationName.value} ${isWeb ? 'web' : Platform.operatingSystem}${kReleaseMode ? '' : 'Debug'}';
 
   static Future<String> getVersion() async {
+    if (sCommBuildVersion.isNotEmpty) return sCommBuildVersion;
     var version = kIsWeb ? 'Web' : 'Unknown';
     try {
       version = (await PackageInfo.fromPlatform()).version;
@@ -80,6 +82,12 @@ abstract class PlatformInfos {
       context: context,
       children: [
         Text(l10n.versionWithNumber(version)),
+        // s-comm: the notices AGPL-3.0 section 5 and CC BY 4.0 ask for.
+        const Text(
+          's-comm is a modified version of FluffyChat by Christian Kußowski '
+          'and contributors, under the GNU AGPL 3.0 or later. '
+          'App icon by Fabiyamada, under CC BY 4.0.',
+        ),
         TextButton.icon(
           onPressed: () => launchUrlString(AppConfig.sourceCodeUrl),
           icon: const Icon(Icons.source_outlined),

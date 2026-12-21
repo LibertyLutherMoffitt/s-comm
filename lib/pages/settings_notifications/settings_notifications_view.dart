@@ -7,6 +7,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/settings_notifications/push_rule_extensions.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/notifications/background_push.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -69,6 +70,13 @@ class SettingsNotificationsView extends StatelessWidget {
                     ListTile(
                       title: Text('Last received push notification'),
                       subtitle: Text(lastReceivedPush.toIso8601String()),
+                    ),
+                  if (PlatformInfos.isMobile)
+                    const SCommSwitchListTile(
+                      setting: SCommSettings.lockScreenContent,
+                      title: 'Show message text on the lock screen',
+                      subtitle:
+                          'Otherwise a locked phone only shows that a message arrived.',
                     ),
                   if (kIsWeb)
                     SettingsSwitchListTile.adaptive(

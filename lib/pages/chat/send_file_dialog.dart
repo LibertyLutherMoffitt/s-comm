@@ -14,6 +14,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/image_edit_geometry.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
+import 'package:fluffychat/s_comm/enter_to_confirm.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -133,6 +134,7 @@ class SendFileDialogState extends State<SendFileDialog> {
           scaffoldMessenger.showLoadingSnackBar(l10n.compressingVideo);
           file = await xfile.getVideoInfo(
             compress: length != null && length > minSizeToCompress && compress,
+            maxUploadSize: maxUploadSize,
           );
           scaffoldMessenger.clearSnackBars();
           if (!ForegroundServices.platformSupported) {
@@ -212,8 +214,20 @@ class SendFileDialogState extends State<SendFileDialog> {
     super.dispose();
   }
 
+  // s-comm: Enter sends, wherever the focus is in the dialog.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => EnterToConfirm(
+    onConfirm: () => _send(
+      _files
+          .map((file) => file.mimeType ?? lookupMimeType(file.name))
+          .map((mimeType) => mimeType?.split('/').first)
+          .toSet()
+          .singleOrNull,
+    ),
+    child: Builder(builder: _build),
+  );
+
+  Widget _build(BuildContext context) {
     final theme = Theme.of(context);
 
     var sendStr = L10n.of(context).sendFile;

@@ -1,0 +1,396 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+
+import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
+import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/quick_reactions.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/widgets/matrix.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// FluffyChat's emoji picker with a search field, a row of quick reactions
+/// and a row of recently used emojis on top. Right-click or long-press an
+/// emoji in those rows or in the search results to add it to or remove it
+/// from the quick reactions, which the right-click menu and Alt+1…9 use.
+class SCommEmojiPicker extends StatefulWidget {
+  final void Function(Category? category, Emoji emoji) onEmojiSelected;
+  final VoidCallback? onBackspacePressed;
+  final Config config;
+  final bool autofocusSearch;
+
+  const SCommEmojiPicker({
+    super.key,
+    required this.onEmojiSelected,
+    this.onBackspacePressed,
+    this.config = const Config(),
+    this.autofocusSearch = false,
+  });
+
+  /// Remembers [emoji] as most recently used.
+  static Future<void> rememberRecent(String emoji) async {
+    final recent = [
+      emoji,
+      ...SCommSettings.recentEmojis.value.where((e) => e != emoji),
+    ].take(24).toList();
+    await SCommSettings.recentEmojis.setItem(recent);
+  }
+
+  @override
+  State<SCommEmojiPicker> createState() => _SCommEmojiPickerState();
+}
+
+class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
+  final TextEditingController _search = TextEditingController();
+  List<Emoji>? _results;
+  Timer? _debounce;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String query) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 150), () async {
+      if (query.trim().isEmpty) {
+        if (mounted) setState(() => _results = null);
+        return;
+      }
+      final emojiSet = (widget.config.emojiSet ?? getDefaultEmojiLocale)(
+        widget.config.locale,
+      );
+      final results = await EmojiPickerUtils().searchEmoji(
+        query,
+        emojiSet,
+        checkPlatformCompatibility: widget.config.checkPlatformCompatibility,
+      );
+      // The package only matches keyword prefixes, so "melon" would miss
+      // the watermelon. Add keywords that contain the words after those.
+      final words = query.toLowerCase().split(RegExp(r'\s+'))
+        ..removeWhere((w) => w.isEmpty);
+      final seen = results.map((e) => e.emoji).toSet();
+      for (final category in emojiSet) {
+        if (category.category == Category.RECENT) continue;
+        for (final emoji in category.emoji) {
+          if (seen.contains(emoji.emoji)) continue;
+          final keywords = emoji.keywords.map((k) => k.toLowerCase());
+          if (words.every((w) => keywords.any((k) => k.contains(w)))) {
+            seen.add(emoji.emoji);
+            results.add(emoji);
+          }
+        }
+      }
+      // Best matches first: the emoji the shortcode names (":heart:" is ❤️),
+      // then those with a keyword equal to the search.
+      final exact = query.trim().toLowerCase();
+      final named = SCommShortcodes.emojiFor(exact.replaceAll(' ', '_'));
+      int rank(Emoji e) => e.emoji == named
+          ? 0
+          : e.keywords.any((k) => k.trim().toLowerCase() == exact)
+          ? 1
+          : 2;
+      final ranked = [
+        for (var r = 0; r < 3; r++) ...results.where((e) => rank(e) == r),
+      ];
+      if (mounted && _search.text == query) {
+        setState(() => _results = ranked);
+      }
+    });
+  }
+
+  void _select(Category? category, Emoji emoji) {
+    SCommEmojiPicker.rememberRecent(emoji.emoji);
+    widget.onEmojiSelected(category, emoji);
+    setState(() {});
+  }
+
+  /// The quick reactions as last changed here, until the account data
+  /// change comes back from the server.
+  List<String>? _quick;
+
+  List<String> get _quickReactions =>
+      _quick ?? Matrix.of(context).client.quickReactions;
+
+  Future<void> _toggleFavorite(String emoji) async {
+    final quick = _quickReactions;
+    final isQuick = quick.contains(emoji);
+    final updated = isQuick
+        ? quick.where((e) => e != emoji).toList()
+        : [...quick, emoji];
+    setState(() => _quick = updated);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await Matrix.of(context).client.setQuickReactions(updated);
+    } catch (e) {
+      if (mounted) setState(() => _quick = quick);
+      messenger?.showSnackBar(
+        SnackBar(content: Text('Could not save quick reactions: $e')),
+      );
+      return;
+    }
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          isQuick
+              ? '$emoji removed from quick reactions'
+              : '$emoji added to quick reactions',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final favorites = _quickReactions;
+    final recent = SCommSettings.recentEmojis.value;
+    final results = _results;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): () {
+                if (_search.text.isNotEmpty) {
+                  _search.clear();
+                  _onSearchChanged('');
+                } else {
+                  Navigator.of(context).maybePop();
+                }
+              },
+            },
+            child: TextField(
+              controller: _search,
+              autofocus: widget.autofocusSearch,
+              onChanged: _onSearchChanged,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) {
+                final first = _results?.firstOrNull;
+                if (first != null) _select(null, first);
+              },
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search_outlined),
+                hintText: 'Search emojis',
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _search.clear();
+                          _onSearchChanged('');
+                        },
+                      ),
+              ),
+            ),
+          ),
+        ),
+        if (results != null)
+          Expanded(
+            child: results.isEmpty
+                ? const Center(child: Text('No emojis found'))
+                : GridView.extent(
+                    maxCrossAxisExtent: 44,
+                    padding: const EdgeInsets.all(8),
+                    children: [
+                      for (final e in results)
+                        _EmojiButton(
+                          emoji: e.emoji,
+                          name: e.name,
+                          onSelect: (emoji) => _select(null, emoji),
+                          onToggleFavorite: _toggleFavorite,
+                        ),
+                    ],
+                  ),
+          )
+        else ...[
+          _EmojiRow(
+            label: 'Quick reactions (right-click or long-press to remove)',
+            hint:
+                'Right-click or long-press an emoji in Recently used or '
+                'in a search to make it a quick reaction',
+            icon: Icons.bolt,
+            emojis: favorites,
+            onSelect: (emoji) => _select(null, emoji),
+            onToggleFavorite: _toggleFavorite,
+          ),
+          if (recent.isNotEmpty)
+            _EmojiRow(
+              label: 'Recently used',
+              icon: Icons.history,
+              emojis: recent,
+              onSelect: (emoji) => _select(null, emoji),
+              onToggleFavorite: _toggleFavorite,
+            ),
+          Expanded(
+            // Right-click any emoji in the grid to add or remove it as a
+            // quick reaction.
+            child: Listener(
+              onPointerDown: (e) {
+                if (e.buttons != kSecondaryMouseButton) return;
+                final emoji = _emojiAt(e.position);
+                if (emoji != null) _toggleFavorite(emoji);
+              },
+              child: EmojiPicker(
+                onEmojiSelected: _select,
+                onBackspacePressed: widget.onBackspacePressed,
+                config: widget.config,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The emoji drawn at [position] on screen, if any.
+  String? _emojiAt(Offset position) {
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      result,
+      position,
+      View.of(context).viewId,
+    );
+    for (final entry in result.path) {
+      final target = entry.target;
+      if (target is RenderParagraph) {
+        final text = target.text.toPlainText().trim();
+        if (SCommShortcodes.isEmoji(text)) return text;
+      }
+    }
+    return null;
+  }
+}
+
+class _EmojiButton extends StatelessWidget {
+  final String emoji;
+  final String name;
+  final ValueChanged<Emoji> onSelect;
+  final ValueChanged<String> onToggleFavorite;
+
+  const _EmojiButton({
+    required this.emoji,
+    this.name = '',
+    required this.onSelect,
+    required this.onToggleFavorite,
+  });
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: name.isEmpty
+        ? 'Right-click or long-press to add or remove as a quick reaction'
+        : '$name (right-click or long-press: quick reaction)',
+    waitDuration: const Duration(milliseconds: 600),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => onSelect(Emoji(emoji, name)),
+      onLongPress: () => onToggleFavorite(emoji),
+      onSecondaryTap: () => onToggleFavorite(emoji),
+      child: SizedBox.square(
+        dimension: 40,
+        child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
+      ),
+    ),
+  );
+}
+
+class _EmojiRow extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final List<String> emojis;
+  final ValueChanged<Emoji> onSelect;
+  final ValueChanged<String> onToggleFavorite;
+  final String? hint;
+
+  const _EmojiRow({
+    required this.label,
+    this.hint,
+    required this.icon,
+    required this.emojis,
+    required this.onSelect,
+    required this.onToggleFavorite,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Tooltip(
+              message: label,
+              child: Icon(icon, size: 18, color: theme.colorScheme.primary),
+            ),
+          ),
+          if (emojis.isEmpty && hint != null)
+            Expanded(
+              child: Text(
+                hint!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          else
+            Expanded(
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final e in emojis)
+                    _EmojiButton(
+                      emoji: e,
+                      onSelect: onSelect,
+                      onToggleFavorite: onToggleFavorite,
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A picker setup that follows the app's colours, for pickers that open on
+/// their own (reactions, quick reactions).
+Config sCommEmojiConfig(BuildContext context) {
+  final colors = Theme.of(context).colorScheme;
+  return Config(
+    locale: Localizations.localeOf(context),
+    emojiViewConfig: const EmojiViewConfig(backgroundColor: Colors.transparent),
+    bottomActionBarConfig: const BottomActionBarConfig(enabled: false),
+    categoryViewConfig: CategoryViewConfig(
+      initCategory: Category.SMILEYS,
+      backspaceColor: colors.primary,
+      iconColor: colors.primary.withAlpha(128),
+      iconColorSelected: colors.primary,
+      indicatorColor: colors.primary,
+      backgroundColor: colors.surface,
+      dividerColor: colors.outlineVariant,
+    ),
+    skinToneConfig: SkinToneConfig(
+      dialogBackgroundColor: colors.surfaceContainerHigh,
+      indicatorColor: colors.onSurface,
+    ),
+    searchViewConfig: SearchViewConfig(
+      backgroundColor: colors.surface,
+      buttonIconColor: colors.onSurfaceVariant,
+    ),
+  );
+}

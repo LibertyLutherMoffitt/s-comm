@@ -52,6 +52,9 @@ extension on FluffyChatTester {
     // Reset passphrase
     await tapOn(Key('accounts_and_settings_buttons'));
     await tapOn('Settings');
+    await tapOn('Security');
+    await waitFor('Chat backup');
+    await scrollUntilVisible('Chat backup');
     await tapOn('Chat backup');
     await tapOn('Reset recovery key');
     await enterText(TextField, passphrase1, index: 0);

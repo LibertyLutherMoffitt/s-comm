@@ -19,6 +19,10 @@ import 'package:fluffychat/pages/chat/start_poll_bottom_sheet.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
+import 'package:fluffychat/s_comm/compact_suggestions.dart';
+import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/keys/chat_target.dart';
+import 'package:fluffychat/s_comm/keys/composer_vim.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
@@ -390,8 +394,22 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   KeyEventResult _customEnterKeyHandling(FocusNode node, KeyEvent evt) {
+    // s-comm: vim's normal mode on the draft takes the keys.
+    if (SCommComposerVim.takes(evt, sendController)) {
+      return KeyEventResult.ignored;
+    }
+    final suggestion = SCommSuggestions.handleKey(
+      evt,
+      node.context,
+      sendController,
+      room,
+      send,
+    );
+    if (suggestion != null) return suggestion;
     if (evt is KeyDownEvent &&
         evt.logicalKey == LogicalKeyboardKey.arrowUp &&
+        // s-comm: Alt+↑ switches rooms instead.
+        !HardwareKeyboard.instance.isAltPressed &&
         !PlatformInfos.isMobile &&
         editEvent == null &&
         replyEvent == null &&
@@ -465,6 +483,7 @@ class ChatController extends State<ChatPageWithRoom>
     web.window.addEventListener('paste', _handleClipboardFilePasteWeb);
 
     super.initState();
+    SCommChat.attach(this);
     _displayChatDetailsColumn = ValueNotifier(
       AppSettings.displayChatDetailsColumn.value,
     );
@@ -741,9 +760,16 @@ class ChatController extends State<ChatPageWithRoom>
 
   @override
   void dispose() {
+    SCommChat.detach(this);
+    SCommComposerVim.detach(sendController);
     timeline?.cancelSubscriptions();
     timeline = null;
+    // s-comm: don't lose what was typed just before leaving the room.
+    if (_storeInputTimeoutTimer?.isActive == true) {
+      AppSettings.store.setString('draft_$roomId', sendController.text);
+    }
     _storeInputTimeoutTimer?.cancel();
+    _shortcodeTimer?.cancel();
     typingCoolDown?.cancel();
     typingTimeout?.cancel();
     sendController.dispose();
@@ -792,6 +818,30 @@ class ChatController extends State<ChatPageWithRoom>
     _storeInputTimeoutTimer?.cancel();
     final prefs = Matrix.of(context).store;
     prefs.remove('draft_$roomId');
+
+    // s-comm: expand :shortcodes: that typing hasn't paused on yet.
+    _shortcodeTimer?.cancel();
+    final expanded = SCommShortcodes.expand(sendController.value, room);
+    if (expanded != null) sendController.value = expanded;
+
+    // s-comm: "+:shortcode:" reacts to the newest message instead.
+    final reaction = editEvent == null
+        ? SCommShortcodes.reactionFor(sendController.text, room)
+        : null;
+    final reactTo = reaction == null
+        ? null
+        : replyEvent ?? SCommChat.sentTarget(this);
+    if (reaction != null && reactTo != null) {
+      // ignore: unawaited_futures
+      room.sendReaction(reactTo.eventId, reaction);
+      setState(() {
+        sendController.clear();
+        _inputTextIsEmpty = true;
+        replyEvent = null;
+      });
+      return;
+    }
+
     var parseCommands = true;
 
     final commandMatch = RegExp(r'^\/(\w+)').firstMatch(sendController.text);
@@ -1432,6 +1482,9 @@ class ChatController extends State<ChatPageWithRoom>
       );
   }
 
+  /// s-comm: rebuild after code outside this class changed [selectedEvents].
+  void refreshSelection() => setState(() {});
+
   void clearSelectedEvents() => setState(() {
     selectedEvents.clear();
     showEmojiPicker = false;
@@ -1468,6 +1521,9 @@ class ChatController extends State<ChatPageWithRoom>
   void editSelectedEventAction() {
     _startEditingEvent(selectedEvents.first, clearSelection: true);
   }
+
+  /// s-comm: public, for the keyboard shortcuts.
+  void editLastSentMessage() => _editLastSentMessage();
 
   void _editLastSentMessage() {
     final timeline = this.timeline;
@@ -1621,6 +1677,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Timer? _storeInputTimeoutTimer;
+  Timer? _shortcodeTimer;
   static const Duration _storeInputTimeout = Duration(milliseconds: 500);
 
   double? inputBarHeight;
@@ -1640,17 +1697,14 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void onInputBarChanged(String text) {
-    if (_inputTextIsEmpty != text.isEmpty) {
-      setState(() {
-        _inputTextIsEmpty = text.isEmpty;
-      });
-    }
-
-    _storeInputTimeoutTimer?.cancel();
-    _storeInputTimeoutTimer = Timer(_storeInputTimeout, () async {
-      final prefs = Matrix.of(context).store;
-      await prefs.setString('draft_$roomId', text);
+    // s-comm: finished :shortcodes: turn into emoji once typing pauses.
+    _shortcodeTimer?.cancel();
+    _shortcodeTimer = Timer(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      final expanded = SCommShortcodes.expand(sendController.value, room);
+      if (expanded != null) sendController.value = expanded;
     });
+    onDraftEdited(text);
     if (text.endsWith(' ') && Matrix.of(context).hasComplexBundles) {
       final clients = currentRoomBundle;
       for (final client in clients) {
@@ -1687,6 +1741,22 @@ class ChatController extends State<ChatPageWithRoom>
     }
   }
 
+  /// s-comm: updates the send button and stores the draft. Also for edits
+  /// that don't come from the text field, such as vim's.
+  void onDraftEdited(String text) {
+    if (_inputTextIsEmpty != text.isEmpty) {
+      setState(() {
+        _inputTextIsEmpty = text.isEmpty;
+      });
+    }
+
+    _storeInputTimeoutTimer?.cancel();
+    _storeInputTimeoutTimer = Timer(_storeInputTimeout, () async {
+      final prefs = Matrix.of(context).store;
+      await prefs.setString('draft_$roomId', text);
+    });
+  }
+
   bool _inputTextIsEmpty = true;
 
   bool get isArchived =>
@@ -1709,6 +1779,9 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   bool supportLiveKitCalls = false;
+
+  // s-comm: for Escape in vim's normal mode.
+  void cancelEdit() => _cancelEditWithConfirmation();
 
   Future<void> _cancelEditWithConfirmation() async {
     final originalText = editEvent!

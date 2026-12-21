@@ -4,13 +4,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:cross_file/cross_file.dart';
+import 'package:fluffychat/s_comm/video_size.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:light_compressor_v2/light_compressor_v2.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mime/mime.dart';
 
 extension ResizeImage on XFile {
-  Future<MatrixVideoFile> getVideoInfo({bool compress = true}) async {
+  Future<MatrixVideoFile> getVideoInfo({
+    bool compress = true,
+    // s-comm: the server's upload limit in bytes, to stay under it.
+    int? maxUploadSize,
+  }) async {
     MediaInfo? mediaInfo;
     String? destinationPath;
     try {
@@ -18,10 +23,14 @@ extension ResizeImage on XFile {
         if (compress) {
           final result = await LightCompressor().compressVideo(
             path: path,
-            videoQuality: VideoQuality.medium,
+            // s-comm: medium/5 MB made phone videos blurry.
+            videoQuality: VideoQuality.high,
             android: AndroidConfig(isSharedStorage: false),
             ios: IOSConfig(saveInGallery: false),
-            video: Video(videoName: name, targetSizeMb: 5),
+            video: Video(
+              videoName: name,
+              targetSizeMb: sCommVideoTargetMb(maxUploadSize),
+            ),
           );
           if (result is OnFailure) {
             Logs().e('Failed to compress video!', result);

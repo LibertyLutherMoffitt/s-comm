@@ -11,6 +11,8 @@ import 'package:fluffychat/config/routes.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/keys/keyboard.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/app_lock.dart';
 import 'package:fluffychat/widgets/layouts/call_overlay.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
@@ -84,8 +86,14 @@ class FluffyChatApp extends StatelessWidget {
     },
   );
 
+  // s-comm: rebuild the theme when a look setting changes.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: SCommSettings.lookChanges,
+    builder: (context, _, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) {
     return ThemeBuilder(
       builder: (context, themeMode, primaryColor) => MaterialApp.router(
         title: AppSettings.applicationName.value,
@@ -119,7 +127,10 @@ class FluffyChatApp extends StatelessWidget {
             clients: clients,
             store: store,
             child: CallOverlay(
-              child: testWidget ?? child ?? const SizedBox.shrink(),
+              // s-comm: shortcuts and vim mode.
+              child: SCommKeyboard(
+                child: testWidget ?? child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ),

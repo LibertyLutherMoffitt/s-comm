@@ -8,6 +8,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/events/message.dart';
+import 'package:fluffychat/s_comm/message_context_menu.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
@@ -103,7 +104,8 @@ class ChatEventListItem extends StatelessWidget {
             onMention: () => controller.sendController.text +=
                 '${event.senderFromMemoryOrFallback.mention} ',
             highlightMarker: controller.scrollToEventIdMarker == event.eventId,
-            onSelect: controller.onSelectMessage,
+            // s-comm: click selects only with Ctrl or Shift on desktop.
+            onSelect: (event) => sCommOnSelectMessage(controller, event),
             scrollToEventId: controller.scrollToEventId,
             longPressSelect: controller.selectedEvents.isNotEmpty,
             selected: controller.selectedEvents.any(
@@ -131,7 +133,8 @@ class ChatEventListItem extends StatelessWidget {
                     !controller.expandedEventIds.contains(event.eventId),
                   )
                 : null,
-          ),
+            // s-comm: right-click menu.
+          ).withSCommGestures(controller, event),
         ],
       ),
     );

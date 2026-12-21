@@ -199,9 +199,12 @@ class _MxcImageState extends State<MxcImage> {
                   width: widget.width,
                   height: widget.height,
                   fit: widget.fit,
-                  filterQuality: widget.isThumbnail
-                      ? FilterQuality.low
-                      : FilterQuality.medium,
+                  // s-comm: decode thumbnails near their on-screen size,
+                  // so the decoder's good downscaling does the shrinking
+                  // instead of a low-quality filter at paint time. That
+                  // keeps avatars sharp on Linux (Impeller, OpenGL).
+                  cacheWidth: _decodeWidth(context),
+                  filterQuality: FilterQuality.medium,
                   errorBuilder: errorFallback,
                 ));
 
@@ -220,6 +223,16 @@ class _MxcImageState extends State<MxcImage> {
           ? CrossFadeState.showFirst
           : CrossFadeState.showSecond,
     );
+  }
+}
+
+extension on State<MxcImage> {
+  /// Twice the on-screen pixel width, so a non-square picture still covers
+  /// its box after `BoxFit.cover`. Null when the size isn't fixed.
+  int? _decodeWidth(BuildContext context) {
+    final width = widget.width;
+    if (!widget.isThumbnail || width == null || !width.isFinite) return null;
+    return (width * MediaQuery.devicePixelRatioOf(context) * 2).round();
   }
 }
 

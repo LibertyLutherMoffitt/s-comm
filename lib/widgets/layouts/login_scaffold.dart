@@ -7,9 +7,9 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/branding.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:particles_network/particles_network.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class LoginScaffold extends StatelessWidget {
@@ -24,8 +24,12 @@ class LoginScaffold extends StatelessWidget {
     this.bottomNavigationBar,
   });
 
+  // s-comm: sign-in pages are always dark, on a see-through card.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SCommLoginTheme(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final theme = Theme.of(context);
 
     return LayoutBuilder(
@@ -34,35 +38,21 @@ class LoginScaffold extends StatelessWidget {
           constraints.maxWidth,
         );
         if (isMobileMode) {
-          return Scaffold(
-            key: const Key('LoginScaffold'),
-            appBar: appBar,
-            body: SafeArea(child: body),
-            bottomNavigationBar: bottomNavigationBar,
+          return Container(
+            decoration: const BoxDecoration(image: sCommLoginBackground),
+            child: Scaffold(
+              key: const Key('LoginScaffold'),
+              backgroundColor: sCommLoginCardColor,
+              appBar: appBar,
+              body: SafeArea(child: body),
+              bottomNavigationBar: bottomNavigationBar,
+            ),
           );
         }
         return Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                theme.colorScheme.surfaceContainerLow,
-                theme.colorScheme.surfaceContainer,
-                theme.colorScheme.surfaceContainerHighest,
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
+          decoration: const BoxDecoration(image: sCommLoginBackground),
           child: Stack(
             children: [
-              if (!MediaQuery.disableAnimationsOf(context))
-                ParticleNetwork(
-                  network: NetworkFeatures(color: theme.colorScheme.secondary),
-                  particles: ParticleFeatures(
-                    maxSpeed: 0.25,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
               Column(
                 children: [
                   const SizedBox(height: 16),
@@ -71,6 +61,7 @@ class LoginScaffold extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16.0),
                         child: Material(
+                          color: sCommLoginCardColor,
                           borderRadius: BorderRadius.circular(
                             AppConfig.borderRadius,
                           ),
@@ -96,7 +87,18 @@ class LoginScaffold extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const _PrivacyButtons(mainAxisAlignment: .center),
+                  // s-comm: a pill behind the links keeps them readable on
+                  // the ws42 background.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Material(
+                      color: sCommLoginCardColor,
+                      shape: const StadiumBorder(),
+                      child: const IntrinsicWidth(
+                        child: _PrivacyButtons(mainAxisAlignment: .center),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ],

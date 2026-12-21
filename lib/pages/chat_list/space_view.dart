@@ -11,6 +11,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/space_list_item.dart';
+import 'package:fluffychat/s_comm/keys/room_list.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/position_from_build_context.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
@@ -126,6 +127,25 @@ class _SpaceViewState extends State<SpaceView> {
               true)
         TreeSliverNode(null),
     ];
+  }
+
+  // s-comm: the joined rooms in the order shown, for the keyboard.
+  Iterable<Room> _shownRooms(
+    Client client,
+    List<TreeSliverNode<SpaceRoomsChunk$2?>> nodes,
+  ) sync* {
+    for (final node in nodes) {
+      final item = node.content;
+      if (item == null) continue;
+      if (item.roomType == 'm.space') {
+        if (_spaceState[item.roomId]?.isExpanded == true) {
+          yield* _shownRooms(client, node.children);
+        }
+        continue;
+      }
+      final room = client.getRoomById(RoomId(item.roomId));
+      if (room != null && room.membership != .leave) yield room;
+    }
   }
 
   Future<void> _loadHierarchy([RoomId? spaceId]) async {
@@ -450,6 +470,14 @@ class _SpaceViewState extends State<SpaceView> {
                   .where((s) => s.hasRoomUpdate)
                   .rateLimit(const Duration(seconds: 1)),
               builder: (context, snapshot) {
+                final tree = _buildTree(widget.spaceId);
+                // s-comm: vim's j/k/Enter and Alt+Up/Down follow the list
+                // shown. A room in two subspaces counts once.
+                SCommRoomList.attach(
+                  context,
+                  _shownRooms(room.client, tree).toSet().toList(),
+                  widget.onChatTab,
+                );
                 return CustomScrollView(
                   slivers: [
                     SliverAppBar(
@@ -537,7 +565,7 @@ class _SpaceViewState extends State<SpaceView> {
                       ),
                     ),
                     TreeSliver<SpaceRoomsChunk$2?>(
-                      tree: _buildTree(widget.spaceId),
+                      tree: tree,
                       treeNodeBuilder: (context, node, _) {
                         final item = node.content as SpaceRoomsChunk$2?;
                         final spaceId = RoomId(
@@ -671,7 +699,7 @@ class _SpaceViewState extends State<SpaceView> {
                                     child: Icon(Icons.chevron_right),
                                   )
                                 : null,
-                          ),
+                          ).withSCommListCursor(item.roomId),
                         );
                       },
                     ),
