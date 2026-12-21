@@ -9,13 +9,16 @@ import 'package:matrix/matrix.dart';
 
 /// Discord-style emoji shortcodes in the message field:
 ///
-/// * `:fire:` turns into 🔥 as soon as the closing colon is typed. A custom
+/// * `:fire:` turns into 🔥 once typing pauses, and on send. A custom
 ///   emote of the same name is left alone, because sending turns it into
 ///   the emote's picture.
 /// * A message that is only `+:fire:` (or `+🔥`) reacts to the newest
 ///   message, or the one being replied to, instead of being sent.
 abstract final class SCommShortcodes {
-  static final _typed = RegExp(r'(^|[\s+(]):([a-z0-9_+\-]{2,}):$');
+  static final _typed = RegExp(
+    r'(^|[\s+(]):([a-z0-9_+\-]{2,}):(?=$|[\s.,!?)])',
+    caseSensitive: false,
+  );
   static final _reaction = RegExp(r'^\+(?::([a-z0-9_+\-]+):|(\S+))$');
 
   static Map<String, String>? _byKeyword;
@@ -44,23 +47,39 @@ abstract final class SCommShortcodes {
     return null;
   }
 
-  /// [value] with a just-finished `:shortcode:` before the cursor replaced
-  /// by its emoji, or null when there is nothing to replace.
+  /// [value] with every complete `:shortcode:` replaced by its emoji, or
+  /// null when there is nothing to replace. Skips text in backticks.
+  ///
+  /// The chat calls this once typing pauses and again on send, not on every
+  /// keystroke: changing the field while keys are still arriving can drop
+  /// the next character on Linux.
   static TextEditingValue? expand(TextEditingValue value, Room room) {
-    final cursor = value.selection.baseOffset;
-    if (cursor <= 0 || cursor > value.text.length) return null;
-    final before = value.text.substring(0, cursor);
-    final match = _typed.firstMatch(before);
-    if (match == null) return null;
-    final name = match[2]!;
-    if (emoteFor(room, name) != null) return null;
-    final emoji = emojiFor(name);
-    if (emoji == null) return null;
-    final start = match.start + match[1]!.length;
-    final text = value.text.replaceRange(start, cursor, emoji);
+    final text = value.text;
+    var cursor = value.selection.baseOffset;
+    final buffer = StringBuffer();
+    var last = 0;
+    for (final match in _typed.allMatches(text)) {
+      final start = match.start + match[1]!.length;
+      if ('`'.allMatches(text.substring(0, start)).length.isOdd) continue;
+      final name = match[2]!;
+      if (emoteFor(room, name) != null) continue;
+      final emoji = emojiFor(name);
+      if (emoji == null) continue;
+      buffer
+        ..write(text.substring(last, start))
+        ..write(emoji);
+      final end = match.end;
+      if (cursor >= end) cursor -= (end - start) - emoji.length;
+      last = end;
+    }
+    if (last == 0) return null;
+    buffer.write(text.substring(last));
+    final expanded = buffer.toString();
     return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: start + emoji.length),
+      text: expanded,
+      selection: TextSelection.collapsed(
+        offset: cursor.clamp(0, expanded.length),
+      ),
     );
   }
 

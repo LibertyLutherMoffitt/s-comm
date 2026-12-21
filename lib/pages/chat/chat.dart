@@ -748,6 +748,7 @@ class ChatController extends State<ChatPageWithRoom>
     timeline?.cancelSubscriptions();
     timeline = null;
     _storeInputTimeoutTimer?.cancel();
+    _shortcodeTimer?.cancel();
     typingCoolDown?.cancel();
     typingTimeout?.cancel();
     sendController.dispose();
@@ -796,6 +797,11 @@ class ChatController extends State<ChatPageWithRoom>
     _storeInputTimeoutTimer?.cancel();
     final prefs = Matrix.of(context).store;
     prefs.remove('draft_$roomId');
+
+    // s-comm: expand :shortcodes: that typing hasn't paused on yet.
+    _shortcodeTimer?.cancel();
+    final expanded = SCommShortcodes.expand(sendController.value, room);
+    if (expanded != null) sendController.value = expanded;
 
     // s-comm: "+:shortcode:" reacts to the newest message instead.
     final reaction = editEvent == null
@@ -1650,6 +1656,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Timer? _storeInputTimeoutTimer;
+  Timer? _shortcodeTimer;
   static const Duration _storeInputTimeout = Duration(milliseconds: 500);
 
   double? inputBarHeight;
@@ -1669,12 +1676,13 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void onInputBarChanged(String text) {
-    // s-comm: a finished :shortcode: turns into its emoji.
-    final expanded = SCommShortcodes.expand(sendController.value, room);
-    if (expanded != null) {
-      sendController.value = expanded;
-      text = expanded.text;
-    }
+    // s-comm: finished :shortcodes: turn into emoji once typing pauses.
+    _shortcodeTimer?.cancel();
+    _shortcodeTimer = Timer(const Duration(milliseconds: 600), () {
+      if (!mounted) return;
+      final expanded = SCommShortcodes.expand(sendController.value, room);
+      if (expanded != null) sendController.value = expanded;
+    });
     if (_inputTextIsEmpty != text.isEmpty) {
       setState(() {
         _inputTextIsEmpty = text.isEmpty;
