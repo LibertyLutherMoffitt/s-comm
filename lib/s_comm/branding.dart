@@ -46,3 +46,7 @@ class SCommLoginTheme extends StatelessWidget {
     );
   }
 }
+
+/// FluffyChat's "Support FluffyChat" menu item is hidden in s-comm. A getter,
+/// not a constant, so the upstream code stays compiled and its text in use.
+bool get sCommShowsUpstreamDonation => false;
