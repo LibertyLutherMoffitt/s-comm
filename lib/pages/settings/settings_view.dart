@@ -166,14 +166,18 @@ class SettingsView extends StatelessWidget {
                 );
               },
             ),
-            SwitchListTile.adaptive(
-              controlAffinity: ListTileControlAffinity.trailing,
-              value: controller.cryptoIdentityConnected == true,
-              secondary: const Icon(Icons.backup_outlined),
-              title: Text(L10n.of(context).chatBackup),
-              onChanged: controller.firstRunBootstrapAction,
-              contentPadding: EdgeInsets.only(left: 16, right: 8),
-            ),
+            // s-comm: only while the backup is off, to turn it on. Otherwise
+            // it is in Settings > Security (SCommChatBackupTile).
+            if (controller.cryptoIdentityConnected == false)
+              ListTile(
+                leading: Icon(
+                  Icons.backup_outlined,
+                  color: theme.colorScheme.error,
+                ),
+                title: Text(L10n.of(context).chatBackup),
+                subtitle: const Text('Off. Turn it on to keep your messages.'),
+                onTap: controller.firstRunBootstrapAction,
+              ),
             FutureBuilder(
               future: Result.capture(
                 Matrix.of(context).client.getAuthMetadata(),

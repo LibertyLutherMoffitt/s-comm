@@ -150,23 +150,9 @@ class SettingsController extends State<Settings> {
 
   bool? cryptoIdentityConnected;
 
-  Future<void> firstRunBootstrapAction([_]) async {
-    if (cryptoIdentityConnected == true) {
-      final action = await showOkCancelAlertDialog(
-        context: context,
-        title: L10n.of(context).chatBackup,
-        message: L10n.of(context).onlineKeyBackupEnabled,
-        okLabel: L10n.of(context).resetRecoveryKey,
-        cancelLabel: L10n.of(context).close,
-        isDestructive: true,
-      );
-      if (action != OkCancelResult.ok) return;
-      if (!mounted) return;
-      await context.push('/backup?reset=true');
-      return;
-    }
+  Future<void> firstRunBootstrapAction() async {
     await context.push('/backup');
-    checkBootstrap();
+    if (mounted) checkBootstrap();
   }
 
   @override
