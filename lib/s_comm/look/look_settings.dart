@@ -4,10 +4,10 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/look/color_picker.dart';
+import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
-import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -114,14 +114,18 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           title: 'AMOLED black',
           subtitle: 'Pure black backgrounds in dark mode',
         ),
-        if (PlatformInfos.isLinux)
-          SCommSwitchListTile(
-            setting: SCommSettings.useSystemFont,
-            title: 'Use the system font',
-            subtitle: SCommSystemFont.family == null
-                ? 'No system font found'
-                : SCommSystemFont.family!,
-          ),
+        _Choice(
+          'Font',
+          SCommFont.values,
+          SCommLook.font,
+          (v) => switch (v) {
+            SCommFont.system => SCommSystemFont.family ?? 'System',
+            SCommFont.jetBrainsMono => 'JetBrains Mono',
+          },
+          SCommSettings.font,
+          () => setState(() {}),
+          partOfPreset: false,
+        ),
         Divider(color: theme.dividerColor),
         _Heading('Message style'),
         _Choice(
@@ -242,6 +246,7 @@ class _Choice<T extends Enum> extends StatelessWidget {
   final String Function(T) label;
   final SCommSetting<String> setting;
   final VoidCallback onChanged;
+  final bool partOfPreset;
 
   const _Choice(
     this.title,
@@ -249,8 +254,9 @@ class _Choice<T extends Enum> extends StatelessWidget {
     this.current,
     this.label,
     this.setting,
-    this.onChanged,
-  );
+    this.onChanged, {
+    this.partOfPreset = true,
+  });
 
   @override
   Widget build(BuildContext context) => ListTile(
@@ -265,7 +271,7 @@ class _Choice<T extends Enum> extends StatelessWidget {
       onChanged: (v) async {
         if (v == null) return;
         await setting.setItem(v.name);
-        await SCommSettings.themePreset.setItem('');
+        if (partOfPreset) await SCommSettings.themePreset.setItem('');
         onChanged();
       },
     ),

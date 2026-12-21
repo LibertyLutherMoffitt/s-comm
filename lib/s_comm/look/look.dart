@@ -5,6 +5,7 @@
 import 'dart:math';
 
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -159,8 +160,22 @@ abstract class SCommLook {
 
   static double get avatarScale => SCommSettings.avatarScale.value;
 
+  static SCommFont get font =>
+      _enum(SCommFont.values, SCommSettings.font.value, SCommFont.system);
+
+  static String? get textFontFamily => switch (font) {
+    SCommFont.system => SCommSystemFont.family,
+    SCommFont.jetBrainsMono => SCommFonts.jetBrainsMono,
+  };
+
+  /// Colour emoji first where we bring them, then the text font.
   static String? get fontFamily =>
-      SCommSettings.useSystemFont.value ? SCommSystemFont.family : null;
+      SCommFonts.emojiLoaded ? SCommFonts.emojiFamily : textFontFamily;
+
+  static List<String>? get fontFamilyFallback {
+    final text = textFontFamily;
+    return SCommFonts.emojiLoaded && text != null ? [text] : null;
+  }
 
   /// Our colours on top of the seed-generated scheme.
   static ColorScheme adjust(ColorScheme scheme) {

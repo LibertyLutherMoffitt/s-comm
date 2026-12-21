@@ -114,10 +114,7 @@ abstract class SCommSettings {
     '$_p.theme.avatar_outline',
     'none',
   );
-  static const useSystemFont = SCommSetting<bool>(
-    '$_p.theme.system_font',
-    true,
-  );
+  static const font = SCommSetting<String>('$_p.theme.font', 'system');
 }
 
 /// A switch for an s-comm setting.

@@ -126,6 +126,21 @@ flutter:
     - assets/sounds/
     - assets/s-comm/
     - assets/vodozemac/0.10.0/
+    # s-comm: fonts (SIL OFL 1.1, licence shown in the app's licence list).
+    - LICENSES/OFL-1.1.txt
+    # Colour emoji for desktops, where the system font often draws emoji in
+    # black and white. Android and the web have colour emoji already.
+    - path: assets/fonts/emoji/NotoColorEmoji.ttf
+      platforms: [linux, windows]
+
+  fonts:
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
+        - asset: assets/fonts/JetBrainsMono-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/JetBrainsMono-Italic.ttf
+          style: italic
 
 hooks:
   user_defines:

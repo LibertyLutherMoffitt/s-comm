@@ -71,7 +71,7 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.avatarShape,
     SCommSettings.avatarScale,
     SCommSettings.avatarOutline,
-    SCommSettings.useSystemFont,
+    SCommSettings.font,
   ])
     s.key: s.defaultValue,
 };

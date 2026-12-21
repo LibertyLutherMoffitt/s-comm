@@ -60,6 +60,7 @@ abstract class FluffyThemes {
     return ThemeData(
       visualDensity: VisualDensity.standard,
       fontFamily: SCommLook.fontFamily,
+      fontFamilyFallback: SCommLook.fontFamilyFallback,
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
