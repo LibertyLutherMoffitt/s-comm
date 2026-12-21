@@ -67,6 +67,22 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
         emojiSet,
         checkPlatformCompatibility: widget.config.checkPlatformCompatibility,
       );
+      // The package only matches keyword prefixes, so "melon" would miss
+      // the watermelon. Add keywords that contain the words after those.
+      final words = query.toLowerCase().split(RegExp(r'\s+'))
+        ..removeWhere((w) => w.isEmpty);
+      final seen = results.map((e) => e.emoji).toSet();
+      for (final category in emojiSet) {
+        if (category.category == Category.RECENT) continue;
+        for (final emoji in category.emoji) {
+          if (seen.contains(emoji.emoji)) continue;
+          final keywords = emoji.keywords.map((k) => k.toLowerCase());
+          if (words.every((w) => keywords.any((k) => k.contains(w)))) {
+            seen.add(emoji.emoji);
+            results.add(emoji);
+          }
+        }
+      }
       if (mounted && _search.text == query) {
         setState(() => _results = results);
       }
