@@ -7,6 +7,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/bootstrap/view_model/bootstrap_view_model.dart';
 import 'package:fluffychat/pages/key_verification/key_verification_dialog.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/device_extension.dart';
@@ -130,6 +131,8 @@ class RestoreBootstrapView extends StatelessWidget {
         ],
         TextField(
           readOnly: viewModel.value.isLoading,
+          // s-comm: runes can't show upper and lower case.
+          style: viewModel.value.obscureText ? null : SCommLook.exactText,
           obscureText: viewModel.value.obscureText,
           controller: viewModel.enterPassphraseOrRecovController,
           minLines: 1,

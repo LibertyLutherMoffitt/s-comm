@@ -37,6 +37,10 @@ class LookPreset {
   final Color? background;
   final Color? accent;
   final bool amoled;
+  final bool whiteText;
+
+  /// Null keeps the font that was chosen by hand.
+  final SCommFont? font;
   final BubbleShape bubbleShape;
   final MessageLayout layout;
   final bool showAvatars;
@@ -49,6 +53,8 @@ class LookPreset {
     this.background,
     this.accent,
     this.amoled = false,
+    this.whiteText = false,
+    this.font,
     this.bubbleShape = BubbleShape.round,
     this.layout = MessageLayout.split,
     this.showAvatars = true,
@@ -120,6 +126,16 @@ abstract class SCommLook {
       showAvatars: false,
     ),
     LookPreset(id: 'amoled', name: 'AMOLED', amoled: true, showAvatars: false),
+    LookPreset(
+      id: 'amoled_runic',
+      name: 'AMOLED Runic',
+      primary: Colors.white,
+      amoled: true,
+      whiteText: true,
+      font: SCommFont.runic,
+      bubbleShape: BubbleShape.hexagonal,
+      showAvatars: false,
+    ),
   ];
 
   static Color? _color(SCommSetting<int> setting) =>
@@ -128,6 +144,10 @@ abstract class SCommLook {
   static Color? get backgroundColor => _color(SCommSettings.backgroundColor);
   static Color? get accentColor => _color(SCommSettings.accentColor);
   static bool get amoled => SCommSettings.amoled.value;
+
+  /// White text and greys in place of every colour, in dark mode only.
+  static bool whiteText(Brightness brightness) =>
+      brightness == Brightness.dark && SCommSettings.whiteText.value;
 
   static T _enum<T extends Enum>(List<T> values, String name, T fallback) =>
       values.where((v) => v.name == name).firstOrNull ?? fallback;
@@ -166,7 +186,15 @@ abstract class SCommLook {
   static String? get textFontFamily => switch (font) {
     SCommFont.system => SCommSystemFont.family,
     SCommFont.jetBrainsMono => SCommFonts.jetBrainsMono,
+    SCommFont.runic => SCommFonts.runic,
   };
+
+  /// For keys, passwords and the way back out of the runes: runes have no
+  /// upper and lower case, so these stay in Latin letters. Null with any
+  /// other font.
+  static TextStyle? get exactText => font == SCommFont.runic
+      ? const TextStyle(fontFamily: SCommFonts.jetBrainsMono)
+      : null;
 
   /// Colour emoji first where we bring them, then the text font.
   static String? get fontFamily =>
@@ -179,6 +207,33 @@ abstract class SCommLook {
 
   /// Our colours on top of the seed-generated scheme.
   static ColorScheme adjust(ColorScheme scheme) {
+    final adjusted = _adjustColors(scheme);
+    if (!whiteText(scheme.brightness)) return adjusted;
+    const container = Color(0xFF242424);
+    return adjusted.copyWith(
+      primary: Colors.white,
+      onPrimary: Colors.black,
+      primaryContainer: container,
+      onPrimaryContainer: Colors.white,
+      primaryFixed: Colors.white,
+      onPrimaryFixed: Colors.black,
+      secondary: Colors.white,
+      onSecondary: Colors.black,
+      secondaryContainer: container,
+      onSecondaryContainer: Colors.white,
+      tertiary: Colors.white,
+      onTertiary: Colors.black,
+      tertiaryContainer: container,
+      onTertiaryContainer: Colors.white,
+      onSurface: Colors.white,
+      onSurfaceVariant: Colors.white,
+      outline: const Color(0xFF8A8A8A),
+      outlineVariant: const Color(0xFF3A3A3A),
+      surfaceTint: Colors.transparent,
+    );
+  }
+
+  static ColorScheme _adjustColors(ColorScheme scheme) {
     final dark = scheme.brightness == Brightness.dark;
     final accent = accentColor;
     if (accent != null) {
@@ -316,6 +371,12 @@ abstract class SCommLook {
     );
     await SCommSettings.accentColor.setItem(preset.accent?.toARGB32() ?? 0);
     await SCommSettings.amoled.setItem(preset.amoled);
+    await SCommSettings.whiteText.setItem(preset.whiteText);
+    // Leaving a preset that brought the runes also leaves the runes.
+    final font =
+        preset.font ??
+        (SCommLook.font == SCommFont.runic ? SCommFont.system : null);
+    if (font != null) await SCommSettings.font.setItem(font.name);
     await SCommSettings.bubbleShape.setItem(preset.bubbleShape.name);
     await SCommSettings.messageLayout.setItem(preset.layout.name);
     await SCommSettings.showAvatars.setItem(preset.showAvatars);

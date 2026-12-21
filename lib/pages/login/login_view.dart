@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/sso_beside_password.dart';
 import 'package:fluffychat/widgets/layouts/login_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,6 +87,8 @@ class LoginView extends StatelessWidget {
                         : [AutofillHints.password],
                     controller: controller.passwordController,
                     textInputAction: TextInputAction.go,
+                    // s-comm: runes can't show upper and lower case.
+                    style: controller.showPassword ? SCommLook.exactText : null,
                     obscureText: !controller.showPassword,
                     onSubmitted: (_) => controller.login(),
                     decoration: InputDecoration(

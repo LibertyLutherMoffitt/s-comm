@@ -157,9 +157,12 @@ extension BubbleColorTheme on ThemeData {
       ? colorScheme.onPrimary
       : colorScheme.onPrimaryContainer;
 
-  Color get secondaryBubbleColor => HSLColor.fromColor(
-    brightness == Brightness.light
-        ? colorScheme.tertiary
-        : colorScheme.tertiaryContainer,
-  ).withSaturation(0.5).toColor();
+  // s-comm: no hue to saturate with white text.
+  Color get secondaryBubbleColor => SCommLook.whiteText(brightness)
+      ? colorScheme.tertiaryContainer
+      : HSLColor.fromColor(
+          brightness == Brightness.light
+              ? colorScheme.tertiary
+              : colorScheme.tertiaryContainer,
+        ).withSaturation(0.5).toColor();
 }

@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/bootstrap/view_model/bootstrap_view_model.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:material_ui/material_ui.dart';
 
 class NewPassphraseView extends StatelessWidget {
@@ -28,6 +29,8 @@ class NewPassphraseView extends StatelessWidget {
         Text(L10n.of(context).newPassphraseDescription, textAlign: .center),
         const SizedBox(height: 16),
         TextField(
+          // s-comm: runes can't show upper and lower case.
+          style: viewModel.value.obscureText ? null : SCommLook.exactText,
           obscureText: viewModel.value.obscureText,
           readOnly: viewModel.value.isLoading,
           controller: viewModel.newPassphraseController,
@@ -45,6 +48,8 @@ class NewPassphraseView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         TextField(
+          // s-comm: runes can't show upper and lower case.
+          style: viewModel.value.obscureText ? null : SCommLook.exactText,
           obscureText: viewModel.value.obscureText,
           readOnly: viewModel.value.isLoading,
           controller: viewModel.repeatPassphraseController,

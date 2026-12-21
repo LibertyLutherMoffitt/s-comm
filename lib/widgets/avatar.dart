@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/string_color.dart';
@@ -63,6 +64,8 @@ class Avatar extends StatelessWidget {
     final theme = Theme.of(context);
 
     final fallbackLetters = _calcFallbackLetters();
+    // s-comm: the white text setting.
+    final whiteText = SCommLook.whiteText(theme.brightness);
 
     final noPic =
         mxContent == null ||
@@ -109,17 +112,25 @@ class Avatar extends StatelessWidget {
                       decoration: BoxDecoration(
                         color:
                             backgroundColor ??
-                            fallbackLetters.colorScheme.primaryContainer,
+                            (whiteText
+                                ? theme.colorScheme.primaryContainer
+                                : fallbackLetters.colorScheme.primaryContainer),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         fallbackLetters,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontFamily: 'RobotoMono',
+                          fontFamily: SCommLook.font == SCommFont.runic
+                              ? SCommFonts.runic
+                              : 'RobotoMono',
                           color:
                               textColor ??
-                              fallbackLetters.colorScheme.onPrimaryContainer,
+                              (whiteText
+                                  ? theme.colorScheme.onPrimaryContainer
+                                  : fallbackLetters
+                                        .colorScheme
+                                        .onPrimaryContainer),
                           fontWeight: FontWeight.bold,
                           fontSize: (size / 2.5).roundToDouble(),
                         ),
