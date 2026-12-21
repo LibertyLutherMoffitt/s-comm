@@ -107,7 +107,7 @@ class _LockScreenState extends State<LockScreen> {
               children: [
                 Center(
                   child: Image.asset(
-                    'assets/logo/mini/logo_mono_mini.png',
+                    'assets/s-comm/logo_mono.png', // s-comm: our logo
                     width: 128,
                     color: Theme.of(context).colorScheme.surfaceContainerHigh,
                   ),

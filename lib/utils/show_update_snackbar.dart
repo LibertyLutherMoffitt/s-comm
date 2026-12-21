@@ -111,7 +111,7 @@ abstract class UpdateNotifier {
                 borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
                 // s-comm: the logo, as the banner is not ours to ship.
                 child: Image.asset(
-                  'assets/logo/mini/logo_mini.png',
+                  'assets/s-comm/logo.png',
                   height: 96,
                 ),
               ),

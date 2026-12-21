@@ -85,3 +85,20 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present s-comm contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# s-comm's logo, rendered over FluffyChat's icon files by
+# assets/s-comm/logo/build_icons.py
+[[annotations]]
+path = [
+    "android/app/src/main/res/mipmap-*/ic_launcher.png",
+    "android/app/src/main/res/drawable*/ic_launcher_*.png",
+    "android/app/src/main/res/drawable*/notifications_icon.png",
+    "android/app/src/main/res/drawable*/splash.png",
+    "android/app/src/main/res/drawable*/background.png",
+    "web/favicon.png",
+    "web/icons/**",
+    "windows/runner/resources/app_icon.ico",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026-Present s-comm contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
