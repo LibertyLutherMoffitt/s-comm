@@ -2,7 +2,6 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -16,7 +15,9 @@ abstract class SCommUpdates {
     if (PlatformInfos.isLinux) {
       // Nix manages its own packages: users update their flake instead.
       if (Platform.resolvedExecutable.startsWith('/nix/store/')) return null;
-      return Abi.current() == Abi.linuxArm64
+      // Platform.version ends in e.g. `on "linux_arm64"`. (Not dart:ffi's
+      // Abi, which would break the web build.)
+      return Platform.version.contains('linux_arm64')
           ? '-linux-arm64.tar.gz'
           : '-linux-x64.tar.gz';
     }
