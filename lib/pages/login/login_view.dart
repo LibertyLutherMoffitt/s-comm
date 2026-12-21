@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/sso_beside_password.dart';
 import 'package:fluffychat/widgets/layouts/login_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -117,6 +118,11 @@ class LoginView extends StatelessWidget {
                         ? const LinearProgressIndicator()
                         : Text(L10n.of(context).login),
                   ),
+                ),
+                const SizedBox(height: 16),
+                SsoBesidePasswordButtons(
+                  client: controller.widget.client,
+                  enabled: !controller.loading,
                 ),
                 const SizedBox(height: 16),
                 if (homeserver != null)

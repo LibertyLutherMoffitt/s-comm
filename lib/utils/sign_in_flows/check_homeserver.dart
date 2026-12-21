@@ -40,8 +40,19 @@ Future<void> connectToHomeserverFlow(
 
     final regLink = homeserverData.regLink;
     final supportsSso = loginFlows.any((flow) => flow.type == 'm.login.sso');
+    final supportsPassword = loginFlows.any(
+      (flow) => flow.type == AuthenticationTypes.password,
+    );
+    final useOidc =
+        authMetadata != null && AppSettings.enableMatrixNativeOIDC.value;
+    // s-comm: when a server offers both SSO and passwords (like ws42.top),
+    // show the password form with the SSO buttons beside it, as Element
+    // does, instead of jumping straight to SSO.
+    final passwordBesideSso =
+        !signUp && !useOidc && supportsSso && supportsPassword;
 
     if ((kIsWeb || PlatformInfos.isLinux) &&
+        !passwordBesideSso &&
         (supportsSso || authMetadata != null || (signUp && regLink != null))) {
       if (!context.mounted) return;
       final consent = await showOkCancelAlertDialog(
@@ -55,9 +66,9 @@ Future<void> connectToHomeserverFlow(
     }
     if (!context.mounted) return;
 
-    if (authMetadata != null && AppSettings.enableMatrixNativeOIDC.value) {
+    if (useOidc) {
       await oidcLoginFlow(client, context, signUp);
-    } else if (supportsSso) {
+    } else if (supportsSso && !passwordBesideSso) {
       await ssoLoginFlow(client, context, signUp, loginFlows);
     } else {
       if (signUp && regLink != null) {

@@ -15,8 +15,9 @@ Future<void> ssoLoginFlow(
   Client client,
   BuildContext context,
   bool signUp,
-  List<LoginFlow> loginFlows,
-) async {
+  List<LoginFlow> loginFlows, {
+  String? providerId,
+}) async {
   final (redirectUrl, urlScheme) = calcRedirectUrl(withAuthHtmlPath: true);
 
   Logs().i('Starting legacy SSO Flow with redirect URL', redirectUrl);
@@ -36,8 +37,11 @@ Future<void> ssoLoginFlow(
           )
           .toList();
 
-  final provider = ssoProviders == null
+  final preselected = providerId == null
       ? null
+      : ssoProviders?.where((p) => p.id == providerId).firstOrNull;
+  final provider = (preselected != null || ssoProviders == null)
+      ? preselected
       : await showModalActionPopup(
           context: context,
           title: L10n.of(context).logInTo(client.homeserver!.host),
