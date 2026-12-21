@@ -64,6 +64,9 @@ codebase.
   - s-comm then only needs to turn that pack on by default.
   - Don't bake the images into the app, or every new emoji needs an app release.
 - **Element Call UI** fullscreen options (stream too), and individual sound control on the stream
+  - per-participant volume, scaled by percentage
+- **Better in-app/browser video playback.** Today it's missing or low quality.
+- **Emoji picker:** search emojis, a recent emojis row, and favorited emojis.
 - **desktop/web** for friendly right click functionality instead of hold left click
   - also the select messages mode much more intentional to inter, because it's visually annoying on web/desktop
 - **encryption silliness and confusion**: 
@@ -82,6 +85,18 @@ codebase.
 - The real cost is merges. A broad visual overhaul touches many files, so every
   FluffyChat update conflicts with it. Keep theme code in **our own files**, and change
   upstream's widgets as little as possible.
+- **Custom theme ideas:**
+  - Customizable themes: main color, background color, and one or two accent colors,
+    with a couple of presets chosen by Claude.
+  - Message bubble shapes: square, none (more like Discord), round, hexagonal, and
+    other options.
+  - Message layout: all messages on the left; alternating (with my messages on the
+    right or the left); all on the right; all centered.
+  - AMOLED mode: everything the darkest possible black except the text, no profile
+    pictures.
+  - Profile pictures on or off.
+  - Presets that make the app look generally like other apps: Discord, Signal,
+    Google Messages, etc.
 - **Use the system font on Linux.** Flutter on Linux ignores the system font setting.
   It asks for Roboto, then falls back through Ubuntu, Cantarell, DejaVu Sans and others,
   so systems without those fonts end up in DejaVu Sans. Fix: at startup, look up the
@@ -127,6 +142,29 @@ codebase.
 
   lk-jwt-service runs as a Synapse application service, and Synapse forwards token
   requests at `/rtc/livekit/*` to it.
+
+### 6b. Notification hooks (custom transforms)
+
+- Let the user add custom hooks: given a notification s-comm is about to show, run a
+  user script that transforms it, and show the script's output instead of the
+  original. Example:
+
+  ```
+  Input:
+  Sintfoap: personally, I believe there's a simple solution to the homeless problem
+
+  Output:
+  Sender: Sintfoap
+  WC: 11
+  Random word: Homeless
+  ```
+- Feasible because s-comm builds its notifications itself after fetching and
+  decrypting the event (see Push notifications), so the hook runs on the device and
+  message text never leaves it.
+- Open decision: script language and sandboxing (an embedded interpreter such as Lua
+  or JS, or a small template language), plus a time limit so a slow script can't break
+  Android's background budget. Fall back to the normal notification if the script
+  fails.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 
