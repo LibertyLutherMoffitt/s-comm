@@ -223,8 +223,8 @@ class _ReactionsMenuEntry extends PopupMenuEntry<_Action> {
 class _ReactionsMenuEntryState extends State<_ReactionsMenuEntry> {
   @override
   Widget build(BuildContext context) {
-    // The quick reactions scroll when there are more than the menu is wide;
-    // the button for any other emoji stays at the end, within reach.
+    // The quick reactions scroll when there are more than the menu is wide.
+    // The button for any other emoji stays at the end, within reach.
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
