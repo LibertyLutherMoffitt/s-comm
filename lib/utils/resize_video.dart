@@ -18,10 +18,11 @@ extension ResizeImage on XFile {
         if (compress) {
           final result = await LightCompressor().compressVideo(
             path: path,
-            videoQuality: VideoQuality.medium,
+            // s-comm: medium/5 MB made phone videos blurry.
+            videoQuality: VideoQuality.high,
             android: AndroidConfig(isSharedStorage: false),
             ios: IOSConfig(saveInGallery: false),
-            video: Video(videoName: name, targetSizeMb: 5),
+            video: Video(videoName: name, targetSizeMb: 25),
           );
           if (result is OnFailure) {
             Logs().e('Failed to compress video!', result);

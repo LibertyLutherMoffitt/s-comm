@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:universal_html/html.dart' as html;
 import 'package:video_player/video_player.dart';
 
 import '../../../utils/error_reporter.dart';
@@ -36,9 +37,8 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
 
   double? _downloadProgress;
 
-  // The video_player package only doesn't support Windows and Linux.
-  final _supportsVideoPlayer =
-      !PlatformInfos.isWindows && !PlatformInfos.isLinux;
+  // s-comm: Windows and Linux play through video_player_media_kit.
+  final _supportsVideoPlayer = PlatformInfos.supportsVideoPlayer;
 
   Future<void> _downloadAction() async {
     if (!_supportsVideoPlayer) {
@@ -69,8 +69,13 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
 
       // Create the VideoPlayerController from the contents of videoFile.
       if (kIsWeb) {
+        // s-comm: a blob URL instead of a data: URI, which browsers choke
+        // on for anything but small videos.
+        _blobUrl = html.Url.createObjectUrlFromBlob(
+          html.Blob([videoFile.bytes], videoFile.mimeType),
+        );
         videoPlayerController = VideoPlayerController.networkUrl(
-          Uri.dataFromBytes(videoFile.bytes, mimeType: videoFile.mimeType),
+          Uri.parse(_blobUrl!),
         );
       } else {
         final tempDir = await getTemporaryDirectory();
@@ -116,7 +121,12 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
     }
   }
 
+  String? _blobUrl;
+
   void _disposeControllers() {
+    final blobUrl = _blobUrl;
+    if (blobUrl != null) html.Url.revokeObjectUrl(blobUrl);
+    _blobUrl = null;
     _chewieController?.dispose();
     _videoPlayerController?.dispose();
     _chewieController = null;

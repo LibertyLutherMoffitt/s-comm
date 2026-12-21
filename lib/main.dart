@@ -25,6 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_html/universal_html.dart' as web;
+import 'package:video_player_media_kit/video_player_media_kit.dart';
 
 import 'config/setting_keys.dart';
 import 'widgets/fluffy_chat_app.dart';
@@ -141,6 +142,8 @@ Future<void> startGui(List<Client> clients, SharedPreferences store) async {
   if (PlatformInfos.isLinux || PlatformInfos.isWindows) {
     try {
       JustAudioMediaKit.ensureInitialized();
+      // s-comm: play videos in the app on desktop too, through libmpv.
+      VideoPlayerMediaKit.ensureInitialized(linux: true, windows: true);
     } catch (e, s) {
       Logs().w('Unable to initialize media_kit, audio playback disabled', e, s);
     }
