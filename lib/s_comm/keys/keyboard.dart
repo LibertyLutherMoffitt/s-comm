@@ -16,6 +16,7 @@ import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,7 +74,17 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
         return KeyEventResult.handled;
       }
     }
-    if (isDown && keyboard.isAltPressed && !keyboard.isControlPressed) {
+    // On a Mac (also the web app in a Mac browser) Option is Alt, and while
+    // typing it makes characters (€, [, |, ...) and moves by word, so leave it
+    // to the text field there.
+    final macOptionTyping =
+        _isTyping &&
+        (defaultTargetPlatform == TargetPlatform.macOS ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (isDown &&
+        keyboard.isAltPressed &&
+        !keyboard.isControlPressed &&
+        !macOptionTyping) {
       if (key == LogicalKeyboardKey.arrowUp ||
           key == LogicalKeyboardKey.arrowDown) {
         final nav = _navContext;
@@ -123,8 +134,23 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
       }
       if (!_isTyping) {
         final token = _token(event);
-        if (token != null) {
-          _vim.feed(token);
+        // A focused button or switch (reached with Tab) keeps Enter, Space
+        // and the arrows. Keys that no binding uses (Tab, Ctrl+C, ...) keep
+        // their normal meaning too.
+        final focus = FocusManager.instance.primaryFocus;
+        final controlFocused =
+            focus != null &&
+            focus != node &&
+            focus is! FocusScopeNode &&
+            const {
+              '<Enter>',
+              '<Space>',
+              '<Up>',
+              '<Down>',
+              '<Left>',
+              '<Right>',
+            }.contains(token);
+        if (token != null && !controlFocused && _vim.feed(token)) {
           return KeyEventResult.handled;
         }
       }
@@ -350,26 +376,60 @@ class _VimEngine {
     switchRoomBy(nav, keyboard._client, _chat?.roomId, by);
   }
 
-  void feed(String token) {
+  /// Builtins that act on the open chat. Without a chat they don't apply,
+  /// so their keys (arrows, Enter, Esc, ...) keep their normal meaning.
+  late final Set<String> _chatOnly = _builtins.keys
+      .where(
+        (k) => !const {
+          'gt',
+          'gT',
+          '<C-n>',
+          '<C-p>',
+          '<C-k>',
+          '<C-o>',
+          'ZZ',
+          'ZQ',
+          ':',
+          '?',
+        }.map((key) => parseKeys(key).join(_sep)).contains(k),
+      )
+      .toSet();
+
+  Map<String, _Action> _available(Map<String, _Action> all) {
+    final chat = _chat;
+    final enter = parseKeys('<Enter>').join(_sep);
+    return {
+      for (final e in all.entries)
+        if (chat != null || !_chatOnly.contains(e.key))
+          if (e.key != enter || SCommChat.cursorEventId != null) e.key: e.value,
+    };
+  }
+
+  /// Feeds one key. Returns whether vim used it: a count digit, a binding
+  /// or part of one, or the key that ended an unfinished sequence.
+  /// [noremap] resolves against the builtins only, like vim's `noremap`, so
+  /// a macro such as `G = Gzz` can't call itself forever.
+  bool feed(String token, {bool noremap = false}) {
     _timeout?.cancel();
+    final bindings = _available(noremap ? _builtins : _bindings);
     if (_pending.isEmpty &&
         RegExp(r'^[0-9]$').hasMatch(token) &&
         (token != '0' || _count.isNotEmpty) &&
-        !_bindings.containsKey(token)) {
+        !bindings.containsKey(token)) {
       _count += token;
       pendingDisplay.value = _count;
-      return;
+      return true;
     }
+    final hadPending = _pending.isNotEmpty || _count.isNotEmpty;
     _pending.add(token);
     final key = _pending.join(_sep);
-    final bindings = _bindings;
     final exact = bindings[key];
     final isPrefix = bindings.keys.any((k) => k.startsWith('$key$_sep'));
     final count = int.tryParse(_count) ?? 1;
     if (exact != null && !isPrefix) {
       reset();
       exact(count);
-      return;
+      return true;
     }
     if (isPrefix) {
       pendingDisplay.value = _count + _pending.join();
@@ -378,9 +438,10 @@ class _VimEngine {
         reset();
         exact?.call(count);
       });
-      return;
+      return true;
     }
     reset();
+    return hadPending;
   }
 
   /// Runs a macro's right-hand side: `:cmd<Enter>` runs a command, `:cmd `
@@ -407,7 +468,7 @@ class _VimEngine {
       return;
     }
     for (final t in tokens) {
-      feed(t);
+      feed(t, noremap: true);
     }
   }
 
@@ -595,12 +656,11 @@ Future<void> showKeyboardHelp(BuildContext context) {
     builder: (context) => AlertDialog(
       title: const Text('Keyboard'),
       content: SizedBox(
-        width: 480,
+        width: 520,
         child: SingleChildScrollView(
-          child: SelectableText(
-            '$_helpText\nYour macros (Settings > Chat > Vim macros):\n'
-            '${macros.entries.map((e) => '  ${e.key.padRight(10)} ${e.value}').join('\n')}',
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+          child: _HelpTable(
+            '$_helpText\nYour macros (Settings > Chat > Vim macros)\n'
+            '${macros.entries.map((e) => '  ${e.key}   ${e.value}').join('\n')}',
           ),
         ),
       ),
@@ -623,10 +683,13 @@ Everywhere
 
 Vim mode: normal mode (Esc leaves the message field)
   j k  Up Down      next / previous message (counts work: 5k)
-  Ctrl-d Ctrl-u     half a page    gg G  oldest loaded / newest
+  Ctrl-d Ctrl-u     half a page down / up
+  gg  G             oldest loaded / newest
   i a o             write a message
-  r  g<Enter>       reply          ge  edit
-  =x  gr            react          gu  unreact
+  r  g<Enter>       reply
+  ge                edit
+  =x  gr            react
+  gu                unreact
   Enter  gx  gX     open / open / download
   yy  p             copy message / paste into the message field
   dd                delete (redact)
@@ -725,6 +788,64 @@ class _CommandLineState extends State<_CommandLine> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The help text as a table: headings on their own lines, then a key column
+/// and a description column, so it lines up in any font.
+class _HelpTable extends StatelessWidget {
+  final String text;
+  const _HelpTable(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final rows = <TableRow>[];
+    for (final line in text.split('\n')) {
+      if (line.trim().isEmpty) continue;
+      final indented = line.startsWith(' ');
+      final match = RegExp(r'^\s+(\S.*?)\s{3,}(\S.*)$').firstMatch(line);
+      if (indented && match == null) {
+        rows.add(
+          TableRow(
+            children: [const SizedBox.shrink(), SelectableText(line.trim())],
+          ),
+        );
+        continue;
+      }
+      if (match == null) {
+        rows.add(
+          TableRow(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 4),
+                child: Text(line.trim(), style: theme.textTheme.titleSmall),
+              ),
+              const SizedBox.shrink(),
+            ],
+          ),
+        );
+        continue;
+      }
+      rows.add(
+        TableRow(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16, bottom: 2),
+              child: SelectableText(
+                match[1]!,
+                style: TextStyle(color: theme.colorScheme.primary),
+              ),
+            ),
+            SelectableText(match[2]!),
+          ],
+        ),
+      );
+    }
+    return Table(
+      columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
+      children: rows,
     );
   }
 }
