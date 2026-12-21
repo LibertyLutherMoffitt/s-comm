@@ -54,10 +54,11 @@ class ApplicationAccountConfig {
         wallpaperUrl: json['wallpaper_url'] is String
             ? Uri.tryParse(json['wallpaper_url'])
             : null,
+        // s-comm: JSON turns 0.0 into 0, so take any number.
         wallpaperOpacity: _sanitizedOpacity(
-          json.tryGet<double>('wallpaper_opacity'),
+          json.tryGet<num>('wallpaper_opacity')?.toDouble(),
         ),
-        wallpaperBlur: json.tryGet<double>('wallpaper_blur'),
+        wallpaperBlur: json.tryGet<num>('wallpaper_blur')?.toDouble(),
       );
 
   Map<String, dynamic> toJson() => {
