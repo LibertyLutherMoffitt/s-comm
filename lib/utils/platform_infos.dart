@@ -82,6 +82,12 @@ abstract class PlatformInfos {
       context: context,
       children: [
         Text(l10n.versionWithNumber(version)),
+        // s-comm: the notices AGPL-3.0 section 5 and CC BY 4.0 ask for.
+        const Text(
+          's-comm is a modified version of FluffyChat by Christian Kußowski '
+          'and contributors, under the GNU AGPL 3.0 or later. '
+          'App icon by Fabiyamada, under CC BY 4.0.',
+        ),
         TextButton.icon(
           onPressed: () => launchUrlString(AppConfig.sourceCodeUrl),
           icon: const Icon(Icons.source_outlined),

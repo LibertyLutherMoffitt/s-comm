@@ -109,7 +109,11 @@ abstract class UpdateNotifier {
               constraints: const BoxConstraints(maxWidth: 256),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
-                child: Image.asset('assets/logo/mini/banner.png'),
+                // s-comm: the logo, as the banner is not ours to ship.
+                child: Image.asset(
+                  'assets/logo/mini/logo_mini.png',
+                  height: 96,
+                ),
               ),
             ),
             content: ConstrainedBox(

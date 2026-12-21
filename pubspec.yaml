@@ -119,7 +119,10 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
-    - assets/logo/mini/
+    # s-comm: only the CC BY logos. The mascot and banner are FluffyChat's
+    # own artwork, all rights reserved, so builds must not ship them.
+    - assets/logo/mini/logo_mini.png
+    - assets/logo/mini/logo_mono_mini.png
     - assets/sounds/
     - assets/s-comm/
     - assets/vodozemac/0.10.0/
