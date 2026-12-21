@@ -59,6 +59,7 @@ Future<void> showMessageContextMenu(
           reactions: controller.room.client.quickReactions,
           alreadyReacted: ownReactions,
           onReact: (emoji) => event.room.sendReaction(event.eventId, emoji),
+          customReactionTooltip: '${l10n.customReaction} (=)',
         ),
       if (canReact) const PopupMenuDivider(),
       if (controller.room.canSendDefaultMessages)
@@ -66,13 +67,6 @@ Future<void> showMessageContextMenu(
       if (canThread)
         _Item(_Action.thread, Icons.message_outlined, l10n.replyInThread),
       if (canEdit) _Item(_Action.edit, Icons.edit_outlined, l10n.edit, 'E'),
-      if (canReact)
-        _Item(
-          _Action.react,
-          Icons.add_reaction_outlined,
-          l10n.customReaction,
-          '=',
-        ),
       _Item(_Action.copy, Icons.copy_outlined, l10n.copyToClipboard),
       _Item(_Action.forward, Icons.forward_outlined, l10n.forward),
       if (canPin)
@@ -207,11 +201,13 @@ class _ReactionsMenuEntry extends PopupMenuEntry<_Action> {
   final List<String> reactions;
   final Set<Object?> alreadyReacted;
   final void Function(String emoji) onReact;
+  final String customReactionTooltip;
 
   const _ReactionsMenuEntry({
     required this.reactions,
     required this.alreadyReacted,
     required this.onReact,
+    required this.customReactionTooltip,
   });
 
   @override
@@ -227,28 +223,42 @@ class _ReactionsMenuEntry extends PopupMenuEntry<_Action> {
 class _ReactionsMenuEntryState extends State<_ReactionsMenuEntry> {
   @override
   Widget build(BuildContext context) {
-    // Scrolls when there are more quick reactions than the menu is wide.
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final emoji in widget.reactions)
-            IconButton(
-              onPressed: widget.alreadyReacted.contains(emoji)
-                  ? null
-                  : () {
-                      widget.onReact(emoji);
-                      Navigator.of(context).pop();
-                    },
-              icon: Opacity(
-                opacity: widget.alreadyReacted.contains(emoji) ? 0.33 : 1,
-                child: Text(emoji, style: const TextStyle(fontSize: 20)),
-              ),
+    // The quick reactions scroll when there are more than the menu is wide;
+    // the button for any other emoji stays at the end, within reach.
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(left: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final emoji in widget.reactions)
+                  IconButton(
+                    onPressed: widget.alreadyReacted.contains(emoji)
+                        ? null
+                        : () {
+                            widget.onReact(emoji);
+                            Navigator.of(context).pop();
+                          },
+                    icon: Opacity(
+                      opacity: widget.alreadyReacted.contains(emoji) ? 0.33 : 1,
+                      child: Text(emoji, style: const TextStyle(fontSize: 20)),
+                    ),
+                  ),
+              ],
             ),
-        ],
-      ),
+          ),
+        ),
+        IconButton(
+          tooltip: widget.customReactionTooltip,
+          icon: const Icon(Icons.add_reaction_outlined),
+          onPressed: () => Navigator.of(context).pop(_Action.react),
+        ),
+        const SizedBox(width: 8),
+      ],
     );
   }
 }
