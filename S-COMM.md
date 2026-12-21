@@ -250,7 +250,12 @@ Purely for trolling friends.
 - **Branches:**
   - `main` is an **exact mirror of upstream**. Never commit to it, so GitHub's
     "Sync fork" always just works.
-  - `s-comm` is our work branch, and should be the GitHub default branch.
+  - `s-comm` is our work branch, and should be the GitHub default branch. It's the
+    unstable channel.
+  - `stable` only ever points at the latest s-comm release tag. The release workflow
+    fast-forwards it on each release; never commit to it by hand. NixOS users who
+    want releases instead of every commit point their flake at it
+    (`github:LibertyLutherMoffitt/s-comm/stable`).
   - Merge **upstream's release tags** into `s-comm` every week or two, not upstream's
     `main`, so we only take tested releases. A 2.12.0 release candidate already
     exists; base on 2.12.0 once it ships.
@@ -269,6 +274,54 @@ Purely for trolling friends.
   quickly. Use small PRs, each reviewed by a second person.
 - **Licence:** s-comm must stay AGPL-3.0, with its source public, which a public GitHub
   fork already is.
+
+---
+
+## Releases and updates
+
+A release is a GitHub release on a version tag. Our release workflow builds every
+platform's package and attaches them to it, and moves the `stable` branch to the tag.
+No app stores.
+
+- **Windows, web, Linux (non-NixOS):** update automatically from GitHub releases.
+  FluffyChat already has a Windows-only check (`lib/utils/show_update_snackbar.dart`)
+  that we can extend. It currently points at **upstream's** releases
+  (`AppConfig.latestReleaseApiUrl`), so it would tell s-comm users to install
+  FluffyChat: point it at our repo and our asset names. Compare versions properly, not
+  just "different", and use `/releases/latest` so pre-release tags aren't offered.
+- **NixOS:** no self-update, because Nix manages the package. Show a small icon
+  somewhere with the number of releases newer than the running version, so users can
+  update their flake if they want. Users on the `s-comm` branch are tracking unstable
+  and can ignore it.
+- **Android:** self-update from GitHub releases. The app downloads the APK and hands it
+  to the system installer. The user allows "install unknown apps" for s-comm once, then
+  confirms each update with a tap.
+  - Needs the `REQUEST_INSTALL_PACKAGES` permission. Play policy restricts it, so if we
+    ever ship on Play, keep the updater in a GitHub-only build flavor.
+  - **The signing key is critical.** Every update must be signed with the same key. If
+    it's lost, everyone must uninstall and reinstall, and we can't register the package
+    with Google (below). Keep a backup outside GitHub.
+  - Anyone who can tag a release or edit workflows can push code to every phone, so
+    protect `s-comm`, `stable` and tags, and require reviews.
+  - [Obtainium](https://github.com/ImranR98/Obtainium) can install from our GitHub
+    releases with no code, as a fallback until the updater exists.
+- **Android developer verification:** Google now requires apps on certified Android
+  devices to come from a registered package name, even when sideloaded, or they can't
+  be installed *or updated*. Enforcement started 2026-09-30 in Brazil, Indonesia,
+  Singapore and Thailand only; Google says "2027 and beyond" for everywhere else, with
+  no US date yet.
+  - **Plan:** set up a free **limited distribution account** once it starts applying
+    in the US. It needs no government ID or fee (a Google account with 2-Step
+    Verification, a Google payments profile and a contact email), and covers up to 50
+    devices. Each device is authorised once through a QR code or link the user accepts.
+    It can be upgraded to a full account ($25, government ID) if we outgrow 50.
+  - Registration: register the package name, add the signing key's SHA-256
+    fingerprint, then prove ownership by uploading an APK signed with that key with a
+    file the console provides. Do this after the switch to s-comm's own application ID
+    (see Naming and identifiers).
+  - Unregistered phones can still install through the "advanced flow" (developer mode
+    plus a one-time 24-hour wait) or adb.
+  - Details: [Google's developer verification pages](https://developer.android.com/developer-verification).
 
 ---
 
@@ -495,4 +548,3 @@ redirect.**
 - Enigma mode: how to handle non-letters?
 - Which translation engine (self-hosted LibreTranslate, an LLM, or on-device)?
 - Firebase project ownership and where the push gateway runs.
-- Release distribution for Android: GitHub releases, our own F-Droid repo, or both.
