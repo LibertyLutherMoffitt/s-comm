@@ -79,6 +79,7 @@ path = [
     "flake.nix",
     "flake.lock",
     "nix/**",
+    "assets/s-comm/**",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present s-comm contributors"

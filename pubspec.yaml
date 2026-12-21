@@ -120,6 +120,7 @@ flutter:
     - assets/
     - assets/logo/mini/
     - assets/sounds/
+    - assets/s-comm/
     - assets/vodozemac/0.10.0/
 
 hooks:
