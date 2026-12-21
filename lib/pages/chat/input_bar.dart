@@ -8,6 +8,8 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
+import 'package:fluffychat/s_comm/compact_suggestions.dart';
+import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/utils/markdown_context_builder.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
@@ -76,7 +78,8 @@ class InputBar extends StatelessWidget {
       }
     }
     final emojiMatch = RegExp(
-      r'(?:\s|^):(?:([\p{L}\p{N}_-]+)~)?([\p{L}\p{N}_-]+)$',
+      // s-comm: also after a + (+:fire reacts).
+      r'(?:\s|^)\+?:(?:([\p{L}\p{N}_-]+)~)?([\p{L}\p{N}_-]+)$',
       unicode: true,
     ).firstMatch(searchText);
     if (emojiMatch != null) {
@@ -145,11 +148,15 @@ class InputBar extends StatelessWidget {
         }
         return indexA.compareTo(indexB);
       });
-      for (final emoji in matchingUnicodeEmojis) {
+      // s-comm: Discord's order, and shortcodes like :thumbsup.
+      for (final emoji in SCommShortcodes.rankSuggestions(
+        matchingUnicodeEmojis,
+        emoteSearch,
+      )) {
         ret.add({
           'type': 'emoji',
           'emoji': emoji.emoji,
-          'label': emoji.name,
+          'label': SCommShortcodes.nameFor(emoji.emoji) ?? emoji.name,
           'current_word': ':$emoteSearch',
         });
         if (ret.length > maxResults) {
@@ -367,7 +374,7 @@ class InputBar extends StatelessWidget {
       }
       insertText = ':${isUnique ? '' : '${insertPack!}~'}$insertEmote: ';
       startText = replaceText.replaceAllMapped(
-        RegExp(r'(\s|^)(:(?:[-\w]+~)?[-\w]+)$'),
+        RegExp(r'(\s\+?|^\+?)(:(?:[-\w]+~)?[-\w]+)$'),
         (Match m) => '${m[1]}$insertText',
       );
     }
@@ -481,8 +488,8 @@ class InputBar extends StatelessWidget {
               suggestions[i],
               onSelected,
               Matrix.of(context).client,
-            ),
-          ),
+            ).sCommHighlight(context, i),
+          ).compactSCommSuggestions(),
         );
       },
       displayStringForOption: insertSuggestion,
