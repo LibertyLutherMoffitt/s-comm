@@ -76,6 +76,7 @@ SPDX-License-Identifier = "LicenseRef-All-Rights-Reserved"
 [[annotations]]
 path = [
     "S-COMM.md",
+    "PRIVACY.md",
     "flake.nix",
     "flake.lock",
     "nix/**",

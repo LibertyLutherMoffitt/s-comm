@@ -72,7 +72,8 @@ enum AppSettings<T> {
   ),
   privacyPolicy<String>(
     'chat.fluffy.privacy_policy_url',
-    'https://fluffychat.im/privacy',
+    // s-comm: our own policy.
+    'https://github.com/LibertyLutherMoffitt/s-comm/blob/s-comm/PRIVACY.md',
   ),
   tos<String>('chat.fluffy.tos_url', 'https://fluffychat.im/tos'),
   sendTimelineEventTimeout<int>('chat.fluffy.send_timeline_event_timeout', 15),
