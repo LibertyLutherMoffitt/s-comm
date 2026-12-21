@@ -12,4 +12,13 @@ void main() {
     expect(SCommShortcodes.emojiFor('fire'), '🔥');
     expect(SCommShortcodes.emojiFor('not_an_emoji_at_all'), isNull);
   });
+
+  test('only real emoji count as a +reaction', () {
+    expect(SCommShortcodes.isEmoji('👍'), isTrue);
+    expect(SCommShortcodes.isEmoji('👍🏽'), isTrue);
+    expect(SCommShortcodes.isEmoji('❤'), isTrue);
+    expect(SCommShortcodes.isEmoji('€'), isFalse);
+    expect(SCommShortcodes.isEmoji('é'), isFalse);
+    expect(SCommShortcodes.isEmoji('１'), isFalse);
+  });
 }

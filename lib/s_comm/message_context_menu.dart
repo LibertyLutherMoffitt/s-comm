@@ -6,6 +6,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -42,11 +43,14 @@ Future<void> showMessageContextMenu(
       .map((e) => e.content.tryGetMap<String, Object?>('m.relates_to')?['key'])
       .toSet();
 
-  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+  // showMenu lays out in the navigator's overlay (the whole window in the
+  // two-column layout), so measure against that one.
+  final overlay =
+      Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
   final action = await showMenu<_Action>(
     context: context,
     position: RelativeRect.fromRect(
-      position & const Size(1, 1),
+      overlay.globalToLocal(position) & const Size(1, 1),
       Offset.zero & overlay.size,
     ),
     items: [
@@ -223,7 +227,9 @@ class _ReactionsMenuEntry extends PopupMenuEntry<_Action> {
 class _ReactionsMenuEntryState extends State<_ReactionsMenuEntry> {
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    // Scrolls when there are more quick reactions than the menu is wide.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -247,8 +253,17 @@ class _ReactionsMenuEntryState extends State<_ReactionsMenuEntry> {
   }
 }
 
-/// Whether the pointer is a mouse rather than a finger: desktop and web.
-bool get _usesMouse => !PlatformInfos.isMobile;
+/// The kind of the last pointer that touched a message: a phone browser
+/// running the web app uses touch, a laptop with a touch screen may use both.
+PointerDeviceKind? _lastPointerKind;
+
+/// Whether the message was just used with a mouse or trackpad rather than a
+/// finger. Before any pointer event, go by the platform.
+bool get _usesMouse => switch (_lastPointerKind) {
+  PointerDeviceKind.mouse || PointerDeviceKind.trackpad => true,
+  null => !PlatformInfos.isMobile,
+  _ => false,
+};
 
 /// On desktop and web a plain click no longer selects a message, so select
 /// mode only starts on purpose: Ctrl- or Shift-click, or Select in the
@@ -279,16 +294,19 @@ class SCommMessageGestures extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!_usesMouse) return child;
-    return GestureDetector(
+    return Listener(
       behavior: HitTestBehavior.translucent,
-      onSecondaryTapUp: (details) => showMessageContextMenu(
-        context,
-        controller,
-        event,
-        details.globalPosition,
+      onPointerDown: (pointer) => _lastPointerKind = pointer.kind,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onSecondaryTapUp: (details) => showMessageContextMenu(
+          context,
+          controller,
+          event,
+          details.globalPosition,
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 }

@@ -5,16 +5,16 @@
 import 'package:matrix/matrix.dart';
 
 /// The ws42.top room whose emotes (MSC2545 `im.ponies.room_emotes`
-/// state) are the default pack. Everyone is already in #general, so nobody
-/// joins a new room, and a new emoji needs no release.
+/// state) are the default pack, for everyone who is in it. A new emoji
+/// needs no release.
 const sCommDefaultEmotePackRoom = '#general:ws42.top';
 const _homeserver = 'ws42.top';
 const _doneKey = 'top.ws42.scomm.default_emote_pack';
 const _emoteRoomsKey = 'im.ponies.emote_rooms';
 
-/// Turns the ws42.top emoji pack on for ws42.top accounts, once. Afterwards
-/// the account data marker stops it from coming back if the user turns the
-/// pack off in Settings > Emotes.
+/// Turns the ws42.top emoji pack on for ws42.top accounts that are in
+/// #general, once. Afterwards the account data marker stops it from coming
+/// back if the user turns the pack off in Settings > Emotes.
 Future<void> enableDefaultEmotePack(Client client) async {
   try {
     final userId = client.userID;
@@ -29,18 +29,13 @@ Future<void> enableDefaultEmotePack(Client client) async {
     )).roomId;
     if (roomId == null) return;
 
-    var room = client.getRoomById(roomId);
-    if (room?.membership != Membership.join) {
-      await client.joinRoom(sCommDefaultEmotePackRoom);
-      await client
-          .waitForRoomInSync(roomId, join: true)
-          .timeout(const Duration(seconds: 30));
-      room = client.getRoomById(roomId);
-    }
-    if (room == null) return;
+    // Never join for the user: someone who left #general on purpose stays
+    // out. Try again on a later start once they're in it and it has a pack.
+    final room = client.getRoomById(roomId);
+    if (room == null || room.membership != Membership.join) return;
+    final stateKeys = room.states['im.ponies.room_emotes']?.keys.toList();
+    if (stateKeys == null || stateKeys.isEmpty) return;
 
-    final stateKeys =
-        room.states['im.ponies.room_emotes']?.keys.toList() ?? const [''];
     final content = Map<String, Object?>.from(
       client.accountData[_emoteRoomsKey]?.content ?? {},
     );
@@ -50,7 +45,7 @@ Future<void> enableDefaultEmotePack(Client client) async {
     final packs = Map<String, Object?>.from(
       rooms.tryGetMap<String, Object?>(roomId) ?? {},
     );
-    for (final key in stateKeys.isEmpty ? const [''] : stateKeys) {
+    for (final key in stateKeys) {
       packs.putIfAbsent(key, () => <String, Object?>{});
     }
     rooms[roomId] = packs;

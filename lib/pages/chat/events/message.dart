@@ -118,6 +118,7 @@ class Message extends StatelessWidget {
         ? Alignment.topRight
         : Alignment.topLeft;
     final ownBubble = ownMessage && !SCommLook.noBubbles;
+    final hideOwnIdentity = ownMessage && SCommLook.ownMessagesStandApart;
 
     var color = theme.colorScheme.surfaceContainerHigh;
     final displayTime =
@@ -309,7 +310,7 @@ class Message extends StatelessWidget {
                           ),
                         )
                       else if (nextEventSameSender ||
-                          ownMessage ||
+                          hideOwnIdentity ||
                           !SCommLook.showAvatarsInChat)
                         SizedBox(width: avatarSize)
                       else
@@ -363,7 +364,8 @@ class Message extends StatelessWidget {
                                             .onPrimaryContainer,
                                       ),
                                     ),
-                                  if ((!nextEventSameSender) && !ownMessage)
+                                  if ((!nextEventSameSender) &&
+                                      !hideOwnIdentity)
                                     FutureBuilder<User?>(
                                       future: event.fetchSenderUser(),
                                       builder: (context, snapshot) {

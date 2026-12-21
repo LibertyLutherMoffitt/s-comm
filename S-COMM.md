@@ -32,7 +32,11 @@ search/recents/favourites, :shortcode: and +:shortcode:, right-click menus,
 calmer select mode, keybinds and a vim mode (iamb-style), themes (presets,
 colours, AMOLED, bubble shapes, layouts, avatar shape/outline/size, Linux
 system font), sharper avatars, call fullscreen and per-person volume, Sygnal
-payload fixes, in-app video playback on desktop and web.
+payload fixes, in-app video playback on desktop and web, dark by default
+(sign-in always dark, on a see-through card), and look and chat settings
+shared between your s-comm apps through account data
+(`top.ws42.scomm.settings`; device-only settings listed in
+lib/s_comm/settings_sync.dart).
 
 App icon: s-comm's own (a black-rind watermelon slice in a gold hexagon, thirteen
 beams, three hexagon stars set on them), drawn and rendered for every platform by

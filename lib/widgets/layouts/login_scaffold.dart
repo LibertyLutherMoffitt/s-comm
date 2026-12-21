@@ -24,8 +24,12 @@ class LoginScaffold extends StatelessWidget {
     this.bottomNavigationBar,
   });
 
+  // s-comm: sign-in pages are always dark, on a see-through card.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      SCommLoginTheme(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final theme = Theme.of(context);
 
     return LayoutBuilder(
@@ -38,7 +42,7 @@ class LoginScaffold extends StatelessWidget {
             decoration: const BoxDecoration(image: sCommLoginBackground),
             child: Scaffold(
               key: const Key('LoginScaffold'),
-              backgroundColor: theme.colorScheme.surface.withAlpha(0xD8),
+              backgroundColor: sCommLoginCardColor,
               appBar: appBar,
               body: SafeArea(child: body),
               bottomNavigationBar: bottomNavigationBar,
@@ -57,6 +61,7 @@ class LoginScaffold extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16.0),
                         child: Material(
+                          color: sCommLoginCardColor,
                           borderRadius: BorderRadius.circular(
                             AppConfig.borderRadius,
                           ),
@@ -84,11 +89,14 @@ class LoginScaffold extends StatelessWidget {
                   ),
                   // s-comm: a pill behind the links keeps them readable on
                   // the ws42 background.
-                  Material(
-                    color: theme.colorScheme.surface.withAlpha(0xD8),
-                    shape: const StadiumBorder(),
-                    child: const IntrinsicWidth(
-                      child: _PrivacyButtons(mainAxisAlignment: .center),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Material(
+                      color: sCommLoginCardColor,
+                      shape: const StadiumBorder(),
+                      child: const IntrinsicWidth(
+                        child: _PrivacyButtons(mainAxisAlignment: .center),
+                      ),
                     ),
                   ),
                 ],

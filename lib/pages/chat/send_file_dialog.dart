@@ -134,6 +134,7 @@ class SendFileDialogState extends State<SendFileDialog> {
           scaffoldMessenger.showLoadingSnackBar(l10n.compressingVideo);
           file = await xfile.getVideoInfo(
             compress: length != null && length > minSizeToCompress && compress,
+            maxUploadSize: maxUploadSize,
           );
           scaffoldMessenger.clearSnackBars();
           if (!ForegroundServices.platformSupported) {

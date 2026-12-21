@@ -255,6 +255,13 @@ abstract class SCommLook {
   /// Whether messages are drawn without a bubble, like Discord.
   static bool get noBubbles => bubbleShape == BubbleShape.none;
 
+  /// Whether your own messages already stand apart, on a side and in a
+  /// bubble colour of their own, so they can skip the avatar and name as in
+  /// FluffyChat. Otherwise they need them, or they read as someone else's.
+  static bool get ownMessagesStandApart =>
+      !noBubbles &&
+      (layout == MessageLayout.split || layout == MessageLayout.mirrored);
+
   /// The avatar outline shape for a [size]-pixel avatar.
   static ShapeBorder avatarBorder(double size, Color outlineColor) {
     final side = switch (avatarOutline) {

@@ -123,7 +123,7 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
                 : SCommSystemFont.family!,
           ),
         Divider(color: theme.dividerColor),
-        _Heading('Messages'),
+        _Heading('Message style'),
         _Choice(
           'Bubble shape',
           BubbleShape.values,
