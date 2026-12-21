@@ -23,7 +23,9 @@ abstract final class SCommShortcodes {
     r'(^|[\s+(]):([a-z0-9_+\-]{2,}):(?=$|[\s.,!?)])',
     caseSensitive: false,
   );
-  static final _reaction = RegExp(r'^\+(?::([a-z0-9_+\-]+):|(\S+))$');
+  // Any name: custom emotes can be called `Pepe` or, from a certain pack,
+  // `pack~pepe`.
+  static final _reaction = RegExp(r'^\+(?::([^\s:]+):|(\S+))$');
 
   static Map<String, String>? _byKeyword;
   static Set<String>? _allEmoji;
@@ -58,10 +60,11 @@ abstract final class SCommShortcodes {
     return byKeyword[name];
   }
 
-  /// Every shortcode (`man_firefighter`, `heart`, `+1`) to its emoji.
+  /// Every shortcode (`man_firefighter`, `heart`, `+1`) to its emoji, in
+  /// lower case (`flag_for_Japan` has a capital).
   static final Map<String, String> _byName = {
     for (final e in sCommEmojiShortcodes.entries)
-      for (final name in e.value) name: e.key,
+      for (final name in e.value) name.toLowerCase(): e.key,
   };
 
   static final Map<String, String> _nameByPlain = {
@@ -80,13 +83,14 @@ abstract final class SCommShortcodes {
       ...matches,
       for (final e in sCommEmojiShortcodes.entries)
         if (!seen.contains(_plain(e.key)) &&
-            e.value.any((n) => n.contains(search)))
+            e.value.any((n) => n.toLowerCase().contains(search)))
           Emoji(e.key, e.value.first),
     ];
     int rank(Emoji e) {
       final names =
-          sCommEmojiShortcodes[e.emoji] ??
-          [_nameByPlain[_plain(e.emoji)] ?? ''];
+          (sCommEmojiShortcodes[e.emoji] ??
+                  [_nameByPlain[_plain(e.emoji)] ?? ''])
+              .map((n) => n.toLowerCase());
       if (names.contains(search)) return 0;
       if (names.any((n) => n.startsWith(search))) return 1;
       if (names.any((n) => n.contains(search))) return 2;
@@ -112,9 +116,15 @@ abstract final class SCommShortcodes {
     return name == null ? null : ':$name:';
   }
 
-  /// The custom emote called [name] in the packs this room can use.
+  /// The custom emote called [name] (or `pack~name`) in the packs this room
+  /// can use.
   static String? emoteFor(Room room, String name) {
-    for (final pack in room.getImagePacksFlat(ImagePackUsage.emoticon).values) {
+    final packs = room.getImagePacksFlat(ImagePackUsage.emoticon);
+    final tilde = name.indexOf('~');
+    if (tilde != -1) {
+      return packs[name.substring(0, tilde)]?[name.substring(tilde + 1)];
+    }
+    for (final pack in packs.values) {
       final mxc = pack[name];
       if (mxc != null) return mxc;
     }
