@@ -105,24 +105,42 @@ class _PrivacyButtons extends StatelessWidget {
       height: 64,
       child: Padding(
         padding: const EdgeInsets.all(8.0),
+        // s-comm: a pill behind the links keeps them readable on the ws42
+        // background.
         child: Row(
           mainAxisAlignment: mainAxisAlignment,
           children: [
-            TextButton(
-              onPressed: () => launchUrlString(AppSettings.website.value),
-              child: Text(L10n.of(context).website, style: shadowTextStyle),
-            ),
-            TextButton(
-              onPressed: () => launchUrlString(AppConfig.supportUrl),
-              child: Text(L10n.of(context).help, style: shadowTextStyle),
-            ),
-            TextButton(
-              onPressed: () => launchUrlString(AppSettings.privacyPolicy.value),
-              child: Text(L10n.of(context).privacy, style: shadowTextStyle),
-            ),
-            TextButton(
-              onPressed: () => PlatformInfos.showDialog(context),
-              child: Text(L10n.of(context).about, style: shadowTextStyle),
+            Material(
+              color: theme.colorScheme.surface.withAlpha(0xD8),
+              shape: const StadiumBorder(),
+              child: Row(
+                mainAxisSize: .min,
+                children: [
+                  TextButton(
+                    onPressed: () => launchUrlString(AppSettings.website.value),
+                    child: Text(
+                      L10n.of(context).website,
+                      style: shadowTextStyle,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => launchUrlString(AppConfig.supportUrl),
+                    child: Text(L10n.of(context).help, style: shadowTextStyle),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        launchUrlString(AppSettings.privacyPolicy.value),
+                    child: Text(
+                      L10n.of(context).privacy,
+                      style: shadowTextStyle,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => PlatformInfos.showDialog(context),
+                    child: Text(L10n.of(context).about, style: shadowTextStyle),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
