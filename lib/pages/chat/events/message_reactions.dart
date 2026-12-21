@@ -6,6 +6,7 @@
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/reactors_tooltip.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -97,7 +98,7 @@ class MessageReactions extends StatelessWidget {
                 client: client,
                 reactionEntry: r,
               ).show(context),
-            ),
+            ).withSCommReactors(r.key, r.reactors),
           ),
         ],
       ),
