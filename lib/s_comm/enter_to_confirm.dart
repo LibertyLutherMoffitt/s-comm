@@ -7,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 
 /// Lets Enter confirm a dialog (e.g. send the picked image) wherever the
 /// keyboard focus is inside it, as on any desktop app. Escape still closes.
-class EnterToConfirm extends StatelessWidget {
-  final VoidCallback? onConfirm;
+/// A held or repeated Enter confirms once: further presses wait until the
+/// first has finished, so files aren't sent twice.
+class EnterToConfirm extends StatefulWidget {
+  final Future<void> Function()? onConfirm;
   final Widget child;
 
   const EnterToConfirm({
@@ -18,15 +20,36 @@ class EnterToConfirm extends StatelessWidget {
   });
 
   @override
+  State<EnterToConfirm> createState() => _EnterToConfirmState();
+}
+
+class _EnterToConfirmState extends State<EnterToConfirm> {
+  bool _busy = false;
+
+  Future<void> _confirm() async {
+    final onConfirm = widget.onConfirm;
+    if (_busy || onConfirm == null) return;
+    _busy = true;
+    try {
+      await onConfirm();
+    } finally {
+      if (mounted) _busy = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final onConfirm = this.onConfirm;
-    if (onConfirm == null) return child;
+    if (widget.onConfirm == null) return widget.child;
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.enter): onConfirm,
-        const SingleActivator(LogicalKeyboardKey.numpadEnter): onConfirm,
+        const SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
+            _confirm,
+        const SingleActivator(
+          LogicalKeyboardKey.numpadEnter,
+          includeRepeats: false,
+        ): _confirm,
       },
-      child: Focus(autofocus: true, child: child),
+      child: Focus(autofocus: true, child: widget.child),
     );
   }
 }
