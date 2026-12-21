@@ -1,0 +1,137 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:fluffychat/config/setting_keys.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// s-comm's own settings, kept out of upstream's AppSettings enum so that
+/// FluffyChat updates don't conflict with them. Stored in the same
+/// SharedPreferences under `top.ws42.scomm.*` keys.
+class SCommSetting<T> {
+  final String key;
+  final T defaultValue;
+
+  const SCommSetting(this.key, this.defaultValue);
+
+  T get value {
+    final stored = AppSettings.store.get(key);
+    if (stored is T) return stored;
+    if (defaultValue is List<String> && stored is List) {
+      return stored.cast<String>() as T;
+    }
+    return defaultValue;
+  }
+
+  Future<void> setItem(T newValue) async {
+    final store = AppSettings.store;
+    switch (newValue) {
+      case final bool v:
+        await store.setBool(key, v);
+      case final int v:
+        await store.setInt(key, v);
+      case final double v:
+        await store.setDouble(key, v);
+      case final String v:
+        await store.setString(key, v);
+      case final List<String> v:
+        await store.setStringList(key, v);
+      default:
+        await store.remove(key);
+    }
+    SCommSettings.changes.value++;
+  }
+
+  Future<void> reset() async {
+    await AppSettings.store.remove(key);
+    SCommSettings.changes.value++;
+  }
+}
+
+abstract class SCommSettings {
+  /// Bumped on every change, so the app can rebuild its theme.
+  static final ValueNotifier<int> changes = ValueNotifier(0);
+
+  static const _p = 'top.ws42.scomm';
+
+  // Notifications
+  static const lockScreenContent = SCommSetting<bool>(
+    '$_p.notifications.lock_screen_content',
+    false,
+  );
+
+  // Emoji
+  static const recentEmojis = SCommSetting<List<String>>(
+    '$_p.emoji.recent',
+    <String>[],
+  );
+  static const favoriteEmojis = SCommSetting<List<String>>(
+    '$_p.emoji.favorites',
+    <String>[],
+  );
+
+  // Desktop
+  static const vimMode = SCommSetting<bool>('$_p.vim.enabled', false);
+  static const vimMacros = SCommSetting<String>('$_p.vim.macros', '');
+
+  // Look
+  static const themePreset = SCommSetting<String>('$_p.theme.preset', '');
+  static const primaryColor = SCommSetting<int>('$_p.theme.primary', 0);
+  static const backgroundColor = SCommSetting<int>('$_p.theme.background', 0);
+  static const accentColor = SCommSetting<int>('$_p.theme.accent', 0);
+  static const amoled = SCommSetting<bool>('$_p.theme.amoled', false);
+  static const bubbleShape = SCommSetting<String>(
+    '$_p.theme.bubble_shape',
+    'round',
+  );
+  static const messageLayout = SCommSetting<String>(
+    '$_p.theme.message_layout',
+    'split',
+  );
+  static const showAvatars = SCommSetting<bool>('$_p.theme.avatars', true);
+  static const avatarShape = SCommSetting<String>(
+    '$_p.theme.avatar_shape',
+    'circle',
+  );
+  static const avatarScale = SCommSetting<double>(
+    '$_p.theme.avatar_scale',
+    1.0,
+  );
+  static const useSystemFont = SCommSetting<bool>(
+    '$_p.theme.system_font',
+    true,
+  );
+}
+
+/// A switch for an s-comm setting.
+class SCommSwitchListTile extends StatefulWidget {
+  final SCommSetting<bool> setting;
+  final String title;
+  final String? subtitle;
+
+  const SCommSwitchListTile({
+    super.key,
+    required this.setting,
+    required this.title,
+    this.subtitle,
+  });
+
+  @override
+  State<SCommSwitchListTile> createState() => _SCommSwitchListTileState();
+}
+
+class _SCommSwitchListTileState extends State<SCommSwitchListTile> {
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = widget.subtitle;
+    return SwitchListTile.adaptive(
+      value: widget.setting.value,
+      title: Text(widget.title),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      onChanged: (newValue) async {
+        await widget.setting.setItem(newValue);
+        setState(() {});
+      },
+    );
+  }
+}

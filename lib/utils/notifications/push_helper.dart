@@ -12,6 +12,8 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/branding.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -82,7 +84,7 @@ Future<void> pushHelper(
     if (notification.roomId != null) {
       await flutterLocalNotificationsPlugin.show(
         id: notification.notificationId,
-        title: l10n.newMessageInFluffyChat,
+        title: brand(l10n.newMessageInFluffyChat),
         body: l10n.openAppToReadMessages,
         notificationDetails: NotificationDetails(
           iOS: DarwinNotificationDetails(
@@ -104,7 +106,7 @@ Future<void> pushHelper(
             shortcutId: notification.roomId,
             category: AndroidNotificationCategory.message,
             groupKey: notification.clientName,
-            visibility: .private,
+            visibility: _lockScreenVisibility,
           ),
         ),
       );
@@ -152,10 +154,13 @@ Future<void> _tryPushHelper(
   l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
 
   Logs().v('Load event...');
-  final event = await client.getEventByPushNotification(
+  var event = await client.getEventByPushNotification(
     notification,
     storeInDatabase: false,
   );
+  if (event != null && event.type == EventTypes.Encrypted) {
+    event = await _retryDecryption(client, event);
+  }
 
   updateAppBadge(notification.counts?.unread ?? 0);
 
@@ -207,7 +212,7 @@ Future<void> _tryPushHelper(
 
   // Calculate the body
   final body = event.type == EventTypes.Encrypted
-      ? l10n.newMessageInFluffyChat
+      ? brand(l10n.newMessageInFluffyChat)
       : event.calcLocalizedBody(
           matrixLocals,
           plaintextBody: true,
@@ -284,7 +289,7 @@ Future<void> _tryPushHelper(
     importance: Importance.high,
     priority: Priority.max,
     groupKey: client.clientName,
-    visibility: .private,
+    visibility: _lockScreenVisibility,
     actions: switch (event.type) {
       EventTypes.Message ||
       EventTypes.Encrypted ||
@@ -369,6 +374,37 @@ Future<void> _tryPushHelper(
   Logs().v('Push helper has been completed!');
 }
 
+/// Megolm room keys often reach the device moments after the push that
+/// announces the message. Before giving up on the text, process newly
+/// arrived keys with a short sync, then ask the server-side key backup for
+/// this one session key.
+Future<Event> _retryDecryption(Client client, Event event) async {
+  final encryption = client.encryption;
+  if (encryption == null) return event;
+
+  if (client.prevBatch != null) {
+    Logs().v('Push helper: event still encrypted, syncing for room keys...');
+    await client
+        .oneShotSync()
+        .timeout(const Duration(seconds: 5))
+        .catchError((_) => null);
+    final decrypted = await encryption.decryptRoomEvent(event);
+    if (decrypted.type != EventTypes.Encrypted) return decrypted;
+  }
+
+  Logs().v('Push helper: trying the online key backup...');
+  return encryption
+      .decryptRoomEvent(event, waitForKeyBackupAndRetry: true)
+      .timeout(const Duration(seconds: 8), onTimeout: () => event);
+}
+
+/// Whether notifications show their text on a locked screen. A privacy
+/// choice, separate from whether the text could be decrypted.
+NotificationVisibility get _lockScreenVisibility =>
+    SCommSettings.lockScreenContent.value
+    ? NotificationVisibility.public
+    : NotificationVisibility.private;
+
 void updateAppBadge(int unreadCount) {
   if (PlatformInfos.isAndroid || PlatformInfos.isMacOS || PlatformInfos.isIOS) {
     if (unreadCount == 0) {
@@ -415,7 +451,7 @@ Future<void> updateSummaryNotification({
         ),
         autoCancel: false,
         silent: true,
-        visibility: .private,
+        visibility: _lockScreenVisibility,
       ),
     ),
   );
