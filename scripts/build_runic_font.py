@@ -5,8 +5,8 @@
 """Builds assets/fonts/SCommRunic-Regular.ttf, which draws Latin letters as runes.
 
 Only the font changes: messages stay normal text, so copying, searching and
-what other people see are unaffected. Each letter gets a rune of its own, so
-text can be read back letter by letter. Runes have no upper and lower case.
+what other people see are unaffected. Each letter gets a rune of its own, and
+"th" becomes a single thorn. Runes have no upper and lower case.
 
 Source: https://github.com/google/fonts/blob/main/ofl/notosansrunic/NotoSansRunic-Regular.ttf
 Needs fonttools. Usage: build_runic_font.py NotoSansRunic-Regular.ttf OUTPUT.ttf
@@ -15,6 +15,7 @@ Needs fonttools. Usage: build_runic_font.py NotoSansRunic-Regular.ttf OUTPUT.ttf
 import sys
 import unicodedata
 
+from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.ttLib import TTFont
 
 RUNES = {
@@ -54,6 +55,16 @@ def main(source: str, output: str) -> None:
     for table in font["cmap"].tables:
         if table.isUnicode():
             table.cmap.update({c: g for c, g in remap.items() if c in table.cmap})
+    # "th" is a thorn. In ccmp rather than liga, which text engines switch off
+    # when letters are spaced out. This replaces the original's substitutions,
+    # which are only for Latin letters the runes stand in for.
+    t, h, thorn = remap[ord("t")], remap[ord("h")], glyphs[ord("ᚦ")]
+    addOpenTypeFeaturesFromString(
+        font,
+        "languagesystem DFLT dflt; languagesystem latn dflt;"
+        f"feature ccmp {{ sub {t} {h} by {thorn}; }} ccmp;",
+        tables=["GSUB"],
+    )
     # Its own name, so it is never mistaken for the original.
     for record in font["name"].names:
         text = record.toUnicode()

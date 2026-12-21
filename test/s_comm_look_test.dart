@@ -6,6 +6,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,6 +45,36 @@ void main() {
       SCommFonts.jetBrainsMono,
       reason: 'keys and passwords need upper and lower case',
     );
+  });
+
+  testWidgets('th is one thorn, even in spaced out text', (tester) async {
+    await tester.runAsync(
+      () =>
+          (FontLoader(SCommFonts.runic)..addFont(
+                rootBundle.load('assets/fonts/SCommRunic-Regular.ttf'),
+              ))
+              .load(),
+    );
+    double width(String text, double spacing) {
+      final painter = TextPainter(
+        textDirection: TextDirection.ltr,
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: SCommFonts.runic,
+            fontSize: 100,
+            letterSpacing: spacing,
+          ),
+        ),
+      )..layout();
+      return painter.width;
+    }
+
+    for (final th in ['th', 'Th', 'TH']) {
+      expect(width(th, 0), width('þ', 0));
+      expect(width(th, 0.5), lessThan(width('t', 0) + width('h', 0) - 10));
+    }
+    expect(width('ht', 0), greaterThan(width('th', 0) + 10));
   });
 
   test('other presets drop the runes but keep a font chosen by hand', () async {
