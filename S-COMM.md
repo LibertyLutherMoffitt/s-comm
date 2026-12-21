@@ -21,6 +21,25 @@ Status: planning. Written 2026-12-16 against FluffyChat 2.11.5 / `main` heading 
 
 ---
 
+## Status (2026-12-21)
+
+Done in the "s-comm feature batch" PR: rebrand (Android, web, Windows),
+s-comm CI builds and tag releases, update check against our releases,
+readable encrypted push notifications plus a lock-screen setting, password
+login beside SSO, ws42 login background, reactions sorted by count, quick
+reactions in account data, the #general:ws42.top emoji pack by default, emoji
+search/recents/favourites, :shortcode: and +:shortcode:, right-click menus,
+calmer select mode, keybinds and a vim mode (iamb-style), themes (presets,
+colours, AMOLED, bubble shapes, layouts, avatar shape/outline/size, Linux
+system font), sharper avatars, call fullscreen and per-person volume, Sygnal
+payload fixes, in-app video playback on desktop and web.
+
+Still open: app icon (FluffyChat's; logo ideas in progress), FluffyChat in
+translated strings, auto-translation, notification hooks, Muninn, Go Secure.
+
+Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
+commented hooks (`// s-comm:`), so merging FluffyChat stays easy.
+
 ## Feature list
 
 Roughly in the order we plan to build them. Feasibility assumes the current FluffyChat
