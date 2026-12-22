@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/s_comm_version.dart';
+import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -51,7 +52,8 @@ abstract class SCommNixUpdates {
 
   static bool get enabled =>
       sCommNixRev.isNotEmpty &&
-      Platform.isLinux &&
+      // Not Platform.isLinux, which throws on the web (Nix builds that too).
+      PlatformInfos.isLinux &&
       Platform.resolvedExecutable.startsWith('/nix/store/');
 
   static void start() {
