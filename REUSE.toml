@@ -81,6 +81,8 @@ path = [
     "flake.lock",
     "nix/**",
     "assets/s-comm/**",
+    ".github/README.md",
+    ".github/readme/**",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present s-comm contributors"
