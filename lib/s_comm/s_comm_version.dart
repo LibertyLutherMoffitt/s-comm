@@ -2,30 +2,36 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// s-comm's own version: the FluffyChat version it's based on plus our
-/// release number, e.g. `2.12.0-scomm.1`. The release workflow passes it in
-/// with `--dart-define=SCOMM_VERSION=...`; dev and Nix builds leave it empty.
+/// s-comm's own version, separate from FluffyChat's, e.g. `0.1.0`. The
+/// release workflow passes it in with `--dart-define=SCOMM_VERSION=...`; dev
+/// and Nix builds leave it empty.
 const String sCommBuildVersion = String.fromEnvironment('SCOMM_VERSION');
 
-/// A version like `2.12.0`, `v2.12.0-scomm.3` or `2.12.0+3582`, parsed so
-/// two can be compared. A plain FluffyChat version counts as s-comm release 0.
+/// The FluffyChat version this build is based on, from pubspec.yaml. Empty
+/// when the build didn't pass it in (Nix): the app version is then
+/// FluffyChat's anyway.
+const String sCommFluffyChatVersion = String.fromEnvironment(
+  'SCOMM_FLUFFYCHAT_VERSION',
+);
+
+/// `FluffyChat 2.12.0`, or just `FluffyChat` when the build didn't say which.
+String get sCommBasedOn => sCommFluffyChatVersion.isEmpty
+    ? 'FluffyChat'
+    : 'FluffyChat $sCommFluffyChatVersion';
+
+/// A version like `0.1.0`, `v1.2.3` or `0.1.0+1000100`, parsed so two can be
+/// compared.
 class SCommVersion implements Comparable<SCommVersion> {
   final List<int> numbers;
-  final int release;
 
-  const SCommVersion(this.numbers, this.release);
+  const SCommVersion(this.numbers);
 
-  static final _pattern = RegExp(
-    r'^v?(\d+(?:\.\d+)*)(?:-scomm\.(\d+))?(?:\+.*)?$',
-  );
+  static final _pattern = RegExp(r'^v?(\d+(?:\.\d+)*)(?:\+.*)?$');
 
   static SCommVersion? tryParse(String input) {
     final match = _pattern.firstMatch(input.trim());
     if (match == null) return null;
-    return SCommVersion(
-      match.group(1)!.split('.').map(int.parse).toList(),
-      int.tryParse(match.group(2) ?? '') ?? 0,
-    );
+    return SCommVersion(match.group(1)!.split('.').map(int.parse).toList());
   }
 
   @override
@@ -38,7 +44,7 @@ class SCommVersion implements Comparable<SCommVersion> {
       final b = i < other.numbers.length ? other.numbers[i] : 0;
       if (a != b) return a.compareTo(b);
     }
-    return release.compareTo(other.release);
+    return 0;
   }
 
   bool operator >(SCommVersion other) => compareTo(other) > 0;
@@ -48,9 +54,10 @@ class SCommVersion implements Comparable<SCommVersion> {
       other is SCommVersion && compareTo(other) == 0;
 
   @override
-  int get hashCode => Object.hash(Object.hashAll(numbers), release);
+  int get hashCode => Object.hashAll(
+    numbers.reversed.skipWhile((number) => number == 0).toList().reversed,
+  );
 
   @override
-  String toString() =>
-      '${numbers.join('.')}${release == 0 ? '' : '-scomm.$release'}';
+  String toString() => numbers.join('.');
 }

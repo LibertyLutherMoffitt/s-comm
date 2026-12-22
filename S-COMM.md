@@ -306,6 +306,14 @@ A release is a GitHub release on a version tag. Our release workflow builds ever
 platform's package and attaches them to it, and moves the `stable` branch to the tag.
 No app stores.
 
+**Version numbers: done.** s-comm has its own, starting at 0.1.0, separate from
+FluffyChat's. Push a tag like `v0.1.0` to release (each part 99 or less).
+`pubspec.yaml` keeps upstream's version so upstream merges don't conflict, and the
+About dialog says which FluffyChat version the build is based on.
+`scripts/s-comm-version.sh` turns the tag into the build flags: Android's versionCode
+is 1000000 plus the version (0.1.0 is 1000100), above every dev build, and it refuses
+a tag that is FluffyChat's own, in case one comes along with an upstream merge.
+
 - **Windows, web, Linux (non-NixOS):** update automatically from GitHub releases.
   FluffyChat already has a Windows-only check (`lib/utils/show_update_snackbar.dart`)
   that we can extend. It currently points at **upstream's** releases

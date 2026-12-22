@@ -9,18 +9,20 @@ void main() {
   SCommVersion v(String s) => SCommVersion.tryParse(s)!;
 
   test('parses tags and versions', () {
-    expect(v('v2.12.0-scomm.3').toString(), '2.12.0-scomm.3');
-    expect(v('2.12.0+3582').toString(), '2.12.0');
+    expect(v('v0.1.0').toString(), '0.1.0');
+    expect(v('0.1.0+1000100').toString(), '0.1.0');
     expect(SCommVersion.tryParse('Web'), isNull);
-    expect(SCommVersion.tryParse('v2.12.0-rc1'), isNull);
+    expect(SCommVersion.tryParse('v0.1.0-rc1'), isNull);
+    expect(SCommVersion.tryParse('v2.12.0-scomm.1'), isNull);
   });
 
-  test('compares numerically, then by s-comm release', () {
-    expect(v('2.10.0') > v('2.9.5'), isTrue);
-    expect(v('2.12.0-scomm.2') > v('2.12.0-scomm.1'), isTrue);
-    expect(v('2.12.0-scomm.1') > v('2.12.0'), isTrue);
-    expect(v('2.13.0') > v('2.12.0-scomm.9'), isTrue);
-    expect(v('v2.12.0-scomm.1') == v('2.12.0-scomm.1'), isTrue);
-    expect(v('2.12.0-scomm.1') > v('2.12.0-scomm.1'), isFalse);
+  test('compares numerically', () {
+    expect(v('0.10.0') > v('0.9.5'), isTrue);
+    expect(v('0.1.1') > v('0.1.0'), isTrue);
+    expect(v('1.0.0') > v('0.99.99'), isTrue);
+    expect(v('v0.1.0') == v('0.1.0'), isTrue);
+    expect(v('0.1') == v('0.1.0'), isTrue);
+    expect(v('0.1').hashCode == v('0.1.0').hashCode, isTrue);
+    expect(v('0.1.0') > v('0.1.0'), isFalse);
   });
 }

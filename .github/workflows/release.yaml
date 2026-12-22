@@ -2,13 +2,13 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# Push a tag like v2.12.0-scomm.1 to release: this builds every platform,
+# Push a tag like v0.1.0 to release: this builds every platform,
 # publishes a GitHub release with the files, and moves `stable` to the tag.
 name: Release
 
 on:
   push:
-    tags: [ 'v*-scomm.*' ]
+    tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
 
 concurrency:
   group: release
