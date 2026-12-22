@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -84,6 +85,26 @@ abstract class SCommSettings {
   // Desktop
   static const vimMode = SCommSetting<bool>('$_p.vim.enabled', false);
   static const vimMacros = SCommSetting<String>('$_p.vim.macros', '');
+
+  // Translation. The target is a TranslationLanguage code. The server speaks
+  // LibreTranslate's API; empty for none. The default one wants a sign-in,
+  // which doesn't work on the web yet (see S-COMM.md).
+  static const translationTargetLanguage = SCommSetting<String>(
+    '$_p.translation.target_language',
+    'en',
+  );
+  static const translationServer = SCommSetting<String>(
+    '$_p.translation.server',
+    kIsWeb ? '' : 'https://rhysfuller.com/translate',
+  );
+  static const translationServerFirst = SCommSetting<bool>(
+    '$_p.translation.server_first',
+    false,
+  );
+  static const translationServerInEncryptedRooms = SCommSetting<bool>(
+    '$_p.translation.server_in_encrypted_rooms',
+    false,
+  );
 
   // Look
   // The defaults are the s-comm look (SCommLook.defaultPresetId), drawn
