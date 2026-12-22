@@ -17,6 +17,7 @@ import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/swipe_to_edit.dart';
+import 'package:fluffychat/s_comm/translation/message_translation.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/file_description.dart';
@@ -594,6 +595,11 @@ class Message extends StatelessWidget {
                                               bigEmojis: bigEmojis,
                                               // s-comm: forwards say so.
                                             ).sCommForwarded(textColor),
+                                            // s-comm: translation, if any.
+                                            MessageTranslation(
+                                              eventId: event.eventId,
+                                              textColor: textColor,
+                                            ),
                                           ],
                                         ),
                                       ),

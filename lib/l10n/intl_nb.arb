@@ -2883,5 +2883,282 @@
     },
     "add": "Legg til",
     "newGroup": "Ny gruppe",
-    "spoiler": "Spoiler"
+    "spoiler": "Spoiler",
+    "translate": "Oversett",
+    "@translate": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateDraft": "Oversett utkast",
+    "@translateDraft": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateFrom": "Fra",
+    "@translateFrom": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateInto": "Til",
+    "@translateInto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateMessagesInto": "Oversett meldinger til",
+    "@translateMessagesInto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "hideTranslation": "Skjul oversettelse",
+    "@hideTranslation": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translating": "Oversetter…",
+    "@translating": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "openTranslationSettings": "Åpne innstillinger",
+    "@openTranslationSettings": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "openInTranslatorApp": "Åpne i oversetterapp",
+    "@openInTranslatorApp": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "noTranslatorApp": "Fant ingen oversetterapp på denne telefonen.",
+    "@noTranslatorApp": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationHandoffEncryptedWarning": "Denne meldingen er fra et kryptert rom. Oversetterappen din kan sende den til sine servere. Vil du likevel åpne den der?",
+    "@translationHandoffEncryptedWarning": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairReady": "Klar",
+    "@translationPairReady": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairNeedsDownload": "Må lastes ned i telefonens oversettelsesinnstillinger",
+    "@translationPairNeedsDownload": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairDownloading": "Laster ned…",
+    "@translationPairDownloading": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairUnavailable": "Dette språkparet er ikke tilgjengelig",
+    "@translationPairUnavailable": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageNorwegianBokmal": "Norsk (bokmål)",
+    "@languageNorwegianBokmal": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageLatin": "Latin",
+    "@languageLatin": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageEsperanto": "Esperanto",
+    "@languageEsperanto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageGerman": "Tysk",
+    "@languageGerman": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageEnglish": "Engelsk",
+    "@languageEnglish": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translatedFrom": "Oversatt fra: {language}",
+    "@translatedFrom": {
+        "type": "String",
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "draftTranslatedInto": "Utkastet er oversatt til: {language}",
+    "@draftTranslatedInto": {
+        "type": "String",
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationNeedsDownload": "Telefonen må laste ned {source} → {target} først.",
+    "@translationNeedsDownload": {
+        "type": "String",
+        "placeholders": {
+            "source": {
+                "type": "String"
+            },
+            "target": {
+                "type": "String"
+            }
+        }
+    },
+    "translationUnsupported": "Kan ikke oversette {source} → {target}.",
+    "@translationUnsupported": {
+        "type": "String",
+        "placeholders": {
+            "source": {
+                "type": "String"
+            },
+            "target": {
+                "type": "String"
+            }
+        }
+    },
+    "translationFailed": "Oversettelsen mislyktes: {reason}",
+    "@translationFailed": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "translateCountMessages": "Oversett {count} meldinger",
+    "@translateCountMessages": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "translateDetectsEachLanguage": "Språket i hver melding gjenkjennes automatisk.",
+    "@translateDetectsEachLanguage": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationLanguageNotRecognized": "Meldinger der språket ikke ble gjenkjent: {count}",
+    "@translationLanguageNotRecognized": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "translationAlreadyInLanguage": "Meldinger som allerede er på dette språket: {count} ({language})",
+    "@translationAlreadyInLanguage": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationPairReadyOnServer": "Klar, via oversettelsesserveren din",
+    "@translationPairReadyOnServer": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServer": "Oversettelsesserver",
+    "@translationServer": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerHint": "Adressen til en LibreTranslate-server. Tekst du oversetter, kan bli sendt dit. La feltet stå tomt for ingen server.",
+    "@translationServerHint": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerNotSet": "Ikke angitt",
+    "@translationServerNotSet": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerInvalid": "Skriv inn en https://-adresse",
+    "@translationServerInvalid": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerUnusable": "Kan ikke bruke denne serveren: {reason}",
+    "@translationServerUnusable": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "translationServerLanguages": "Språk på denne serveren: {languages}",
+    "@translationServerLanguages": {
+        "type": "String",
+        "placeholders": {
+            "languages": {
+                "type": "String"
+            }
+        }
+    },
+    "translationServerInEncryptedRooms": "Bruk serveren i krypterte rom",
+    "@translationServerInEncryptedRooms": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerInEncryptedRoomsBody": "Serveren kan lese teksten du oversetter",
+    "@translationServerInEncryptedRoomsBody": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationSignInTo": "Logg på {host} for å oversette",
+    "@translationSignInTo": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
+    "translationSignInOnce": "Dette åpner nettleseren. Du trenger bare å gjøre det én gang på denne enheten.",
+    "@translationSignInOnce": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationSignInFailed": "Kunne ikke logge på: {reason}",
+    "@translationSignInFailed": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "translationMethod": "Oversett med",
+    "@translationMethod": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationMethodPhone": "Denne telefonen først, deretter serveren",
+    "@translationMethodPhone": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationMethodServer": "Serveren først, deretter denne telefonen",
+    "@translationMethodServer": {
+        "type": "String",
+        "placeholders": {}
+    }
 }

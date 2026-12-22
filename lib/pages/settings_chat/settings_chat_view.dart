@@ -12,6 +12,7 @@ import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
+import 'package:fluffychat/s_comm/translation/translation_settings.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
@@ -170,6 +171,8 @@ class SettingsChatView extends StatelessWidget {
               const SCommSpellSettings(),
               // s-comm: keep running in the tray (desktop).
               const SCommTraySettings(),
+              // s-comm: translator settings.
+              const TranslationSettings(),
               Divider(color: theme.dividerColor),
               ListTile(
                 title: Text(
