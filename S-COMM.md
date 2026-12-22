@@ -48,7 +48,7 @@ spell checking with iamb's `z=`, sender-made link previews (MSC4095), the
 key-check dialog off by default, quieter file sending, read markers in
 DMs, and a whole-width chat setting.
 
-Still open: auto-translation, notification hooks, Muninn, Go Secure.
+Still open: auto-translating whole rooms, notification hooks, Muninn, Go Secure.
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
 commented hooks (`// s-comm:`), so merging FluffyChat stays easy.
@@ -149,15 +149,49 @@ codebase.
   - Impeller can't be switched off in release builds; both the engine-switch
     environment variable and `--enable-impeller=false` are ignored.
 
-### 5. Auto-translation (like Microsoft Teams), medium
+### 5. Translation (like Microsoft Teams), done; auto-translate still open
 
-- Goal: make practicing Norwegian (Bokmål) and Esperanto easier.
-- UI: a translate button on each message, plus an "auto-translate this room" setting.
-- **Encrypted rooms:** message text must not leave our control. Use one of:
-  - a translator we host, e.g. LibreTranslate on our own machine;
-  - an LLM we control;
-  - translation on the phone itself.
-- Check that the chosen engine actually handles Esperanto well.
+Makes practicing Norwegian (Bokmål) and Esperanto easier. It translates between Norwegian
+Bokmål, Latin, Esperanto, German and English, only when asked: received messages (one or
+several) and your own draft before sending.
+
+**Where the code is:** `lib/s_comm/translation/`, with small hooks in `chat_view.dart`,
+`chat_input_row.dart`, `events/message.dart` and `settings_chat_view.dart`, and strings in
+`lib/l10n/` (en, nb, de, eo, la). Tests: `test/s_comm_translation_*_test.dart`.
+
+**Engines** (`TranslationEngine`; `TranslationService` uses the first ready one and falls
+back to the next):
+
+1. **The phone:** Android 12+'s `TranslationManager`, through `TranslatorChannel.kt`. The
+   text stays on the phone. A system service from the phone maker does the work, and many
+   phones have none. The user downloads languages in the phone's settings; asking for one
+   that isn't there is refused.
+2. **A server:** [LibreTranslate](https://github.com/LibreTranslate/LibreTranslate)'s API, on
+   every platform. It has no Latin, and goes through English for pairs without it.
+   - The default is `https://rhysfuller.com/translate`, for anyone with an account there
+     (docs/translate.md in that repo). Clear the address in Settings → Chat to use none.
+   - It answers 401 and says where to sign in. The app opens the browser once per device
+     (OAuth code with PKCE) and then renews its access by itself. The server gets no text
+     before that.
+   - None by default on the web: the site has to allow the web app's `auth.html` address
+     first.
+
+"Translate with" in Settings → Chat turns the order around.
+
+**Encrypted rooms don't use the server** unless the user allows it ("Use the server in
+encrypted rooms", off by default), because it can read the text. That covers language
+detection too, which otherwise asks the phone (`TextClassifier`, Android 10+) and then the
+server.
+
+When a pair isn't ready, the dialog says why and offers what helps: a download, the sign-in,
+or allowing the server. If no engine has the pair, a received message can go to the phone's
+translator app (`ACTION_TRANSLATE`), with a warning in encrypted rooms.
+
+**Seen on a Pixel 9 (Android 17):** its service offers Norwegian (as `no`), German and
+English, but not Latin or Esperanto. Detection got all five languages right.
+
+**Later:** auto-translate a whole room; an LLM engine, the likeliest way to get Latin; and
+Translate in the desktop right-click menu.
 
 ### 6. Calls: always use Element Call, medium (mostly done already)
 
@@ -644,4 +678,5 @@ redirect.**
 
 - How is `matrix_username` set on rhysfuller.com? (Decides account linking.)
 - Enigma mode: how to handle non-letters?
-- Which translation engine (self-hosted LibreTranslate, an LLM, or on-device)?
+- Translation: Android's on-device engine first (decided). Which language pairs do our
+  phones actually have? (So far only a Pixel 9 is known.)
