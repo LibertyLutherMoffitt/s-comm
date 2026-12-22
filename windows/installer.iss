@@ -72,3 +72,6 @@ Name: "{autodesktop}\s-comm"; Filename: "{app}\s-comm.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\s-comm.exe"; Description: "{cm:LaunchProgram,s-comm}"; Flags: nowait postinstall skipifsilent
+; s-comm: start it again after an update from the app (lib/s_comm/updater.dart),
+; which runs this installer quietly.
+Filename: "{app}\s-comm.exe"; Flags: nowait; Check: WizardSilent

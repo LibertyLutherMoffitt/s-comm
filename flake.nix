@@ -24,6 +24,10 @@
             pkgs.callPackage ./nix/package.nix {
               flutter = pkgs.flutter350;
               inherit targetFlutterPlatform;
+              # The commit this was built from, so the app can count the
+              # updates since (lib/s_comm/nix_updates.dart). Empty when the
+              # tree has uncommitted changes.
+              rev = self.rev or "";
             };
         in
         rec {

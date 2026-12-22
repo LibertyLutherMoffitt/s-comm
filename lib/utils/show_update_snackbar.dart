@@ -3,18 +3,14 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:convert';
-
 import 'package:fluffychat/config/app_config.dart';
-import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
-import 'package:fluffychat/s_comm/s_comm_updates.dart';
+import 'package:fluffychat/s_comm/branding.dart';
 import 'package:fluffychat/s_comm/s_comm_version.dart';
+import 'package:fluffychat/s_comm/updater.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -22,75 +18,9 @@ abstract class UpdateNotifier {
   static const String versionStoreKey = 'last_known_version';
   static const String dismissedUpdateStoreKey = 'dismissed_update_version';
 
-  /// Checks s-comm's GitHub releases for a newer version and displays a
-  /// banner with a download link. Only for release builds on Windows,
-  /// Android and Linux outside Nix: web is updated by its server and Nix
-  /// builds by the user's flake.
-  static Future<void> showUpdateAvailableBanner(BuildContext context) async {
-    if (!AppSettings.checkForUpdates.value) return;
-    final assetSuffix = SCommUpdates.assetSuffixForThisPlatform();
-    if (assetSuffix == null) return;
-    final currentVersion = SCommVersion.tryParse(sCommBuildVersion);
-    if (currentVersion == null) return;
-
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
-    final l10n = L10n.of(context);
-
-    // Check for updates at most once per day
-    final today = DateTime.now().toIso8601String().split('T').first;
-    if (AppSettings.lastUpdateCheckDate.value == today) return;
-    await AppSettings.lastUpdateCheckDate.setItem(today);
-
-    final String latestVersion;
-    final String downloadUrl;
-    try {
-      final response = await http.get(
-        Uri.parse(AppConfig.latestReleaseApiUrl),
-        headers: {'Accept': 'application/vnd.github+json'},
-      );
-      if (response.statusCode != 200) return;
-      final release = jsonDecode(response.body) as Map<String, Object?>;
-      final latest = SCommVersion.tryParse(release['tag_name'] as String);
-      if (latest == null || !(latest > currentVersion)) return;
-      latestVersion = latest.toString();
-      final asset = (release['assets'] as List)
-          .cast<Map<String, Object?>>()
-          .firstWhere((asset) {
-            final name = asset['name'] as String;
-            return name.startsWith('s-comm-') && name.endsWith(assetSuffix);
-          });
-      downloadUrl = asset['browser_download_url'] as String;
-    } catch (e, s) {
-      Logs().w('Unable to check for updates', e, s);
-      return;
-    }
-
-    final store = await SharedPreferences.getInstance();
-    if (store.getString(dismissedUpdateStoreKey) == latestVersion) return;
-
-    scaffoldMessenger.showMaterialBanner(
-      MaterialBanner(
-        leading: const Icon(Icons.system_update_outlined),
-        content: Text(l10n.updateAvailable(latestVersion)),
-        actions: [
-          TextButton(
-            onPressed: () {
-              store.setString(dismissedUpdateStoreKey, latestVersion);
-              scaffoldMessenger.hideCurrentMaterialBanner();
-            },
-            child: Text(l10n.close),
-          ),
-          TextButton(
-            onPressed: () {
-              launchUrlString(downloadUrl);
-              scaffoldMessenger.hideCurrentMaterialBanner();
-            },
-            child: Text(l10n.download),
-          ),
-        ],
-      ),
-    );
-  }
+  /// s-comm: downloads and offers newer s-comm releases (lib/s_comm/updater.dart).
+  static Future<void> showUpdateAvailableBanner(BuildContext context) =>
+      SCommUpdater.start(context);
 
   static Future<void> showUpdateDialog(BuildContext context) async {
     final l10n = L10n.of(context);
@@ -100,7 +30,13 @@ abstract class UpdateNotifier {
     if (!context.mounted) return;
 
     if (currentVersion != storedVersion) {
-      if (storedVersion != null) {
+      // s-comm: our own dialog, without FluffyChat's donation plea, and only
+      // for releases (dev and Nix builds have no version of their own).
+      if (storedVersion != null && !sCommShowsUpstreamDonation) {
+        if (sCommBuildVersion.isNotEmpty) {
+          SCommUpdater.showUpdatedDialog(context, currentVersion);
+        }
+      } else if (storedVersion != null) {
         showDialog(
           barrierDismissible: true,
           context: context,

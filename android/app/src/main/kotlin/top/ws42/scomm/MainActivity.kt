@@ -32,6 +32,7 @@ class MainActivity : FlutterFragmentActivity() {
         var engine: FlutterEngine? = null
         fun provideEngine(context: Context): FlutterEngine {
             val eng = engine ?: FlutterEngine(context, emptyArray(), true, false)
+                .also { SCommUpdater.register(it, context) } // s-comm: updates
             engine = eng
             return eng
         }

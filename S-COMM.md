@@ -314,6 +314,23 @@ About dialog says which FluffyChat version the build is based on.
 is 1000000 plus the version (0.1.0 is 1000100), above every dev build, and it refuses
 a tag that is FluffyChat's own, in case one comes along with an upstream merge.
 
+**In-app updates: done** (`lib/s_comm/updater.dart`). Release builds on Android,
+Windows and Linux (outside Nix) check GitHub every 6 hours, download a newer release on
+their own and offer to install it. Android hands the APK to the system installer;
+Windows runs the installer quietly, which starts s-comm again; Linux swaps the new
+files into the app's folder at once (only if the folder holds nothing but the app),
+so it starts next time, with a Restart button for now. The "Check for updates"
+setting turns it off. **NixOS: done** (`lib/s_comm/nix_updates.dart`): the flake
+passes the commit it was built from, and an icon at the bottom of the space rail
+counts newer releases (a build from a release tag, i.e. `stable`) or newer commits
+on `s-comm`.
+
+**Title bar (Linux): done.** On Wayland compositors that draw their own title bars
+(KDE, sway, Jay, ...), s-comm leaves the title bar to them, so a tiling compositor
+with title bars off shows none. GNOME keeps the header bar.
+
+The original plan:
+
 - **Windows, web, Linux (non-NixOS):** update automatically from GitHub releases.
   FluffyChat already has a Windows-only check (`lib/utils/show_update_snackbar.dart`)
   that we can extend. It currently points at **upstream's** releases
