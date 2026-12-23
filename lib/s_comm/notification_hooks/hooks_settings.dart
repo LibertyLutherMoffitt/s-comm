@@ -13,28 +13,16 @@ import 'package:material_ui/material_ui.dart';
 class NotificationHooksSettings extends StatelessWidget {
   const NotificationHooksSettings({super.key});
 
-  Future<void> _edit(BuildContext context, [int? index]) async {
+  Future<void> _edit(BuildContext context, [NotificationHook? original]) async {
     final result = await Navigator.of(context).push<_EditorResult>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => NotificationHookEditor(
-          hook: index == null ? null : NotificationHook.load()[index],
-        ),
+        builder: (_) => NotificationHookEditor(hook: original),
       ),
     );
     if (result == null) return;
-    // Read again: a sync may have changed them while the editor was open.
-    final hooks = NotificationHook.load();
-    final exists = index != null && index < hooks.length;
-    switch (result.hook) {
-      case null:
-        if (exists) hooks.removeAt(index);
-      case final hook when exists:
-        hooks[index] = hook;
-      case final hook:
-        hooks.add(hook);
-    }
-    await NotificationHook.save(hooks);
+    if (original != null) return original.replaceWith(result.hook);
+    await NotificationHook.save([...NotificationHook.load(), ?result.hook]);
   }
 
   @override
@@ -91,7 +79,7 @@ class NotificationHooksSettings extends StatelessWidget {
                         NotificationHook.save(hooks);
                       },
                     ),
-                    onTap: () => _edit(context, i),
+                    onTap: () => _edit(context, hooks[i]),
                   ),
                 ),
                 // Room for the button.

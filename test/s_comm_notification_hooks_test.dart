@@ -175,6 +175,15 @@ void main() {
             'return table.concat(t)',
       ),
       ('format', 'return ("%999999999d"):format(1)'),
+      (
+        'many strings',
+        'local t = {} while true do t[#t + 1] = ("x"):rep(90000) end',
+      ),
+      (
+        'copied arguments',
+        'local a = {} for i = 1, 9000 do a[i] = i end '
+            'local function f(...) return 1 + f(...) end f(table.unpack(a))',
+      ),
       ('gsub', 'return ("x"):rep(90000):gsub("x", ("y"):rep(90000))'),
     ]) {
       test('$name is stopped in time', () {

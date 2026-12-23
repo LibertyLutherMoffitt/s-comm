@@ -36,8 +36,12 @@ class LuaSandbox extends LuaStateImpl {
   static const maxTime = Duration(milliseconds: 500);
   static const maxStringLength = 100000;
 
+  /// For all texts a script makes together, even those it no longer uses.
+  static const maxTotalLength = 20000000;
+
   final Stopwatch _stopwatch = Stopwatch();
   int _steps = 0;
+  int _totalLength = 0;
 
   /// What the script printed.
   final List<String> printed = [];
@@ -152,12 +156,12 @@ class LuaSandbox extends LuaStateImpl {
           ),
   };
 
-  void _step() {
-    _steps++;
+  void _step([int cost = 1]) {
+    _steps += cost;
     // Keeps throwing once over the limit, so pcall can't outlive it.
     if (_steps > maxSteps ||
-        (_steps & 63 == 0 && _stopwatch.elapsed > maxTime)) {
-      _steps = maxSteps;
+        ((cost > 1 || _steps & 63 == 0) && _stopwatch.elapsed > maxTime)) {
+      _steps = maxSteps + 1;
       throw const LuaScriptException('the script took too long');
     }
   }
@@ -175,9 +179,29 @@ class LuaSandbox extends LuaStateImpl {
     return super.getI(idx, i);
   }
 
+  // Each call copies its arguments, and `...` can hold thousands.
+  @override
+  void call(int nArgs, int nResults) {
+    if (nArgs > 0) _step(nArgs);
+    super.call(nArgs, nResults);
+  }
+
+  @override
+  void loadVararg(int n) {
+    final before = getTop();
+    super.loadVararg(n);
+    _step(getTop() - before);
+  }
+
   @override
   void pushString(String? s) {
-    if (s != null) _checkLength(s.length);
+    if (s != null) {
+      _checkLength(s.length);
+      _totalLength += s.length;
+      if (_totalLength > maxTotalLength) {
+        throw const LuaScriptException('the script made too much text');
+      }
+    }
     super.pushString(s);
   }
 

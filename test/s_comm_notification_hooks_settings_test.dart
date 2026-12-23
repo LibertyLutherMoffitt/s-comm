@@ -56,6 +56,29 @@ void main() {
     expect(NotificationHook.load().single.script, 'return false');
   });
 
+  testWidgets('saving finds the hook after a sync moved it', (tester) async {
+    const one = NotificationHook(name: 'One', script: '');
+    const two = NotificationHook(name: 'Two', script: '');
+    await NotificationHook.save(const [one, two]);
+    await open(tester);
+    await tester.tap(find.text('One'));
+    await tester.pumpAndSettle();
+    await NotificationHook.save([two, one.withEnabled(false)]);
+
+    await tester.enterText(field('Name'), 'Uno');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(NotificationHook.load().map((h) => (h.name, h.enabled)), [
+      ('Two', true),
+      ('Uno', false),
+    ]);
+
+    await one.replaceWith(null);
+    expect(NotificationHook.load(), hasLength(2), reason: 'already gone');
+    await one.replaceWith(one);
+    expect(NotificationHook.load(), hasLength(3), reason: 'not lost');
+  });
+
   testWidgets('switch off, reorder and delete hooks', (tester) async {
     await NotificationHook.save(const [
       NotificationHook(name: 'One', script: ''),

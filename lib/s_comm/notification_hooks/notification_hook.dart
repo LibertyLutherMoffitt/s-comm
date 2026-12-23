@@ -24,6 +24,25 @@ class NotificationHook {
   NotificationHook withEnabled(bool enabled) =>
       NotificationHook(name: name, script: script, enabled: enabled);
 
+  /// Replaces this hook in the stored ones, or deletes it if [changed] is
+  /// null. Found by its content and not its position, because a sync may have
+  /// reordered or changed them since this one was read. If it's gone,
+  /// [changed] is added, so nothing written is lost.
+  Future<void> replaceWith(NotificationHook? changed) {
+    final hooks = load();
+    final index = hooks.indexWhere(
+      (hook) => hook.name == name && hook.script == script,
+    );
+    if (index < 0) {
+      if (changed != null) hooks.add(changed);
+    } else if (changed == null) {
+      hooks.removeAt(index);
+    } else {
+      hooks[index] = changed.withEnabled(hooks[index].enabled);
+    }
+    return save(hooks);
+  }
+
   static List<NotificationHook> load() =>
       parse(SCommSettings.notificationHooks.value);
 
