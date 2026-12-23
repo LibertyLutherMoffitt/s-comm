@@ -192,6 +192,11 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           () => setState(() {}),
           partOfPreset: false,
         ),
+        const SCommSwitchListTile(
+          setting: SCommSettings.reactionAvatars,
+          title: 'Show who reacted on reactions',
+          subtitle: 'The count and the pictures of who reacted (up to 5)',
+        ),
         Divider(color: theme.dividerColor),
         _Heading('Profile pictures'),
         const SCommSwitchListTile(

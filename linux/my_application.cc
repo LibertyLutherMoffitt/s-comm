@@ -101,13 +101,14 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
     gtk_window_set_title(window, "s-comm");
-    // s-comm: see above. The handy_window plugin (registered below) would
-    // otherwise give any titled window its own libhandy title bar; it
-    // leaves the window alone when GTK_CSD isn't 1.
-    if (undecorated) {
-      gtk_window_set_decorated(window, FALSE);
-      g_setenv("GTK_CSD", "0", TRUE);
-    }
+    // s-comm: with no header bar of ours, the handy_window plugin
+    // (registered below) would give the titled window its own libhandy
+    // title bar anyway. It leaves the window alone when GTK_CSD isn't 1.
+    // This matters where the compositor says it draws title bars (KDE's
+    // protocol, which Jay speaks too) but may be set not to, as Jay's
+    // show-titles = false.
+    g_setenv("GTK_CSD", "0", TRUE);
+    if (undecorated) gtk_window_set_decorated(window, FALSE);
   }
 
   gtk_window_set_default_size(window, 864, 720);
