@@ -147,6 +147,13 @@ abstract class SCommSettings {
     <String>[],
   );
 
+  /// Link previews made when you send a link, for everyone to see
+  /// (SCommLinkPreviews).
+  static const sendLinkPreviews = SCommSetting<bool>(
+    '$_p.chat.send_link_previews',
+    true,
+  );
+
   /// Whether a dialog asks before your first message to people whose
   /// encryption keys you haven't checked. Off: everyone on ws42.top shares
   /// one homeserver, so it mostly just gets in the way.

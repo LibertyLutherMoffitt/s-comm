@@ -11,6 +11,8 @@ import 'package:fluffychat/pages/chat/events/poll.dart';
 import 'package:fluffychat/pages/chat/events/video_player.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
 import 'package:fluffychat/s_comm/big_emoji.dart';
+import 'package:fluffychat/s_comm/link_preview_cards.dart';
+import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -183,7 +185,7 @@ class MessageContent extends StatelessWidget {
             // s-comm: up to 27 emoji or custom emotes, a bit bigger.
             final bigEmotes = sCommIsBigEmoji(event);
 
-            return Padding(
+            final text = Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: HtmlMessage(
                 html: html,
@@ -207,6 +209,20 @@ class MessageContent extends StatelessWidget {
                   EventCheckboxRoomExtension.relationshipType,
                 ),
               ),
+            );
+            // s-comm: link previews the sender put in the message.
+            if (!event.content.containsKey(SCommLinkPreviews.key)) return text;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                text,
+                SCommLinkPreviewCards(
+                  event: event,
+                  textColor: textColor,
+                  linkColor: linkColor,
+                ),
+              ],
             );
         }
       case PollEventContent.startType:

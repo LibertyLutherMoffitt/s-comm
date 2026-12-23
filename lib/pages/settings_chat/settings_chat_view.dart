@@ -74,6 +74,15 @@ class SettingsChatView extends StatelessWidget {
                 title: L10n.of(context).showThumbnailsInTimeline,
                 setting: AppSettings.showThumbnailsInTimeline,
               ),
+              // s-comm: link previews made when you send a link.
+              const SCommSwitchListTile(
+                setting: SCommSettings.sendLinkPreviews,
+                title: 'Send link previews',
+                subtitle:
+                    'When you send a link, s-comm adds its title, description '
+                    'and picture to the message, so others see a preview '
+                    'without their app visiting the site.',
+              ),
               // s-comm: progress words under files you send.
               const SCommSwitchListTile(
                 setting: SCommSettings.fileSendingText,

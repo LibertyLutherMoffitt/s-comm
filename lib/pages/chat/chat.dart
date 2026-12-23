@@ -23,6 +23,7 @@ import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
+import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:fluffychat/s_comm/spell/spell.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
@@ -871,13 +872,26 @@ class ChatController extends State<ChatPageWithRoom>
       room.setTyping(false);
     }
 
-    // ignore: unawaited_futures
-    room.sendTextEvent(
-      sendController.text,
-      inReplyTo: replyEvent,
-      editEventId: editEvent?.eventId,
-      parseCommands: parseCommands,
-      threadRootEventId: activeThreadId,
+    // s-comm: link previews made by the sender (SCommLinkPreviews).
+    final text = sendController.text;
+    final inReplyTo = replyEvent;
+    final editEventId = editEvent?.eventId;
+    final threadRootEventId = activeThreadId;
+    SCommLinkPreviews.send(
+      room,
+      text,
+      withPreviews:
+          editEventId == null && parseCommands && !text.startsWith('/'),
+      plain: () => room.sendTextEvent(
+        text,
+        inReplyTo: inReplyTo,
+        editEventId: editEventId,
+        parseCommands: parseCommands,
+        threadRootEventId: threadRootEventId,
+      ),
+      inReplyTo: inReplyTo,
+      threadRootEventId: threadRootEventId,
+      threadLastEventId: threadRootEventId == null ? null : threadLastEventId,
     );
     sendController.value = TextEditingValue(
       text: pendingText,
@@ -1703,6 +1717,8 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void onInputBarChanged(String text) {
+    // s-comm: start on link previews while the message is written.
+    SCommLinkPreviews.prefetch(room, text);
     // s-comm: finished :shortcodes: turn into emoji once typing pauses.
     _shortcodeTimer?.cancel();
     _shortcodeTimer = Timer(const Duration(milliseconds: 600), () {

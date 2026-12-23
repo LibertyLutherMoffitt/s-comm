@@ -78,6 +78,7 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.verifyBeforeFirstMessage,
     SCommSettings.fileSendingText,
     SCommSettings.spellCheck,
+    SCommSettings.sendLinkPreviews,
     SCommSettings.spellWords,
   ])
     s.key: s.defaultValue,
