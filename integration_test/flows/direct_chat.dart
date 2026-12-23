@@ -25,7 +25,8 @@ extension on FluffyChatTester {
     await enterText(TextField, '@$user1Name:localhost');
     await tapOn(user1Name);
     await tapOn('Create new chat');
-    await sendMessage('Hello Alice!', confirmTrust: true);
+    // s-comm: no trust dialog by default (verifyBeforeFirstMessage).
+    await sendMessage('Hello Alice!');
     await goBack();
 
     // Alice accepts and answers:
@@ -33,7 +34,7 @@ extension on FluffyChatTester {
     await tapOn(user2Name);
     await tapOn('Accept');
     await waitFor('Hello Alice!');
-    await sendMessage('Hello Bob!', confirmTrust: true);
+    await sendMessage('Hello Bob!');
 
     // Alice forwards Bob's message into the group:
     await longPressOn('Hello Alice!');

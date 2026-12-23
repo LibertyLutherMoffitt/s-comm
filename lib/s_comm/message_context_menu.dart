@@ -5,6 +5,7 @@
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
+import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -22,21 +23,37 @@ Future<void> showMessageContextMenu(
   if (event.redacted) return;
   final l10n = L10n.of(context);
 
-  // The actions below work on the selection, so select just this message.
+  // The actions below work on the selection. Select just this message long
+  // enough to ask what it allows, then put the selection back at once, so
+  // select mode never shows while the menu is open.
   final previousSelection = List.of(controller.selectedEvents);
-  controller.selectedEvents
+  void selectOnly() => controller.selectedEvents
     ..clear()
     ..add(event);
+  void restoreSelection() => controller.selectedEvents
+    ..clear()
+    ..addAll(previousSelection);
+  selectOnly();
   final canEdit = controller.canEditSelectedEvents;
   final canRedact = controller.canRedactSelectedEvents;
   final canPin = controller.canPinSelectedEvents;
   final canSave = controller.canSaveSelectedEvent;
+  restoreSelection();
+  // Text selected with the mouse inside the messages, which the menu can
+  // copy in place of the selection area's own toolbar.
+  final copySelection = _selectionArea(context)?.contextMenuButtonItems
+      .where((item) => item.type == ContextMenuButtonType.copy)
+      .firstOrNull;
   final isPinned = controller.room.pinnedEventIds.contains(event.eventId);
   final canThread =
       controller.activeThreadId == null &&
       controller.room.canSendDefaultMessages;
   final canReact =
       event.status.isSent && controller.room.canSendDefaultMessages;
+  final hasReactions = event.hasAggregatedEvents(
+    controller.timeline!,
+    RelationshipTypes.reaction,
+  );
   final ownReactions = event
       .aggregatedEvents(controller.timeline!, RelationshipTypes.reaction)
       .where((e) => e.senderId == e.room.client.userID)
@@ -67,6 +84,8 @@ Future<void> showMessageContextMenu(
       if (canThread)
         _Item(_Action.thread, Icons.message_outlined, l10n.replyInThread),
       if (canEdit) _Item(_Action.edit, Icons.edit_outlined, l10n.edit, 'E'),
+      if (copySelection != null)
+        _Item(_Action.copySelection, Icons.content_copy_outlined, l10n.copy),
       _Item(_Action.copy, Icons.copy_outlined, l10n.copyToClipboard),
       _Item(_Action.forward, Icons.forward_outlined, l10n.forward),
       if (canPin)
@@ -77,6 +96,8 @@ Future<void> showMessageContextMenu(
         ),
       if (canSave)
         _Item(_Action.save, Icons.download_outlined, l10n.downloadFile),
+      if (hasReactions)
+        _Item(_Action.reactions, Icons.emoji_emotions_outlined, 'Reactions'),
       _Item(_Action.select, Icons.check_circle_outline, l10n.select),
       _Item(_Action.info, Icons.info_outlined, l10n.messageInfo),
       if (canRedact)
@@ -90,15 +111,19 @@ Future<void> showMessageContextMenu(
     ],
   );
 
-  if (!controller.mounted) return;
-  if (action == null) {
-    controller.selectedEvents
-      ..clear()
-      ..addAll(previousSelection);
-    controller.refreshSelection();
+  if (!controller.mounted || action == null) return;
+  if (action == _Action.copySelection) {
+    copySelection?.onPressed?.call();
     return;
   }
+  selectOnly();
   switch (action) {
+    case _Action.copySelection:
+      break;
+    case _Action.reactions:
+      controller.clearSelectedEvents();
+      if (!context.mounted) return;
+      await showSCommReactionsDialog(context, event, controller.timeline!);
     case _Action.reply:
       controller.replyAction(replyTo: event);
     case _Action.thread:
@@ -134,6 +159,7 @@ Future<void> showMessageContextMenu(
 }
 
 enum _Action {
+  copySelection,
   reply,
   thread,
   edit,
@@ -143,6 +169,7 @@ enum _Action {
   pin,
   save,
   select,
+  reactions,
   info,
   redact,
 }
@@ -306,19 +333,49 @@ class SCommMessageGestures extends StatelessWidget {
   Widget build(BuildContext context) {
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (pointer) => _lastPointerKind = pointer.kind,
+      onPointerDown: (pointer) {
+        _lastPointerKind = pointer.kind;
+        _rightClickOnMessage = pointer.buttons & kSecondaryButton != 0;
+      },
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onSecondaryTapUp: (details) => showMessageContextMenu(
-          context,
-          controller,
-          event,
-          details.globalPosition,
-        ),
+        onSecondaryTapUp: (details) {
+          // A right-click held a moment also reaches the selection area
+          // around the messages, which then opens its own Copy/Select all
+          // toolbar. Ours is the only menu.
+          _selectionArea(context)?.hideToolbar();
+          showMessageContextMenu(
+            context,
+            controller,
+            event,
+            details.globalPosition,
+          );
+        },
         child: child,
       ),
     );
   }
+}
+
+/// Whether the last press on a message was a right-click.
+bool _rightClickOnMessage = false;
+
+SelectableRegionState? _selectionArea(BuildContext context) =>
+    context.findAncestorStateOfType<SelectableRegionState>();
+
+/// The toolbar of the selection area around the messages: none for a
+/// right-click on a message, which opens [showMessageContextMenu] instead.
+class SCommSelectionToolbar extends StatelessWidget {
+  final SelectableRegionState state;
+
+  const SCommSelectionToolbar(this.state, {super.key});
+
+  @override
+  Widget build(BuildContext context) => _rightClickOnMessage
+      ? const SizedBox.shrink()
+      : AdaptiveTextSelectionToolbar.selectableRegion(
+          selectableRegionState: state,
+        );
 }
 
 /// `Message(...).withSCommGestures(controller, event)`: wraps without

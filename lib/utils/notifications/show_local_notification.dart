@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/notifications/notification_avatar_extension.dart';
@@ -67,6 +68,8 @@ Future<void> showLocalNotification(
     hideEdit: true,
     removeMarkdown: true,
   );
+  // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
+  body = sCommPictureLabel(event) ?? body;
   if (!event.room.isDirectChat) {
     final sender =
         await event.fetchSenderUser() ?? event.senderFromMemoryOrFallback;

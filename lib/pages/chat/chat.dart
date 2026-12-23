@@ -21,9 +21,13 @@ import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
+import 'package:fluffychat/s_comm/link_previews.dart';
+import 'package:fluffychat/s_comm/spell/spell.dart';
+import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
@@ -399,6 +403,9 @@ class ChatController extends State<ChatPageWithRoom>
     if (SCommComposerVim.takes(evt, sendController)) {
       return KeyEventResult.ignored;
     }
+    // s-comm: Ctrl+. for spelling suggestions.
+    final spell = SCommSpellKeys.onKey(this, evt);
+    if (spell == KeyEventResult.handled) return spell;
     final suggestion = SCommSuggestions.handleKey(
       evt,
       node.context,
@@ -784,7 +791,8 @@ class ChatController extends State<ChatPageWithRoom>
     super.dispose();
   }
 
-  TextEditingController sendController = TextEditingController();
+  // s-comm: underlines misspelled words (web and desktop).
+  TextEditingController sendController = SCommSpellController();
 
   void setSendingClient(Client c) {
     // first cancel typing with the old sending client
@@ -866,13 +874,26 @@ class ChatController extends State<ChatPageWithRoom>
       room.setTyping(false);
     }
 
-    // ignore: unawaited_futures
-    room.sendTextEvent(
-      sendController.text,
-      inReplyTo: replyEvent,
-      editEventId: editEvent?.eventId,
-      parseCommands: parseCommands,
-      threadRootEventId: activeThreadId,
+    // s-comm: link previews made by the sender (SCommLinkPreviews).
+    final text = sendController.text;
+    final inReplyTo = replyEvent;
+    final editEventId = editEvent?.eventId;
+    final threadRootEventId = activeThreadId;
+    SCommLinkPreviews.send(
+      room,
+      text,
+      withPreviews:
+          editEventId == null && parseCommands && !text.startsWith('/'),
+      plain: () => room.sendTextEvent(
+        text,
+        inReplyTo: inReplyTo,
+        editEventId: editEventId,
+        parseCommands: parseCommands,
+        threadRootEventId: threadRootEventId,
+      ),
+      inReplyTo: inReplyTo,
+      threadRootEventId: threadRootEventId,
+      threadLastEventId: threadRootEventId == null ? null : threadLastEventId,
     );
     sendController.value = TextEditingValue(
       text: pendingText,
@@ -886,6 +907,17 @@ class ChatController extends State<ChatPageWithRoom>
       editEvent = null;
       pendingText = '';
     });
+    // s-comm: a new message takes you down to it.
+    if (editEventId == null) sCommScrollToNewest();
+  }
+
+  /// s-comm: scrolls all the way down, if not there already.
+  void sCommScrollToNewest() {
+    if (!mounted) return;
+    if (showScrollDownButton ||
+        (scrollController.hasClients && scrollController.offset > 0)) {
+      scrollDown();
+    }
   }
 
   Future<void> sendFileAction({FileType type = FileType.any}) async {
@@ -902,6 +934,8 @@ class ChatController extends State<ChatPageWithRoom>
         threadLastEventId: threadLastEventId,
       ),
     );
+    // s-comm: and so do files.
+    sCommScrollToNewest();
   }
 
   Future<void> sendImageFromClipBoard(Uint8List? image) async {
@@ -1338,9 +1372,8 @@ class ChatController extends State<ChatPageWithRoom>
       builder: (context) => ShareScaffoldDialog(
         items: forwardEvents
             .map(
-              (event) => ContentShareItem(
-                event.content.copy()..remove('m.relates_to'),
-              ),
+              // s-comm: marked as forwarded (who wrote it, and when).
+              (event) => ContentShareItem(SCommForwarded.content(event)),
             )
             .toList(),
       ),
@@ -1526,6 +1559,9 @@ class ChatController extends State<ChatPageWithRoom>
   /// s-comm: public, for the keyboard shortcuts.
   void editLastSentMessage() => _editLastSentMessage();
 
+  /// s-comm: edits [event], for the half swipe on your own message.
+  void sCommEdit(Event event) => _startEditingEvent(event);
+
   void _editLastSentMessage() {
     final timeline = this.timeline;
     if (timeline == null) return;
@@ -1701,6 +1737,8 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void onInputBarChanged(String text) {
+    // s-comm: start on link previews while the message is written.
+    SCommLinkPreviews.prefetch(room, text);
     // s-comm: finished :shortcodes: turn into emoji once typing pauses.
     _shortcodeTimer?.cancel();
     _shortcodeTimer = Timer(const Duration(milliseconds: 600), () {

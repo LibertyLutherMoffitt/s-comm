@@ -91,6 +91,7 @@ dependencies:
   slugify: ^2.0.0
   sqflite_common_ffi: ^2.4.8
   synchronized: ^3.6.1+1
+  tray_manager: ^0.5.0
   unifiedpush: ^6.2.1
   unifiedpush_ui: ^0.2.0
   universal_html: ^2.3.0
@@ -99,6 +100,7 @@ dependencies:
   video_player: ^2.14.1
   video_player_media_kit: ^2.0.0
   wakelock_plus: ^1.8.0
+  window_manager: ^0.5.1
 
 dev_dependencies:
   dart_code_linter: ^4.4.5
@@ -124,6 +126,16 @@ flutter:
     # own artwork, all rights reserved, and our logo is in assets/s-comm/.
     - assets/sounds/
     - assets/s-comm/
+    # s-comm: the tray icon (desktop, lib/s_comm/desktop_tray.dart).
+    - path: assets/s-comm/logo/png/s-comm-tray-64.png
+      platforms: [linux]
+    - path: assets/s-comm/logo/s-comm-tray.ico
+      platforms: [windows]
+    # s-comm: the spell checking word list (assets/s-comm/spell/build_dicts.py)
+    # and their licences, shown in the app's licence list.
+    - path: assets/s-comm/spell/en.fc.gz
+      platforms: [web, linux, windows]
+    - LICENSES/LicenseRef-SCOWL.txt
     - assets/vodozemac/0.10.0/
     # s-comm: fonts (SIL OFL 1.1, licence shown in the app's licence list).
     - LICENSES/OFL-1.1.txt

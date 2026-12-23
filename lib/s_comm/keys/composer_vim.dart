@@ -64,6 +64,22 @@ abstract class SCommComposerVim {
 
   static bool get isNormal => _mode != _Mode.insert;
 
+  /// Runs iamb's spell commands (`z=`, `za`) with the cursor's
+  /// offset in the draft. Set by SCommSpellKeys.
+  static void Function(String command, int cursor)? onSpell;
+
+  /// Replaces [start, end) of the draft with [text] as one undoable change,
+  /// leaving the cursor on its last character, as `ciw…<Esc>` does.
+  static void replace(int start, int end, String text) {
+    final t = _t;
+    if (_controller == null || start < 0 || end > t.length) return;
+    _snapshot();
+    final cursor = start + text.length - (text.isEmpty ? 0 : 1);
+    _setText(t.replaceRange(start, end, text), cursor);
+    _cur = _normalClamp(cursor);
+    _show();
+  }
+
   /// Whether normal mode is on for [controller]'s draft, not another room's.
   static bool isNormalFor(TextEditingController controller) =>
       isNormal && _controller == controller;
@@ -813,6 +829,18 @@ abstract class SCommComposerVim {
     var key = k[i];
     i++;
     final visual = _mode == _Mode.visual || _mode == _Mode.visualLine;
+
+    // iamb's spell checking: z= suggestions, za adds the word.
+    if (key == 'z' && !visual) {
+      if (i >= k.length) return _Run.more;
+      final command = 'z${k[i]}';
+      if (!const {'z=', 'za'}.contains(command)) {
+        return _Run.unknown;
+      }
+      final onSpell = SCommComposerVim.onSpell;
+      if (onSpell != null) scheduleMicrotask(() => onSpell(command, _cur));
+      return _Run.done;
+    }
 
     // Two-key commands starting with g.
     if (key == 'g') {

@@ -7,6 +7,14 @@
 /// and Nix builds leave it empty.
 const String sCommBuildVersion = String.fromEnvironment('SCOMM_VERSION');
 
+/// The commit a dev build was made from: passed in by the build workflow
+/// (`SCOMM_COMMIT`) or by Nix (`SCOMM_NIX_REV`). Empty for releases and
+/// local builds.
+const String sCommBuildCommit = String.fromEnvironment(
+  'SCOMM_COMMIT',
+  defaultValue: String.fromEnvironment('SCOMM_NIX_REV'),
+);
+
 /// The FluffyChat version this build is based on, from pubspec.yaml. Empty
 /// when the build didn't pass it in (Nix): the app version is then
 /// FluffyChat's anyway.

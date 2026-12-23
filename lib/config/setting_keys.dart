@@ -56,7 +56,8 @@ enum AppSettings<T> {
   applicationName<String>('chat.fluffy.application_name', 's-comm'),
   defaultHomeserver<String>('chat.fluffy.default_homeserver', 'matrix.org'),
   // colorSchemeSeed stored as ARGB int
-  colorSchemeSeedInt<int>('chat.fluffy.color_scheme_seed', 0xFF5625BA),
+  // s-comm: brass from the s-comm icon (SCommLook.brass), not 0xFF5625BA.
+  colorSchemeSeedInt<int>('chat.fluffy.color_scheme_seed', 0xFFD6AE57),
   emojiSuggestionLocale<String>('emoji_suggestion_locale', ''),
   enableSoftLogout<bool>('chat.fluffy.enable_soft_logout', true),
   enableMatrixNativeOIDC<bool>('chat.fluffy.enable_matrix_native_oidc', true),

@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -42,6 +43,9 @@ class ReplyContent extends StatelessWidget {
         ? theme.colorScheme.tertiaryContainer
         : theme.colorScheme.tertiary;
 
+    // s-comm: a tiny picture in place of "sent a picture".
+    final thumbnail = sCommReplyThumbnail(displayEvent, fontSize * 2 + 12);
+
     return Material(
       color: Colors.transparent,
       borderRadius: borderRadius,
@@ -57,6 +61,7 @@ class ReplyContent extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
+          if (thumbnail != null) ...[thumbnail, const SizedBox(width: 6)],
           Flexible(
             child: Column(
               crossAxisAlignment: .start,
@@ -79,12 +84,13 @@ class ReplyContent extends StatelessWidget {
                   },
                 ),
                 Text(
-                  displayEvent
-                      .calcLocalizedBody(
-                        MatrixLocals(L10n.of(context)),
-                        hideReply: true,
-                        plaintextBody: true,
-                      )
+                  (thumbnail != null
+                          ? sCommReplyThumbnailText(displayEvent)
+                          : displayEvent.calcLocalizedBody(
+                              MatrixLocals(L10n.of(context)),
+                              hideReply: true,
+                              plaintextBody: true,
+                            ))
                       .trim()
                       .replaceAll('\n', ' '),
                   overflow: TextOverflow.ellipsis,

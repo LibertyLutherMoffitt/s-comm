@@ -6,10 +6,12 @@
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/reactions_dialog.dart';
+import 'package:fluffychat/s_comm/reactor_stack.dart';
 import 'package:fluffychat/s_comm/reactors_tooltip.dart';
-import 'package:fluffychat/widgets/avatar.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
-import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -27,7 +29,6 @@ class MessageReactions extends StatelessWidget {
       RelationshipTypes.reaction,
     );
     final reactionMap = <String, _ReactionEntry>{};
-    final client = Matrix.of(context).client;
 
     final reactionsByTime = allReactionEvents.toList()
       ..sort((a, b) => a.originServerTs.compareTo(b.originServerTs));
@@ -72,6 +73,7 @@ class MessageReactions extends StatelessWidget {
             (r) => _Reaction(
               reactionKey: r.key,
               count: r.count,
+              reactors: r.reactors ?? const [], // s-comm
               reacted: r.reacted,
               sending: r.sending,
               onTap: () {
@@ -94,11 +96,14 @@ class MessageReactions extends StatelessWidget {
                   event.room.sendReaction(event.eventId, r.key);
                 }
               },
-              onLongPress: () async => await _AdaptableReactorsDialog(
-                client: client,
-                reactionEntry: r,
-              ).show(context),
-            ).withSCommReactors(r.key, r.reactors),
+              // s-comm: everyone, a tab per emoji (like Discord).
+              onLongPress: () => showSCommReactionsDialog(
+                context,
+                event,
+                timeline,
+                initialKey: r.key,
+              ),
+            ).withSCommReactors(r.key, r.reactors, event, timeline),
           ),
         ],
       ),
@@ -109,6 +114,7 @@ class MessageReactions extends StatelessWidget {
 class _Reaction extends StatelessWidget {
   final String reactionKey;
   final int count;
+  final List<User> reactors; // s-comm
   final bool? reacted;
   final bool sending;
   final void Function()? onTap;
@@ -117,6 +123,7 @@ class _Reaction extends StatelessWidget {
   const _Reaction({
     required this.reactionKey,
     required this.count,
+    required this.reactors,
     required this.reacted,
     required this.sending,
     required this.onTap,
@@ -126,13 +133,15 @@ class _Reaction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const textStyle = TextStyle(fontSize: 14);
+    // s-comm: the reaction size setting.
+    final scale = SCommLook.reactionSize.scale;
+    final textStyle = TextStyle(fontSize: 14 * scale);
     Widget content;
     if (reactionKey.startsWith('mxc://')) {
       content = MxcImage(
         uri: Uri.parse(reactionKey),
-        width: 20,
-        height: 20,
+        width: 20 * scale,
+        height: 20 * scale,
         animated: false,
         isThumbnail: false,
       );
@@ -158,14 +167,22 @@ class _Reaction extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
         ),
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 3),
+        height: 24 * scale,
+        padding: EdgeInsets.symmetric(horizontal: 3 * scale),
         child: Row(
           mainAxisSize: .min,
           spacing: 2,
           children: [
             content,
-            if (count > 1) Text(count.toString(), style: textStyle),
+            // s-comm: optionally the count and who reacted (Settings > Style).
+            if (count > 1 || SCommSettings.reactionAvatars.value)
+              Text(count.toString(), style: textStyle),
+            if (SCommSettings.reactionAvatars.value && reactors.isNotEmpty)
+              SCommReactorStack(
+                reactors: reactors,
+                size: 18 * scale,
+                ring: theme.colorScheme.secondaryContainer,
+              ),
           ],
         ),
       ),
@@ -189,45 +206,4 @@ class _ReactionEntry {
     required this.reacted,
     this.reactors,
   });
-}
-
-class _AdaptableReactorsDialog extends StatelessWidget {
-  final Client? client;
-  final _ReactionEntry? reactionEntry;
-
-  const _AdaptableReactorsDialog({this.client, this.reactionEntry});
-
-  Future<bool?> show(BuildContext context) => showDialog(
-    context: context,
-    builder: (context) => this,
-    barrierDismissible: true,
-    useRootNavigator: false,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final body = SingleChildScrollView(
-      child: Wrap(
-        spacing: 8.0,
-        runSpacing: 4.0,
-        alignment: WrapAlignment.center,
-        children: <Widget>[
-          for (final reactor in reactionEntry!.reactors!)
-            Chip(
-              avatar: Avatar(
-                mxContent: reactor.avatarUrl,
-                name: reactor.displayName,
-                client: client,
-                presenceUserId: reactor.stateKey,
-              ),
-              label: Text(reactor.calcDisplayname()),
-            ),
-        ],
-      ),
-    );
-
-    final title = Center(child: Text(reactionEntry!.key));
-
-    return AlertDialog(title: title, content: body);
-  }
 }
