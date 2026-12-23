@@ -12,6 +12,7 @@ import 'package:http/testing.dart';
 class MiniHomeserver {
   final _userOfToken = <String, (String, String)>{};
   final _deviceKeys = <String, Map<String, Object?>>{};
+  final _profiles = <String, Map<String, Object?>>{};
   final _oneTimeKeys = <String, Map<String, Object?>>{};
   final _toDevice = <String, List<Map<String, Object?>>>{};
   final _filters = <String, Object?>{};
@@ -244,6 +245,11 @@ class MiniHomeserver {
             ],
           },
         );
+      case ['profile', final user, final field] when request.method == 'PUT':
+        (_profiles[user] ??= {})[field] = body[field];
+        return (200, <String, Object?>{});
+      case ['profile', final user]:
+        return (200, _profiles[user] ?? <String, Object?>{});
       case ['rooms', _, 'messages']:
         return (200, {'chunk': <Object?>[], 'start': 'start'});
       case ['rooms', _, 'read_markers'] ||
