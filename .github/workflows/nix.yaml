@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026-Present s-comm contributors
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Builds the Nix packages (flake.nix, nix/package.nix), which the other
+# workflows don't touch: the Linux app NixOS users install, and the web app
+# ws42.top serves. A Nix-only break otherwise shows up first on a server.
+name: Nix
+
+on:
+  push:
+    branches: [ s-comm ]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: nix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [ s-comm-web, s-comm-linux ]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/free_up_space
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+      - run: nix build .#${{ matrix.package }} -L
+      - name: Check the build
+        run: |
+          if [ "${{ matrix.package }}" = s-comm-web ]; then
+            test -f result/index.html
+            test -f result/main.dart.js
+            test -f result/e2ee.worker.dart.js
+          else
+            test -x result/bin/s-comm
+          fi

@@ -17,6 +17,7 @@
   makeDesktopItem,
   callPackage,
   targetFlutterPlatform ? "linux",
+  rev ? "",
 }:
 
 let
@@ -51,6 +52,13 @@ flutter.buildFlutterApplication (
   {
     pname = "s-comm-${targetFlutterPlatform}";
     inherit version src targetFlutterPlatform;
+
+    # Same defines as scripts/s-comm-version.sh, plus the commit for the
+    # update count on Nix.
+    flutterBuildFlags = [
+      "--dart-define=SCOMM_FLUFFYCHAT_VERSION=${version}"
+    ]
+    ++ lib.optional (rev != "") "--dart-define=SCOMM_NIX_REV=${rev}";
 
     # Read pubspec.lock directly (import-from-derivation; fine outside
     # nixpkgs), so dependency updates need no extra step. Only git

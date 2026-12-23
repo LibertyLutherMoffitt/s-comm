@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" />
+    <!-- s-comm: installs its own updates from GitHub (lib/s_comm/updater.dart). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- To make app compatible with tablets -->
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
@@ -35,6 +37,16 @@
         android:fullBackupContent="false"
         android:localeConfig="@xml/locale_config"
     >
+        <!-- s-comm: shares downloaded updates with the system installer. -->
+        <provider
+            android:name="top.ws42.scomm.SCommUpdateFileProvider"
+            android:authorities="${applicationId}.scomm_updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/s_comm_update_paths" />
+        </provider>
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTask"

@@ -38,8 +38,7 @@ shared between your s-comm apps through account data
 (`top.ws42.scomm.settings`; device-only settings listed in
 lib/s_comm/settings_sync.dart).
 
-Still open: FluffyChat in
-translated strings, auto-translation, notification hooks, Muninn, Go Secure.
+Still open: auto-translation, notification hooks, Muninn, Go Secure.
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
 commented hooks (`// s-comm:`), so merging FluffyChat stays easy.
@@ -95,6 +94,8 @@ codebase.
 - **encryption silliness and confusion**: 
   - when I first send a message in a encrypted room with multiple room with multiple recipients on this client
     it says my message is encrypted and can only be read by person x, despite everyone in the room being able to actually read it
+  - Done: the dialog lists the people whose encryption key this device hasn't sent to
+    before, and now says so. Only the English, Norwegian and German texts are updated.
 
 ### 3. Keybinds (desktop/web), medium
 
@@ -306,6 +307,31 @@ A release is a GitHub release on a version tag. Our release workflow builds ever
 platform's package and attaches them to it, and moves the `stable` branch to the tag.
 No app stores.
 
+**Version numbers: done.** s-comm has its own, starting at 0.1.0, separate from
+FluffyChat's. Push a tag like `v0.1.0` to release (each part 99 or less).
+`pubspec.yaml` keeps upstream's version so upstream merges don't conflict, and the
+About dialog says which FluffyChat version the build is based on.
+`scripts/s-comm-version.sh` turns the tag into the build flags: Android's versionCode
+is 1000000 plus the version (0.1.0 is 1000100), above every dev build, and it refuses
+a tag that is FluffyChat's own, in case one comes along with an upstream merge.
+
+**In-app updates: done** (`lib/s_comm/updater.dart`). Release builds on Android,
+Windows and Linux (outside Nix) check GitHub every 6 hours, download a newer release on
+their own and offer to install it. Android hands the APK to the system installer;
+Windows runs the installer quietly, which starts s-comm again; Linux swaps the new
+files into the app's folder at once (only if the folder holds nothing but the app),
+so it starts next time, with a Restart button for now. The "Check for updates"
+setting turns it off. **NixOS: done** (`lib/s_comm/nix_updates.dart`): the flake
+passes the commit it was built from, and an icon at the bottom of the space rail
+counts newer releases (a build from a release tag, i.e. `stable`) or newer commits
+on `s-comm`.
+
+**Title bar (Linux): done.** On Wayland compositors that draw their own title bars
+(KDE, sway, Jay, ...), s-comm leaves the title bar to them, so a tiling compositor
+with title bars off shows none. GNOME keeps the header bar.
+
+The original plan:
+
 - **Windows, web, Linux (non-NixOS):** update automatically from GitHub releases.
   FluffyChat already has a Windows-only check (`lib/utils/show_update_snackbar.dart`)
   that we can extend. It currently points at **upstream's** releases
@@ -408,6 +434,9 @@ Web and desktop don't need any of this.
   It answers at `https://ws42.top/_matrix/push/v1/notify` for app IDs
   `top.ws42.scomm.*`, FCM v1, with the service-account key in
   `modules/secrets/sygnal.yaml` (edit with `sops`).
+  - **Fix to deploy (2026-12-23):** the gateway answered, but every push to Firebase
+    hung (Sygnal 0.17.0 on Python 3.14 never sent its TLS writes). Patched in
+    `sygnal.nix`; needs another `nh os switch` on minimus. The app needs no change.
 - **App: done.** The Android application ID and namespace are `top.ws42.scomm`
   (Kotlin sources under `android/app/src/main/kotlin/top/ws42/scomm/`), and the
   Firebase project is `fir-comm-3d306`, whose `android/app/google-services.json` is
@@ -425,7 +454,7 @@ Web and desktop don't need any of this.
 
 Note on the redirect scheme: Matrix servers that use MAS (native OIDC, e.g.
 matrix.org) want a native app's redirect scheme to be the reversed host of its
-`client_uri` (here the `website` setting, still fluffychat.im). ws42.top uses
+`client_uri` (here the `website` setting, our GitHub page). ws42.top uses
 Synapse's own SSO, which doesn't care. If s-comm should ever log in to a MAS server,
 switch to `top.ws42.scomm.auth` together with a ws42.top website.
 
@@ -604,7 +633,5 @@ redirect.**
 ## Open questions
 
 - How is `matrix_username` set on rhysfuller.com? (Decides account linking.)
-- Who may create new ws42.top accounts through SSO?
 - Enigma mode: how to handle non-letters?
 - Which translation engine (self-hosted LibreTranslate, an LLM, or on-device)?
-- Firebase project ownership and where the push gateway runs.

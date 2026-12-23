@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present s-comm contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Where lib/s_comm/updater.dart downloads updates (the app's cache). -->
+<paths>
+    <cache-path name="s_comm_updates" path="s_comm_updates/" />
+</paths>

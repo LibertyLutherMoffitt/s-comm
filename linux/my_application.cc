@@ -4,6 +4,9 @@
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -36,6 +39,16 @@ static void my_application_activate(GApplication* application) {
   if (gtk_csd_env != nullptr && g_strcmp0(gtk_csd_env, "1") != 0)
     use_header_bar = FALSE;
   // Lines added to the template end
+  // s-comm: on Wayland, leave the title bar to compositors that draw their
+  // own (KDE, sway, Jay, ...). Then a tiling compositor with title bars
+  // turned off shows none, and KDE shows its usual one. GNOME draws no title
+  // bars, so it keeps the header bar.
+#ifdef GDK_WINDOWING_WAYLAND
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  if (GDK_IS_WAYLAND_DISPLAY(display) &&
+      gdk_wayland_display_prefers_ssd(display))
+    use_header_bar = FALSE;
+#endif
 #ifdef GDK_WINDOWING_X11
   GdkScreen* screen = gtk_window_get_screen(window);
   if (GDK_IS_X11_SCREEN(screen)) {

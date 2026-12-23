@@ -54,7 +54,7 @@ class SignInPage extends StatelessWidget {
               children: [
                 SelectableText(
                   signUp
-                      ? L10n.of(context).signUpGreeting
+                      ? brand(L10n.of(context).signUpGreeting) // s-comm
                       : L10n.of(context).signInGreeting,
                   textAlign: .center,
                 ),

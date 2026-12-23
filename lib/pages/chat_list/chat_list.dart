@@ -15,6 +15,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_view.dart';
 import 'package:fluffychat/s_comm/default_emote_pack.dart';
 import 'package:fluffychat/s_comm/keys/history.dart';
+import 'package:fluffychat/s_comm/nix_updates.dart';
 import 'package:fluffychat/s_comm/settings_sync.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
@@ -454,6 +455,7 @@ class ChatListController extends State<ChatList>
         Matrix.of(context).backgroundPush?.setupPush(context);
         UpdateNotifier.showUpdateDialog(context);
         UpdateNotifier.showUpdateAvailableBanner(context);
+        SCommNixUpdates.start();
         enableDefaultEmotePack(Matrix.of(context).client);
         startSettingsSync(
           context,
