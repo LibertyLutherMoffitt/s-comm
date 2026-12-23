@@ -6,8 +6,10 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
+import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -58,6 +60,7 @@ Future<bool> scheduleMessage(
     );
     return false;
   }
+  final roomName = room.getLocalizedDisplayname(MatrixLocals(L10n.of(context)));
   final time = await _pickSendTime(context);
   if (time == null) return false;
   await SCommScheduledSend.save(
@@ -65,6 +68,7 @@ Future<bool> scheduleMessage(
       id: room.client.generateUniqueTransactionId(),
       clientName: room.client.clientName,
       roomId: room.id,
+      roomName: roomName,
       text: text,
       sendAt: time,
       replyTo: replyTo,
@@ -305,6 +309,66 @@ class _ScheduledMessagesSheet extends StatelessWidget {
                     child: Text(L10n.of(context).delete),
                   ),
                 ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// Above the chat list: messages for chats this account is no longer in,
+/// which have no chat left to show them.
+class LeftChatScheduledMessages extends StatelessWidget {
+  final Client client;
+  const LeftChatScheduledMessages(this.client, {super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: SCommScheduledSend.changes,
+    builder: (context, _, _) {
+      final colors = Theme.of(context).colorScheme;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final message in SCommScheduledSend.forLeftRooms(client))
+            Padding(
+              key: ValueKey(message.id),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Material(
+                color: colors.errorContainer,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.hardEdge,
+                child: ListTile(
+                  textColor: colors.onErrorContainer,
+                  iconColor: colors.onErrorContainer,
+                  title: Text(
+                    "Not sent: you're no longer in "
+                    '${message.roomName ?? 'that chat'}',
+                  ),
+                  subtitle: Text(
+                    message.text,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: L10n.of(context).copy,
+                        icon: const Icon(Icons.copy_outlined),
+                        onPressed: () => Clipboard.setData(
+                          ClipboardData(text: message.text),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: L10n.of(context).delete,
+                        icon: const Icon(Icons.delete_outlined),
+                        onPressed: () => SCommScheduledSend.remove(message.id),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
         ],

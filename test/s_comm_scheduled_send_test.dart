@@ -22,6 +22,8 @@ import 'utils/test_client.dart';
 class _Server extends http.BaseClient {
   final http.Client inner;
   http.Response Function() answer = _ok;
+  http.Response Function() joinedRooms = () =>
+      http.Response(jsonEncode({'joined_rooms': <String>[]}), 200);
   final sends = <({String txid, Map<String, Object?> content})>[];
   _Server(this.inner);
 
@@ -30,6 +32,14 @@ class _Server extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (request.url.path.endsWith('/joined_rooms')) {
+      final response = joinedRooms();
+      return http.StreamedResponse(
+        Stream.value(response.bodyBytes),
+        response.statusCode,
+        request: request,
+      );
+    }
     if (!request.url.path.contains('/send/')) return inner.send(request);
     sends.add((
       txid: request.url.pathSegments.last,
@@ -144,6 +154,32 @@ void main() {
       expect(waiting(), isEmpty);
     });
 
+    test('a message for a room that was left waits for the user', () async {
+      client.rooms.remove(room);
+      await SCommScheduledSend.save(message('a'));
+
+      // Can't tell while offline, or while another device's join isn't here.
+      server.joinedRooms = () => http.Response('{}', 502);
+      await SCommScheduledSend.sendDue();
+      expect(waiting().single.refused, isFalse);
+      server.joinedRooms = () => http.Response(
+        jsonEncode({
+          'joined_rooms': [room.id],
+        }),
+        200,
+      );
+      await SCommScheduledSend.sendDue(retryNow: true);
+      expect(waiting().single.refused, isFalse);
+      expect(SCommScheduledSend.forLeftRooms(client), isEmpty);
+
+      server.joinedRooms = () =>
+          http.Response(jsonEncode({'joined_rooms': <String>[]}), 200);
+      await SCommScheduledSend.sendDue(retryNow: true);
+      expect(waiting().single.refused, isTrue);
+      expect(SCommScheduledSend.forLeftRooms(client).single.id, 'a');
+      expect(server.sends, isEmpty);
+    });
+
     test('survives a restart, and goes when the account does', () async {
       final saved = message('a');
       await SCommScheduledSend.save(
@@ -164,7 +200,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await AppSettings.init(loadWebConfigFile: false);
     final client = _FakeClient();
-    final room = Room(id: RoomId('!later:example.org'), client: client);
+    final room = _NamedRoom(id: RoomId('!later:example.org'), client: client);
     bool? scheduled;
     await tester.pumpWidget(
       MaterialApp(
@@ -173,6 +209,7 @@ void main() {
           body: Builder(
             builder: (context) => Column(
               children: [
+                LeftChatScheduledMessages(client),
                 ScheduledMessagesBar(room),
                 // The way the send button is built.
                 GestureDetector(
@@ -223,6 +260,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(SCommScheduledSend.forRoom(room), isEmpty);
     expect(find.text('None left'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+
+    // The client doesn't know the room any more.
+    await SCommScheduledSend.save(
+      message.failed(refused: true, now: DateTime.now()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no longer in Breakfast'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.delete_outlined));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no longer in'), findsNothing);
+    expect(SCommScheduledSend.forRoom(room), isEmpty);
   });
 }
 
@@ -231,4 +281,15 @@ class _FakeClient extends Fake implements Client {
   String get clientName => 'test';
   @override
   String generateUniqueTransactionId() => 'txid';
+  @override
+  Room? getRoomById(RoomId id) => null;
+}
+
+class _NamedRoom extends Room {
+  _NamedRoom({required super.id, required super.client});
+
+  @override
+  String getLocalizedDisplayname([
+    MatrixLocalizations i18n = const MatrixDefaultLocalizations(),
+  ]) => 'Breakfast';
 }

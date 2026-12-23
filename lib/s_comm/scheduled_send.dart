@@ -28,6 +28,9 @@ class ScheduledMessage {
   final String id;
   final String clientName;
   final String roomId;
+
+  /// To say where it was going once this account has left the room.
+  final String? roomName;
   final String text;
   final DateTime sendAt;
   final String? replyTo;
@@ -38,13 +41,15 @@ class ScheduledMessage {
   final DateTime? retryAt;
   final int attempts;
 
-  /// The server refused it, so it waits for the user instead.
+  /// The server refused it, or this account is no longer in the room, so it
+  /// waits for the user instead.
   final bool refused;
 
   const ScheduledMessage({
     required this.id,
     required this.clientName,
     required this.roomId,
+    this.roomName,
     required this.text,
     required this.sendAt,
     this.replyTo,
@@ -63,6 +68,7 @@ class ScheduledMessage {
         id: id,
         clientName: clientName,
         roomId: roomId,
+        roomName: roomName,
         text: text ?? this.text,
         sendAt: sendAt ?? this.sendAt,
         replyTo: replyTo,
@@ -75,6 +81,7 @@ class ScheduledMessage {
         id: id,
         clientName: clientName,
         roomId: roomId,
+        roomName: roomName,
         text: text,
         sendAt: sendAt,
         replyTo: replyTo,
@@ -90,6 +97,7 @@ class ScheduledMessage {
     'id': id,
     'client': clientName,
     'room': roomId,
+    'room_name': ?roomName,
     'text': text,
     'send_at': sendAt.millisecondsSinceEpoch,
     'reply_to': ?replyTo,
@@ -106,6 +114,7 @@ class ScheduledMessage {
       id: json['id'] as String,
       clientName: json['client'] as String,
       roomId: json['room'] as String,
+      roomName: json['room_name'] as String?,
       text: json['text'] as String,
       sendAt: DateTime.fromMillisecondsSinceEpoch(json['send_at'] as int),
       replyTo: json['reply_to'] as String?,
@@ -118,6 +127,13 @@ class ScheduledMessage {
       refused: json['refused'] as bool? ?? false,
     );
   }
+}
+
+class _NotInRoom implements Exception {
+  const _NotInRoom();
+
+  @override
+  String toString() => 'No longer in the room';
 }
 
 /// Sends messages later, from this device: the server never knows about them
@@ -183,6 +199,17 @@ abstract class SCommScheduledSend {
   static List<ScheduledMessage> forRoom(Room room) => _all
       .where(
         (m) => m.clientName == room.client.clientName && m.roomId == room.id,
+      )
+      .toList();
+
+  /// What couldn't be sent because [client] is no longer in the room, which
+  /// leaves no chat to show it in.
+  static List<ScheduledMessage> forLeftRooms(Client client) => _all
+      .where(
+        (m) =>
+            m.refused &&
+            m.clientName == client.clientName &&
+            client.getRoomById(RoomId(m.roomId))?.membership != Membership.join,
       )
       .toList();
 
@@ -292,6 +319,7 @@ abstract class SCommScheduledSend {
     } catch (e, s) {
       Logs().w('Unable to send a scheduled message', e, s);
       refused =
+          e is _NotInRoom ||
           e is EventTooLarge ||
           (e is MatrixException && e.error == MatrixError.M_FORBIDDEN);
     } finally {
@@ -323,6 +351,7 @@ abstract class SCommScheduledSend {
         id: message.id.hashCode & 0x7fffffff,
         title:
             room?.getLocalizedDisplayname(MatrixLocals(l10n)) ??
+            message.roomName ??
             AppSettings.applicationName.value,
         body: "A scheduled message couldn't be sent",
         payload: FluffyChatPushPayload(
@@ -374,7 +403,12 @@ abstract class SCommScheduledSend {
       }
     }
     final room = client.getRoomById(RoomId(message.roomId));
-    if (room == null) return false;
+    if (room == null || room.membership != Membership.join) {
+      // Joined on another device, but not synced here yet? Then try again.
+      final joined = await client.getJoinedRooms();
+      if (joined.any((id) => id == message.roomId)) return false;
+      throw const _NotInRoom();
+    }
 
     final replyTo = message.replyTo;
     final threadRoot = message.threadRoot;
