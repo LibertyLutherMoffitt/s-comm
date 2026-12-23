@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/s_comm/look/avatar_clip.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -92,57 +93,64 @@ class Avatar extends StatelessWidget {
                         side: BorderSide.none,
                       )),
             clipBehavior: Clip.antiAlias,
-            child: MxcImage(
-              client: client,
-              // s-comm: the Material's shape clips our avatar shapes.
-              borderRadius: this.borderRadius == null
-                  ? BorderRadius.zero
-                  : borderRadius,
-              key: ValueKey(mxContent.toString()),
-              cacheKey:
-                  '${mxContent}_${size}_${animated ? 'animated' : 'static'}',
-              uri: mxContent,
-              isThumbnail: !animated,
-              animated: animated,
-              fit: BoxFit.cover,
-              width: size,
-              height: size,
-              placeholder: (_) => noPic
-                  ? Container(
-                      decoration: BoxDecoration(
-                        color:
-                            backgroundColor ??
-                            (whiteText
-                                ? theme.colorScheme.primaryContainer
-                                : fallbackLetters.colorScheme.primaryContainer),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        fallbackLetters,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: SCommLook.showsRunes
-                              ? SCommFonts.runic
-                              : 'RobotoMono',
+            // s-comm: the picture is clipped just under the outline.
+            child: SCommAvatarPictureClip(
+              enabled: shapeBorder == null && this.borderRadius == null,
+              size: size,
+              child: MxcImage(
+                client: client,
+                // s-comm: the Material's shape clips our avatar shapes.
+                borderRadius: this.borderRadius == null
+                    ? BorderRadius.zero
+                    : borderRadius,
+                key: ValueKey(mxContent.toString()),
+                cacheKey:
+                    '${mxContent}_${size}_${animated ? 'animated' : 'static'}',
+                uri: mxContent,
+                isThumbnail: !animated,
+                animated: animated,
+                fit: BoxFit.cover,
+                width: size,
+                height: size,
+                placeholder: (_) => noPic
+                    ? Container(
+                        decoration: BoxDecoration(
                           color:
-                              textColor ??
+                              backgroundColor ??
                               (whiteText
-                                  ? theme.colorScheme.onPrimaryContainer
+                                  ? theme.colorScheme.primaryContainer
                                   : fallbackLetters
                                         .colorScheme
-                                        .onPrimaryContainer),
-                          fontWeight: FontWeight.bold,
-                          fontSize: (size / 2.5).roundToDouble(),
+                                        .primaryContainer),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          fallbackLetters,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: SCommLook.showsRunes
+                                ? SCommFonts.runic
+                                : 'RobotoMono',
+                            color:
+                                textColor ??
+                                (whiteText
+                                    ? theme.colorScheme.onPrimaryContainer
+                                    : fallbackLetters
+                                          .colorScheme
+                                          .onPrimaryContainer),
+                            fontWeight: FontWeight.bold,
+                            fontSize: (size / 2.5).roundToDouble(),
+                          ),
+                        ),
+                      )
+                    : Center(
+                        child: Icon(
+                          Icons.person_2,
+                          color: theme.colorScheme.tertiary,
+                          size: size / 1.5,
                         ),
                       ),
-                    )
-                  : Center(
-                      child: Icon(
-                        Icons.person_2,
-                        color: theme.colorScheme.tertiary,
-                        size: size / 1.5,
-                      ),
-                    ),
+              ),
             ),
           ),
         ),

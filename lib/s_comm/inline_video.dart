@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:math';
+
 import 'package:chewie/chewie.dart';
 import 'package:fluffychat/s_comm/video_source.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
@@ -33,6 +35,9 @@ class SCommInlineVideo extends StatefulWidget {
 }
 
 class _SCommInlineVideoState extends State<SCommInlineVideo> {
+  static const _minWidth = 340.0;
+  static const _maxHeight = 480.0;
+
   SCommVideoSource? _source;
   ChewieController? _chewie;
   bool _loading = false;
@@ -92,14 +97,28 @@ class _SCommInlineVideoState extends State<SCommInlineVideo> {
   Widget build(BuildContext context) {
     final chewie = _chewie;
     if (chewie != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          color: Colors.black,
-          width: widget.width,
-          height: widget.height,
-          child: Chewie(controller: chewie),
-        ),
+      // The player's control bar needs room for play, volume, time,
+      // settings and full screen. A small or tall video's thumbnail is too
+      // narrow for it and cut the full screen button off, so the player is
+      // at least [_minWidth] wide (the video is letterboxed inside).
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final aspect = chewie.aspectRatio ?? widget.width / widget.height;
+          var width = max(widget.width, _minWidth);
+          if (constraints.hasBoundedWidth) {
+            width = min(width, constraints.maxWidth);
+          }
+          final height = max(widget.height, min(width / aspect, _maxHeight));
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              color: Colors.black,
+              width: width,
+              height: height,
+              child: Chewie(controller: chewie),
+            ),
+          );
+        },
       );
     }
     final idle = widget.idle(_play);

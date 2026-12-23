@@ -15,6 +15,9 @@ void main() {
       ['https://example.com/a', 'https://en.wikipedia.org/wiki/Foo_(bar)'],
     );
     expect(SCommLinkPreviews.linksIn('no links here'), isEmpty);
+    expect(SCommLinkPreviews.linksIn('see www.xkcd.com/927 and xkcd.com'), [
+      'https://www.xkcd.com/927',
+    ]);
   });
 
   test('reads a news page', () {

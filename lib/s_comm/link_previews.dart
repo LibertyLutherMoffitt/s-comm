@@ -29,7 +29,11 @@ import 'package:matrix/src/utils/markdown.dart';
 abstract class SCommLinkPreviews {
   static const key = 'com.beeper.linkpreviews';
 
-  static final _url = RegExp(r'''https?://[^\s<>"'`]+''');
+  // Links as the chat shows them: with http(s):// or starting with www.
+  static final _url = RegExp(
+    r'''(?:https?://|\bwww\.)[^\s<>"'`]+''',
+    caseSensitive: false,
+  );
 
   static final Map<String, Future<Map<String, Object?>?>> _cache = {};
 
@@ -49,6 +53,7 @@ abstract class SCommLinkPreviews {
         }
         link = link.substring(0, link.length - 1);
       }
+      if (link.toLowerCase().startsWith('www.')) link = 'https://$link';
       final uri = Uri.tryParse(link);
       if (uri == null || uri.host.isEmpty) continue;
       if (uri.host == 'matrix.to') continue;
@@ -66,7 +71,7 @@ abstract class SCommLinkPreviews {
   /// for them (and half-typed links aren't fetched).
   static void prefetch(Room room, String text) {
     _prefetchTimer?.cancel();
-    if (!enabled || !text.contains('http')) return;
+    if (!enabled || linksIn(text).isEmpty) return;
     _prefetchTimer = Timer(const Duration(milliseconds: 800), () {
       for (final link in linksIn(text)) {
         _preview(room, link);
@@ -133,17 +138,23 @@ abstract class SCommLinkPreviews {
         _preview(
           room,
           link,
-        ).timeout(const Duration(seconds: 6), onTimeout: () => null),
+        ).timeout(const Duration(seconds: 10), onTimeout: () => null),
     ]).then((all) => all.nonNulls.toList());
   }
 
-  static Future<Map<String, Object?>?> _preview(Room room, String link) =>
-      _cache['${room.encrypted}|$link'] ??= _make(room, link).catchError((
-        Object e,
-      ) {
-        Logs().w('s-comm: no link preview for $link', e);
-        return null;
-      });
+  static Future<Map<String, Object?>?> _preview(Room room, String link) {
+    final key = '${room.encrypted}|$link';
+    return _cache[key] ??= _make(room, link)
+        .catchError((Object e) {
+          Logs().w('s-comm: no link preview for $link', e);
+          return null;
+        })
+        .then((preview) {
+          // A page that was down or slow gets another try next time.
+          if (preview == null) _cache.remove(key);
+          return preview;
+        });
+  }
 
   static Future<Map<String, Object?>?> _make(Room room, String link) async {
     final client = room.client;
@@ -184,6 +195,30 @@ abstract class SCommLinkPreviews {
     };
     final imageUrl = page.image;
     if (imageUrl != null) {
+      // The picture gets its own time limit, so a big or slow one leaves a
+      // preview without a picture instead of no preview at all.
+      await _addImage(room, preview, page, imageUrl).timeout(
+        const Duration(seconds: 6),
+        onTimeout: () =>
+            Logs().w('s-comm: link preview picture too slow: $imageUrl'),
+      );
+    }
+    if (page.title == null &&
+        page.description == null &&
+        !preview.containsKey('matrix:image:size')) {
+      return null;
+    }
+    return preview;
+  }
+
+  static Future<void> _addImage(
+    Room room,
+    Map<String, Object?> preview,
+    _Page page,
+    Uri imageUrl,
+  ) async {
+    final client = room.client;
+    {
       final image = await _download(
         imageUrl,
         maxBytes: 3 * 1024 * 1024,
@@ -229,12 +264,6 @@ abstract class SCommLinkPreviews {
         }
       }
     }
-    if (page.title == null &&
-        page.description == null &&
-        !preview.containsKey('matrix:image:size')) {
-      return null;
-    }
-    return preview;
   }
 
   static const _userAgent =
@@ -306,6 +335,14 @@ abstract class SCommLinkPreviews {
     }
     if (!type.contains('html')) return null;
     return _parse(uri, utf8.decode(response.bodyBytes, allowMalformed: true));
+  }
+
+  /// What [_readPage] makes of [uri], for tests.
+  @visibleForTesting
+  static Future<Map<String, Object?>?> readPageForTest(Uri uri) async {
+    final p = await _readPage(uri);
+    if (p == null) return null;
+    return {'title': p.title, 'image': p.image?.toString()};
   }
 
   /// A page's title, description, site and picture, for tests.

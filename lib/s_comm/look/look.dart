@@ -406,7 +406,21 @@ abstract class SCommLook {
       (layout == MessageLayout.split || layout == MessageLayout.mirrored);
 
   /// The avatar outline shape for a [size]-pixel avatar.
-  static ShapeBorder avatarBorder(double size, Color outlineColor) {
+  /// How far inside the avatar's edge its picture is clipped: under the
+  /// outline, so the picture's anti-aliased rim never shows outside it.
+  static double avatarPictureInset(double size) =>
+      avatarOutline == AvatarOutline.none ? 0 : 1;
+
+  static ShapeBorder avatarBorder(double size, Color outlineColor) =>
+      avatarBorderFor(avatarShape, avatarOutline, size, outlineColor);
+
+  @visibleForTesting
+  static ShapeBorder avatarBorderFor(
+    AvatarShape avatarShape,
+    AvatarOutline avatarOutline,
+    double size,
+    Color outlineColor,
+  ) {
     final side = switch (avatarOutline) {
       AvatarOutline.none => BorderSide.none,
       AvatarOutline.thin => BorderSide(
@@ -418,7 +432,7 @@ abstract class SCommLook {
         width: max(2, size / 16),
       ),
     };
-    return switch (avatarShape) {
+    final border = switch (avatarShape) {
       AvatarShape.circle => CircleBorder(side: side),
       AvatarShape.squircle => RoundedSuperellipseBorder(
         borderRadius: BorderRadius.circular(size / 3),
@@ -431,6 +445,7 @@ abstract class SCommLook {
       AvatarShape.square => RoundedRectangleBorder(side: side),
       AvatarShape.hexagon => _HexagonBorder(side: side),
     };
+    return border;
   }
 
   static Future<void> applyPreset(
@@ -478,9 +493,8 @@ class _HexagonBorder extends OutlinedBorder {
     return path..close();
   }
 
-  // The outline is drawn as a band just inside the hexagon's own edge, and
-  // the picture is clipped half a pixel further in, so no corner of the
-  // picture shows past the outline.
+  // The outline is drawn as a band just inside the hexagon's own edge (the
+  // avatar clips its picture a pixel further in, see [avatarPictureInset]).
   bool get _outlined => side.style != BorderStyle.none && side.width > 0;
 
   @override
@@ -488,8 +502,7 @@ class _HexagonBorder extends OutlinedBorder {
       _path(rect.deflate(_outlined ? side.width * 2 / sqrt(3) : 0));
 
   @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
-      _path(_outlined ? rect.deflate(0.5) : rect);
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
