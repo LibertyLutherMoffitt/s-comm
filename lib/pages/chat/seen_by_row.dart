@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/s_comm/seen_by.dart';
 import 'package:fluffychat/utils/room_status_extension.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -59,35 +60,39 @@ class SeenByRow extends StatelessWidget {
               left: 8,
               right: 8,
             ),
-            child: Wrap(
-              spacing: 4,
-              children: [
-                ...(seenByUsers.length > maxAvatars
-                        ? seenByUsers.sublist(0, maxAvatars)
-                        : seenByUsers)
-                    .map(
-                      (user) => Avatar(
-                        mxContent: user.avatarUrl,
-                        name: user.calcDisplayname(),
-                        size: 16,
+            // s-comm: hover for the names, click for everyone.
+            child: SCommSeenByTap(
+              users: seenByUsers,
+              child: Wrap(
+                spacing: 4,
+                children: [
+                  ...(seenByUsers.length > maxAvatars
+                          ? seenByUsers.sublist(0, maxAvatars)
+                          : seenByUsers)
+                      .map(
+                        (user) => Avatar(
+                          mxContent: user.avatarUrl,
+                          name: user.calcDisplayname(),
+                          size: 16,
+                        ),
                       ),
-                    ),
-                if (seenByUsers.length > maxAvatars)
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: Material(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(32),
-                      child: Center(
-                        child: Text(
-                          '+${seenByUsers.length - maxAvatars}',
-                          style: const TextStyle(fontSize: 9),
+                  if (seenByUsers.length > maxAvatars)
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: Material(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(32),
+                        child: Center(
+                          child: Text(
+                            '+${seenByUsers.length - maxAvatars}',
+                            style: const TextStyle(fontSize: 9),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         );

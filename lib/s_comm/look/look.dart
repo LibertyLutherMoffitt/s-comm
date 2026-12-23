@@ -478,20 +478,34 @@ class _HexagonBorder extends OutlinedBorder {
     return path..close();
   }
 
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      _path(rect.deflate(side.strokeInset));
+  // The outline is drawn as a band just inside the hexagon's own edge, and
+  // the picture is clipped half a pixel further in, so no corner of the
+  // picture shows past the outline.
+  bool get _outlined => side.style != BorderStyle.none && side.width > 0;
 
   @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _path(rect.deflate(_outlined ? side.width * 2 / sqrt(3) : 0));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      _path(_outlined ? rect.deflate(0.5) : rect);
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    if (side.style == BorderStyle.none || side.width == 0) return;
-    canvas.drawPath(
-      _path(rect.deflate(side.strokeInset)),
-      side.toPaint()..style = PaintingStyle.stroke,
-    );
+    if (!_outlined) return;
+    final outer = _path(rect);
+    canvas
+      ..save()
+      ..clipPath(outer)
+      ..drawPath(
+        outer,
+        side.toPaint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = side.width * 2
+          ..strokeJoin = StrokeJoin.miter,
+      )
+      ..restore();
   }
 
   @override

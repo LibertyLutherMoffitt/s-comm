@@ -5,6 +5,7 @@
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
+import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +50,10 @@ Future<void> showMessageContextMenu(
       controller.room.canSendDefaultMessages;
   final canReact =
       event.status.isSent && controller.room.canSendDefaultMessages;
+  final hasReactions = event.hasAggregatedEvents(
+    controller.timeline!,
+    RelationshipTypes.reaction,
+  );
   final ownReactions = event
       .aggregatedEvents(controller.timeline!, RelationshipTypes.reaction)
       .where((e) => e.senderId == e.room.client.userID)
@@ -91,6 +96,8 @@ Future<void> showMessageContextMenu(
         ),
       if (canSave)
         _Item(_Action.save, Icons.download_outlined, l10n.downloadFile),
+      if (hasReactions)
+        _Item(_Action.reactions, Icons.emoji_emotions_outlined, 'Reactions'),
       _Item(_Action.select, Icons.check_circle_outline, l10n.select),
       _Item(_Action.info, Icons.info_outlined, l10n.messageInfo),
       if (canRedact)
@@ -113,6 +120,10 @@ Future<void> showMessageContextMenu(
   switch (action) {
     case _Action.copySelection:
       break;
+    case _Action.reactions:
+      controller.clearSelectedEvents();
+      if (!context.mounted) return;
+      await showSCommReactionsDialog(context, event, controller.timeline!);
     case _Action.reply:
       controller.replyAction(replyTo: event);
     case _Action.thread:
@@ -158,6 +169,7 @@ enum _Action {
   pin,
   save,
   select,
+  reactions,
   info,
   redact,
 }

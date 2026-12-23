@@ -2,110 +2,208 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 /// Hovering a reaction shows who reacted, like Discord: the emoji large,
-/// then "Alice, Bob and 3 others reacted with :heart:". Touch keeps
-/// FluffyChat's long-press list of everyone.
-class SCommReactorsTooltip extends StatelessWidget {
+/// then "Alice, Bob and 3 others reacted with :heart:". The card stays while
+/// the mouse is on it, and a click on it (or on "3 others") opens
+/// [onShowAll], the list of everyone, a tab per emoji. Touch keeps the
+/// long press for that list.
+class SCommReactorsTooltip extends StatefulWidget {
   final String reactionKey;
   final List<User> reactors;
   final Widget child;
+  final VoidCallback? onShowAll;
 
   const SCommReactorsTooltip({
     super.key,
     required this.reactionKey,
     required this.reactors,
     required this.child,
+    this.onShowAll,
   });
 
   /// "Alice", "Alice and Bob", "Alice, Bob and Carol",
   /// "Alice, Bob, Carol and 4 others".
   static String names(List<String> names) {
-    if (names.isEmpty) return 'Nobody';
-    if (names.length == 1) return names.single;
+    final (shown, others) = _split(names);
+    if (others == null) return shown;
+    return '$shown and $others';
+  }
+
+  static (String, String?) _split(List<String> names) {
+    if (names.isEmpty) return ('Nobody', null);
+    if (names.length == 1) return (names.single, null);
     if (names.length <= 3) {
-      return '${names.sublist(0, names.length - 1).join(', ')} '
-          'and ${names.last}';
+      return (
+        '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}',
+        null,
+      );
     }
     final others = names.length - 3;
-    return '${names.take(3).join(', ')} and $others '
-        '${others == 1 ? 'other' : 'others'}';
+    return (
+      names.take(3).join(', '),
+      '$others ${others == 1 ? 'other' : 'others'}',
+    );
+  }
+
+  @override
+  State<SCommReactorsTooltip> createState() => _SCommReactorsTooltipState();
+}
+
+class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+  Timer? _timer;
+
+  void _hoverChild(bool inside) {
+    _timer?.cancel();
+    _timer = Timer(
+      inside
+          ? const Duration(milliseconds: 250)
+          : const Duration(milliseconds: 200),
+      inside ? _portal.show : _portal.hide,
+    );
+  }
+
+  void _hoverCard(bool inside) {
+    _timer?.cancel();
+    if (!inside) {
+      _timer = Timer(const Duration(milliseconds: 200), _portal.hide);
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _showAll() {
+    _timer?.cancel();
+    _portal.hide();
+    widget.onShowAll?.call();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (reactors.isEmpty) return child;
+    if (widget.reactors.isEmpty) return widget.child;
+    return CompositedTransformTarget(
+      link: _link,
+      child: OverlayPortal(
+        controller: _portal,
+        overlayChildBuilder: (context) => Positioned(
+          left: 0,
+          top: 0,
+          child: CompositedTransformFollower(
+            link: _link,
+            showWhenUnlinked: false,
+            targetAnchor: Alignment.topCenter,
+            followerAnchor: Alignment.bottomCenter,
+            offset: const Offset(0, -6),
+            child: MouseRegion(
+              onEnter: (_) => _hoverCard(true),
+              onExit: (_) => _hoverCard(false),
+              child: _card(context),
+            ),
+          ),
+        ),
+        child: MouseRegion(
+          onEnter: (_) => _hoverChild(true),
+          onExit: (_) => _hoverChild(false),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+
+  Widget _card(BuildContext context) {
     final theme = Theme.of(context);
-    final shortcode = reactionKey.startsWith('mxc://')
+    final key = widget.reactionKey;
+    final shortcode = key.startsWith('mxc://')
         ? null
-        : SCommShortcodes.nameFor(reactionKey);
-    final who = names(reactors.map((u) => u.calcDisplayname()).toList());
+        : SCommShortcodes.nameFor(key);
+    final (shown, others) = SCommReactorsTooltip._split(
+      widget.reactors.map((u) => u.calcDisplayname()).toList(),
+    );
     final textStyle = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurface,
     );
-    return Tooltip(
-      triggerMode: TooltipTriggerMode.manual,
-      waitDuration: const Duration(milliseconds: 250),
-      preferBelow: false,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
+    const bold = TextStyle(fontWeight: FontWeight.bold);
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest,
+      elevation: 4,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        boxShadow: kElevationToShadow[4],
-      ),
-      padding: const EdgeInsets.all(8),
-      richMessage: WidgetSpan(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 260),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (reactionKey.startsWith('mxc://'))
-                MxcImage(
-                  uri: Uri.parse(reactionKey),
-                  width: 40,
-                  height: 40,
-                  animated: true,
-                  isThumbnail: false,
-                )
-              else
-                Text(reactionKey, style: const TextStyle(fontSize: 36)),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text.rich(
-                  TextSpan(
-                    style: textStyle,
-                    children: [
-                      TextSpan(
-                        text: who,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      TextSpan(
-                        text: shortcode == null
-                            ? ' reacted'
-                            : ' reacted with $shortcode',
-                      ),
-                    ],
+        onTap: widget.onShowAll == null ? null : _showAll,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 260),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (key.startsWith('mxc://'))
+                  MxcImage(
+                    uri: Uri.parse(key),
+                    width: 40,
+                    height: 40,
+                    animated: true,
+                    isThumbnail: false,
+                  )
+                else
+                  Text(key, style: const TextStyle(fontSize: 36)),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text.rich(
+                    TextSpan(
+                      style: textStyle,
+                      children: [
+                        TextSpan(text: shown, style: bold),
+                        if (others != null) ...[
+                          const TextSpan(text: ' and '),
+                          TextSpan(
+                            text: others,
+                            style: bold.copyWith(
+                              decoration: widget.onShowAll == null
+                                  ? null
+                                  : TextDecoration.underline,
+                            ),
+                          ),
+                        ],
+                        TextSpan(
+                          text: shortcode == null
+                              ? ' reacted'
+                              : ' reacted with $shortcode',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-      child: child,
     );
   }
 }
 
 extension SCommReactorsTooltipExtension on Widget {
-  Widget withSCommReactors(String reactionKey, List<User>? reactors) =>
-      SCommReactorsTooltip(
-        reactionKey: reactionKey,
-        reactors: reactors ?? const [],
-        child: this,
-      );
+  Widget withSCommReactors(
+    String reactionKey,
+    List<User>? reactors, {
+    VoidCallback? onShowAll,
+  }) => SCommReactorsTooltip(
+    reactionKey: reactionKey,
+    reactors: reactors ?? const [],
+    onShowAll: onShowAll,
+    child: this,
+  );
 }

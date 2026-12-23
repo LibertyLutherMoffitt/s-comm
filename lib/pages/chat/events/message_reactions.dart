@@ -7,6 +7,7 @@ import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/s_comm/reactors_tooltip.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
@@ -28,6 +29,8 @@ class MessageReactions extends StatelessWidget {
       RelationshipTypes.reaction,
     );
     final reactionMap = <String, _ReactionEntry>{};
+    // s-comm: unused since the reactions dialog; kept for upstream merges.
+    // ignore: unused_local_variable
     final client = Matrix.of(context).client;
 
     final reactionsByTime = allReactionEvents.toList()
@@ -70,36 +73,50 @@ class MessageReactions extends StatelessWidget {
         alignment: ownMessage ? WrapAlignment.end : WrapAlignment.start,
         children: [
           ...reactionList.map(
-            (r) => _Reaction(
-              reactionKey: r.key,
-              count: r.count,
-              reacted: r.reacted,
-              sending: r.sending,
-              onTap: () {
-                if (r.reacted) {
-                  final evt = allReactionEvents.firstWhereOrNull(
-                    (e) =>
-                        e.senderId == e.room.client.userID &&
-                        e.content.tryGetMap('m.relates_to')?['key'] == r.key,
-                  );
-                  if (evt != null) {
-                    if (evt.status.isSending) return;
-                    showFutureLoadingDialog(
-                      context: context,
-                      future: evt.status.isSent
-                          ? evt.redactEvent
-                          : evt.cancelSend,
-                    );
-                  }
-                } else {
-                  event.room.sendReaction(event.eventId, r.key);
-                }
-              },
-              onLongPress: () async => await _AdaptableReactorsDialog(
-                client: client,
-                reactionEntry: r,
-              ).show(context),
-            ).withSCommReactors(r.key, r.reactors),
+            (r) =>
+                _Reaction(
+                  reactionKey: r.key,
+                  count: r.count,
+                  reacted: r.reacted,
+                  sending: r.sending,
+                  onTap: () {
+                    if (r.reacted) {
+                      final evt = allReactionEvents.firstWhereOrNull(
+                        (e) =>
+                            e.senderId == e.room.client.userID &&
+                            e.content.tryGetMap('m.relates_to')?['key'] ==
+                                r.key,
+                      );
+                      if (evt != null) {
+                        if (evt.status.isSending) return;
+                        showFutureLoadingDialog(
+                          context: context,
+                          future: evt.status.isSent
+                              ? evt.redactEvent
+                              : evt.cancelSend,
+                        );
+                      }
+                    } else {
+                      event.room.sendReaction(event.eventId, r.key);
+                    }
+                  },
+                  // s-comm: everyone, a tab per emoji (like Discord).
+                  onLongPress: () => showSCommReactionsDialog(
+                    context,
+                    event,
+                    timeline,
+                    initialKey: r.key,
+                  ),
+                ).withSCommReactors(
+                  r.key,
+                  r.reactors,
+                  onShowAll: () => showSCommReactionsDialog(
+                    context,
+                    event,
+                    timeline,
+                    initialKey: r.key,
+                  ),
+                ),
           ),
         ],
       ),
@@ -194,10 +211,13 @@ class _ReactionEntry {
   });
 }
 
+// s-comm: replaced by showSCommReactionsDialog; kept for upstream merges.
+// ignore: unused_element
 class _AdaptableReactorsDialog extends StatelessWidget {
   final Client? client;
   final _ReactionEntry? reactionEntry;
 
+  // ignore: unused_element_parameter
   const _AdaptableReactorsDialog({this.client, this.reactionEntry});
 
   Future<bool?> show(BuildContext context) => showDialog(
