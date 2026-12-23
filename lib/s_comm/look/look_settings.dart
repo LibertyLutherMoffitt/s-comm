@@ -172,11 +172,34 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           SCommSettings.messageLayout,
           () => setState(() {}),
         ),
+        _Choice(
+          'Reaction size',
+          ReactionSize.values,
+          SCommLook.reactionSize,
+          (v) => switch (v) {
+            ReactionSize.normal => 'Normal',
+            ReactionSize.large => 'Large',
+            ReactionSize.huge => 'Huge',
+          },
+          SCommSettings.reactionSize,
+          () => setState(() {}),
+          partOfPreset: false,
+        ),
         Divider(color: theme.dividerColor),
         _Heading('Profile pictures'),
         const SCommSwitchListTile(
           setting: SCommSettings.showAvatars,
           title: 'Show profile pictures in chats',
+        ),
+        ValueListenableBuilder(
+          valueListenable: SCommSettings.changes,
+          builder: (context, _, _) => SCommSettings.showAvatars.value
+              ? const SizedBox.shrink()
+              : const SCommSwitchListTile(
+                  setting: SCommSettings.namesBeside,
+                  title: 'Names to the left of messages',
+                  subtitle: 'Like Discord: each name in a column of its own',
+                ),
         ),
         _Choice(
           'Shape',

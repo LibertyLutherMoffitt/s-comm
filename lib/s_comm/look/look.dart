@@ -30,6 +30,16 @@ enum AvatarShape { circle, squircle, rounded, square, hexagon }
 
 enum AvatarOutline { none, thin, thick }
 
+/// How big emoji reactions are under messages.
+enum ReactionSize {
+  normal(1.0),
+  large(1.4),
+  huge(1.8);
+
+  final double scale;
+  const ReactionSize(this.scale);
+}
+
 /// A named look, applied in one tap from Settings > Style.
 class LookPreset {
   final String id;
@@ -47,6 +57,9 @@ class LookPreset {
   final bool showAvatars;
   final AvatarShape avatarShape;
 
+  /// Null keeps the outline that was chosen by hand.
+  final AvatarOutline? avatarOutline;
+
   const LookPreset({
     required this.id,
     required this.name,
@@ -60,6 +73,7 @@ class LookPreset {
     this.layout = MessageLayout.split,
     this.showAvatars = true,
     this.avatarShape = AvatarShape.circle,
+    this.avatarOutline,
   });
 }
 
@@ -77,11 +91,38 @@ abstract class SCommLook {
     ('Gold', Color(0xFFF2C94C)),
     ('Teal', Color(0xFF0CA678)),
     ('Rose', Color(0xFFE64980)),
+    ('Brass', brass),
     ('FluffyChat', AppConfig.primaryColor),
   ];
 
+  /// FluffyChat's own default colour, before s-comm's brass.
+  static const fluffyChatSeed = 0xFF5625BA;
+
+  /// The colours of s-comm's icon: the brass of its hexagon, the red of
+  /// the watermelon, and the dark plum ground behind it.
+  static const brass = Color(0xFFD6AE57);
+  static const melon = Color(0xFFD01D38);
+  static const ground = Color(0xFF120A16);
+
+  /// The look a new install starts with.
+  static const defaultPresetId = 's-comm';
+
   static const presets = <LookPreset>[
-    LookPreset(id: 'fluffychat', name: 'FluffyChat'),
+    LookPreset(
+      id: defaultPresetId,
+      name: 's-comm (default)',
+      primary: brass,
+      background: ground,
+      accent: melon,
+      avatarShape: AvatarShape.hexagon,
+      avatarOutline: AvatarOutline.thin,
+    ),
+    LookPreset(
+      id: 'fluffychat',
+      name: 'FluffyChat',
+      primary: Color(fluffyChatSeed),
+      avatarOutline: AvatarOutline.none,
+    ),
     LookPreset(
       id: 'ws42',
       name: 'ws42 (watermelon)',
@@ -178,6 +219,20 @@ abstract class SCommLook {
   );
 
   static bool get showAvatarsInChat => SCommSettings.showAvatars.value;
+
+  /// Names in a column to the left of the messages (Discord's compact
+  /// mode). Only with profile pictures off, whose place it takes.
+  static bool get namesBeside =>
+      !showAvatarsInChat && SCommSettings.namesBeside.value;
+
+  /// The width of that column.
+  static const namesBesideWidth = 112.0;
+
+  static ReactionSize get reactionSize => _enum(
+    ReactionSize.values,
+    SCommSettings.reactionSize.value,
+    ReactionSize.normal,
+  );
 
   static double get avatarScale => SCommSettings.avatarScale.value;
 
@@ -393,6 +448,10 @@ abstract class SCommLook {
     await SCommSettings.messageLayout.setItem(preset.layout.name);
     await SCommSettings.showAvatars.setItem(preset.showAvatars);
     await SCommSettings.avatarShape.setItem(preset.avatarShape.name);
+    final outline = preset.avatarOutline;
+    if (outline != null) {
+      await SCommSettings.avatarOutline.setItem(outline.name);
+    }
   }
 }
 

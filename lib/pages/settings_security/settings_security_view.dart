@@ -9,6 +9,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/chat_backup.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/beautify_string_extension.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/app_lock.dart';
@@ -80,6 +81,16 @@ class SettingsSecurityView extends StatelessWidget {
                     title: L10n.of(context).sendReadReceipts,
                     subtitle: L10n.of(context).sendReadReceiptsDescription,
                     setting: AppSettings.sendPublicReadReceipts,
+                  ),
+                  // s-comm: the dialog before a first message to people
+                  // whose keys you haven't checked.
+                  const SCommSwitchListTile(
+                    setting: SCommSettings.verifyBeforeFirstMessage,
+                    title: 'Ask before messaging people with new keys',
+                    subtitle:
+                        'Show who can read your message before your first '
+                        'message to people whose encryption keys you haven\'t '
+                        'checked. Off: their keys are trusted on first use.',
                   ),
                   SettingsSwitchListTile.adaptive(
                     title: L10n.of(context).shareCrashReports,

@@ -11,8 +11,10 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/look/name_beside.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/file_description.dart';
@@ -312,6 +314,17 @@ class Message extends StatelessWidget {
                             onPressed: () => onSelect(event),
                           ),
                         )
+                      // s-comm: names in a column of their own.
+                      else if (SCommLook.namesBeside)
+                        SCommNameBeside(
+                          event: event,
+                          showName: !nextEventSameSender && !hideOwnIdentity,
+                          onTap: () => showMemberActionsPopupMenu(
+                            context: context,
+                            user: sender,
+                            onMention: onMention,
+                          ),
+                        )
                       else if (nextEventSameSender ||
                           hideOwnIdentity ||
                           !SCommLook.showAvatarsInChat)
@@ -368,7 +381,9 @@ class Message extends StatelessWidget {
                                       ),
                                     ),
                                   if ((!nextEventSameSender) &&
-                                      !hideOwnIdentity)
+                                      !hideOwnIdentity &&
+                                      // s-comm: or beside the message.
+                                      !SCommLook.namesBeside)
                                     FutureBuilder<User?>(
                                       future: event.fetchSenderUser(),
                                       builder: (context, snapshot) {
@@ -649,25 +664,30 @@ class Message extends StatelessWidget {
                                   ),
                                 ],
                                 if (event.status == EventStatus.sending) ...[
-                                  Text(
-                                    switch (event.fileSendingStatus) {
-                                      null => L10n.of(context).sending,
-                                      FileSendingStatus.generatingThumbnail =>
-                                        L10n.of(context).generatingThumbnail,
-                                      FileSendingStatus.encrypting => L10n.of(
-                                        context,
-                                      ).encrypting,
-                                      FileSendingStatus.uploading => L10n.of(
-                                        context,
-                                      ).uploading,
-                                    },
-                                    style: TextStyle(
-                                      color: eventStateTextColor,
-                                      fontSize: 11,
-                                      shadows: wallpaperTextShadow,
+                                  // s-comm: a file's progress words only
+                                  // with the setting; the spinner is enough.
+                                  if (event.fileSendingStatus == null ||
+                                      SCommSettings.fileSendingText.value) ...[
+                                    Text(
+                                      switch (event.fileSendingStatus) {
+                                        null => L10n.of(context).sending,
+                                        FileSendingStatus.generatingThumbnail =>
+                                          L10n.of(context).generatingThumbnail,
+                                        FileSendingStatus.encrypting => L10n.of(
+                                          context,
+                                        ).encrypting,
+                                        FileSendingStatus.uploading => L10n.of(
+                                          context,
+                                        ).uploading,
+                                      },
+                                      style: TextStyle(
+                                        color: eventStateTextColor,
+                                        fontSize: 11,
+                                        shadows: wallpaperTextShadow,
+                                      ),
                                     ),
-                                  ),
-                                  Text(' ', style: TextStyle(fontSize: 11)),
+                                    Text(' ', style: TextStyle(fontSize: 11)),
+                                  ],
                                   SizedBox.square(
                                     dimension: 11,
                                     child: CircularProgressIndicator(

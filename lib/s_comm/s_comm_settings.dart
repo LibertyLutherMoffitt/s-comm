@@ -85,9 +85,14 @@ abstract class SCommSettings {
   static const vimMacros = SCommSetting<String>('$_p.vim.macros', '');
 
   // Look
-  static const themePreset = SCommSetting<String>('$_p.theme.preset', '');
-  static const backgroundColor = SCommSetting<int>('$_p.theme.background', 0);
-  static const accentColor = SCommSetting<int>('$_p.theme.accent', 0);
+  // The defaults are the s-comm look (SCommLook.defaultPresetId), drawn
+  // from the app icon.
+  static const themePreset = SCommSetting<String>('$_p.theme.preset', 's-comm');
+  static const backgroundColor = SCommSetting<int>(
+    '$_p.theme.background',
+    0xFF120A16,
+  );
+  static const accentColor = SCommSetting<int>('$_p.theme.accent', 0xFFD01D38);
   static const amoled = SCommSetting<bool>('$_p.theme.amoled', false);
   static const whiteText = SCommSetting<bool>('$_p.theme.white_text', false);
   static const bubbleShape = SCommSetting<String>(
@@ -101,7 +106,7 @@ abstract class SCommSettings {
   static const showAvatars = SCommSetting<bool>('$_p.theme.avatars', true);
   static const avatarShape = SCommSetting<String>(
     '$_p.theme.avatar_shape',
-    'circle',
+    'hexagon',
   );
   static const avatarScale = SCommSetting<double>(
     '$_p.theme.avatar_scale',
@@ -109,9 +114,37 @@ abstract class SCommSettings {
   );
   static const avatarOutline = SCommSetting<String>(
     '$_p.theme.avatar_outline',
-    'none',
+    'thin',
   );
   static const font = SCommSetting<String>('$_p.theme.font', 'system');
+
+  /// With profile pictures off: each sender's name in a column to the left
+  /// of their messages, like Discord's compact mode.
+  static const namesBeside = SCommSetting<bool>(
+    '$_p.theme.names_beside',
+    false,
+  );
+
+  /// How big emoji reactions are drawn under messages (ReactionSize).
+  static const reactionSize = SCommSetting<String>(
+    '$_p.theme.reaction_size',
+    'normal',
+  );
+
+  /// Words like "Generating thumbnail" or "Uploading" under a file you
+  /// send, and the "do not exit" note. Off: the small spinner says enough.
+  static const fileSendingText = SCommSetting<bool>(
+    '$_p.chat.file_sending_text',
+    false,
+  );
+
+  /// Whether a dialog asks before your first message to people whose
+  /// encryption keys you haven't checked. Off: everyone on ws42.top shares
+  /// one homeserver, so it mostly just gets in the way.
+  static const verifyBeforeFirstMessage = SCommSetting<bool>(
+    '$_p.encryption.verify_before_first_message',
+    false,
+  );
 }
 
 /// A switch for an s-comm setting.

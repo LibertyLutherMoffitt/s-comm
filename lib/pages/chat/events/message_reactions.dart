@@ -6,6 +6,7 @@
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/reactors_tooltip.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
@@ -126,13 +127,15 @@ class _Reaction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const textStyle = TextStyle(fontSize: 14);
+    // s-comm: the reaction size setting.
+    final scale = SCommLook.reactionSize.scale;
+    final textStyle = TextStyle(fontSize: 14 * scale);
     Widget content;
     if (reactionKey.startsWith('mxc://')) {
       content = MxcImage(
         uri: Uri.parse(reactionKey),
-        width: 20,
-        height: 20,
+        width: 20 * scale,
+        height: 20 * scale,
         animated: false,
         isThumbnail: false,
       );
@@ -158,8 +161,8 @@ class _Reaction extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
         ),
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 3),
+        height: 24 * scale,
+        padding: EdgeInsets.symmetric(horizontal: 3 * scale),
         child: Row(
           mainAxisSize: .min,
           spacing: 2,

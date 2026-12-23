@@ -82,11 +82,11 @@ abstract class PlatformInfos {
       context: context,
       children: [
         Text(l10n.versionWithNumber(version)),
-        // s-comm: the notices AGPL-3.0 section 5 and CC BY 4.0 ask for.
+        // s-comm: the notice AGPL-3.0 section 5 asks for. The app icon is
+        // s-comm's own (assets/s-comm/logo/), under the same licence.
         Text(
           's-comm is a modified version of $sCommBasedOn by Christian '
-          'Kußowski and contributors, under the GNU AGPL 3.0 or later. '
-          'App icon by Fabiyamada, under CC BY 4.0.',
+          'Kußowski and contributors, under the GNU AGPL 3.0 or later.',
         ),
         TextButton.icon(
           onPressed: () => launchUrlString(AppConfig.sourceCodeUrl),
