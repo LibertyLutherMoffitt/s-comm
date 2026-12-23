@@ -74,6 +74,7 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.avatarOutline,
     SCommSettings.font,
     SCommSettings.namesBeside,
+    SCommSettings.fullWidthChat,
     SCommSettings.reactionSize,
     SCommSettings.verifyBeforeFirstMessage,
     SCommSettings.fileSendingText,

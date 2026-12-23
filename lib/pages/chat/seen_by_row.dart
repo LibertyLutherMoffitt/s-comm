@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/seen_by.dart';
 import 'package:fluffychat/utils/room_status_extension.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -40,8 +41,9 @@ class SeenByRow extends StatelessWidget {
           width: double.infinity,
           alignment: Alignment.center,
           child: AnimatedContainer(
-            constraints: const BoxConstraints(
-              maxWidth: FluffyThemes.maxTimelineWidth,
+            constraints: BoxConstraints(
+              // s-comm: or the whole width (Settings > Style).
+              maxWidth: SCommLook.timelineMaxWidth,
             ),
             height: seenByUsers.isEmpty ? 0 : 24,
             duration: seenByUsers.isEmpty

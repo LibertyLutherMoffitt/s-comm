@@ -172,6 +172,13 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           SCommSettings.messageLayout,
           () => setState(() {}),
         ),
+        const SCommSwitchListTile(
+          setting: SCommSettings.fullWidthChat,
+          title: 'Use the whole width',
+          subtitle:
+              'Messages and the message field stretch across the chat, '
+              'with messages at its edges, instead of a column in the middle',
+        ),
         _Choice(
           'Reaction size',
           ReactionSize.values,

@@ -5,6 +5,7 @@
 import 'dart:math';
 
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
@@ -227,6 +228,12 @@ abstract class SCommLook {
 
   /// The width of that column.
   static const namesBesideWidth = 112.0;
+
+  /// How wide the messages and the message field may get: FluffyChat's
+  /// limit, or the whole width of the chat, where messages go to its edges.
+  static double get timelineMaxWidth => SCommSettings.fullWidthChat.value
+      ? double.infinity
+      : FluffyThemes.maxTimelineWidth;
 
   static ReactionSize get reactionSize => _enum(
     ReactionSize.values,

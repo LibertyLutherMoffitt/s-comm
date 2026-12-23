@@ -249,8 +249,9 @@ class Message extends StatelessWidget {
         rightToLeft: AppSettings.swipeRightToLeftToReply.value,
         onReply: onSwipe,
         child: Container(
-          constraints: const BoxConstraints(
-            maxWidth: FluffyThemes.maxTimelineWidth,
+          constraints: BoxConstraints(
+            // s-comm: or the whole width (Settings > Style).
+            maxWidth: SCommLook.timelineMaxWidth,
           ),
           padding: EdgeInsets.only(
             left: 8.0,

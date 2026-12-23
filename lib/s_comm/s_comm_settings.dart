@@ -125,6 +125,13 @@ abstract class SCommSettings {
     false,
   );
 
+  /// Messages and the message field across the whole width of the chat,
+  /// instead of FluffyChat's limit.
+  static const fullWidthChat = SCommSetting<bool>(
+    '$_p.theme.full_width',
+    false,
+  );
+
   /// How big emoji reactions are drawn under messages (ReactionSize).
   static const reactionSize = SCommSetting<String>(
     '$_p.theme.reaction_size',
