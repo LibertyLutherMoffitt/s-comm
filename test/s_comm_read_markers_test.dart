@@ -22,18 +22,22 @@ void main() {
       id: RoomId('!r:b'),
       client: Client('test', database: _NoDatabase()),
     );
-    Event message(String id, int ts, {String type = EventTypes.Message}) =>
-        Event.fromJson({
-          'content': {'msgtype': 'm.text', 'body': id},
-          'type': type,
-          'event_id': '\$$id',
-          'sender': '@me:b',
-          'origin_server_ts': ts,
-        }, room);
+    Event message(
+      String id,
+      int ts, {
+      String type = EventTypes.Message,
+      String sender = '@me:b',
+    }) => Event.fromJson({
+      'content': {'msgtype': 'm.text', 'body': id},
+      'type': type,
+      'event_id': '\$$id',
+      'sender': sender,
+      'origin_server_ts': ts,
+    }, room);
     // Newest first, as the chat holds them.
     final all = [
       message('e5', 500),
-      message('e4', 400),
+      message('e4', 400, sender: '@talker:b'),
       message('hidden', 350, type: 'm.call.notify'),
       message('e3', 300),
       message('e2', 200),
@@ -55,6 +59,8 @@ void main() {
           '@behind:b': r('e3', 310),
           '@hidden:b': r('hidden', 360),
           '@old:b': r('gone', 150),
+          // Their receipt lags behind the message they sent.
+          '@talker:b': r('e2', 210),
         },
       },
     });
@@ -66,7 +72,7 @@ void main() {
     // e3: read directly, and read past by the one on the hidden event,
     // which was sent after e3 but before e4.
     expect(who(2), '@behind:b,@hidden:b');
-    expect(positions.containsKey(1), false);
+    expect(who(1), '@talker:b'); // their own message, e4
     expect(who(4), '@old:b'); // e1, by time
   });
 }

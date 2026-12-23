@@ -167,6 +167,13 @@ class SCommReadMarkers extends StatelessWidget {
         }
         return null;
       }();
+      // Sending a message means you've read up to it, but servers don't
+      // always move your receipt when you send: so nobody shows as behind
+      // their own newest message.
+      final ownNewest = events.indexWhere((e) => e.senderId == userId);
+      if (ownNewest != -1 && (index == null || ownNewest < index)) {
+        index = ownNewest;
+      }
       if (index == null || index == 0) continue;
       (positions[index] ??= []).add(
         room.unsafeGetUserFromMemoryOrFallback(UserId(userId)),
