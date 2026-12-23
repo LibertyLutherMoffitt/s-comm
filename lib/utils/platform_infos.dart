@@ -82,6 +82,17 @@ abstract class PlatformInfos {
       context: context,
       children: [
         Text(l10n.versionWithNumber(version)),
+        // s-comm: a dev build names its commit, with a link to it.
+        if (sCommBuildVersion.isEmpty && sCommBuildCommit.isNotEmpty)
+          TextButton.icon(
+            onPressed: () => launchUrlString(
+              '${AppConfig.sourceCodeUrl}/commit/$sCommBuildCommit',
+            ),
+            icon: const Icon(Icons.commit_outlined),
+            label: Text(
+              'Commit ${sCommBuildCommit.substring(0, sCommBuildCommit.length < 7 ? sCommBuildCommit.length : 7)}',
+            ),
+          ),
         // s-comm: the notice AGPL-3.0 section 5 asks for. The app icon is
         // s-comm's own (assets/s-comm/logo/), under the same licence.
         Text(
