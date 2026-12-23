@@ -433,6 +433,9 @@ Web and desktop don't need any of this.
   It answers at `https://ws42.top/_matrix/push/v1/notify` for app IDs
   `top.ws42.scomm.*`, FCM v1, with the service-account key in
   `modules/secrets/sygnal.yaml` (edit with `sops`).
+  - **Fix to deploy (2026-12-23):** the gateway answered, but every push to Firebase
+    hung (Sygnal 0.17.0 on Python 3.14 never sent its TLS writes). Patched in
+    `sygnal.nix`; needs another `nh os switch` on minimus. The app needs no change.
 - **App: done.** The Android application ID and namespace are `top.ws42.scomm`
   (Kotlin sources under `android/app/src/main/kotlin/top/ws42/scomm/`), and the
   Firebase project is `fir-comm-3d306`, whose `android/app/google-services.json` is
