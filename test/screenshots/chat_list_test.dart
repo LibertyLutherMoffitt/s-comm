@@ -25,7 +25,12 @@ void main() {
     });
     testGoldens('ChatList Screenshot', (tester) async {
       for (final locale in goldenLocals) {
-        for (final device in GoldenScreenshotDevices.values) {
+        // s-comm: no iOS or macOS builds, so no Apple screenshots.
+        for (final device in GoldenScreenshotDevices.values.where(
+          (d) =>
+              d.device.platform != TargetPlatform.iOS &&
+              d.device.platform != TargetPlatform.macOS,
+        )) {
           for (final themeMode in {ThemeMode.dark, ThemeMode.light}) {
             client.userDeviceKeys.clear(); // Hide unverified warning
             final prefs = await SharedPreferences.getInstance();

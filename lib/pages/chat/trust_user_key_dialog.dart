@@ -6,6 +6,7 @@
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/key_verification/key_verification_dialog.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/beautify_string_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/dialog_text_field.dart';
@@ -34,6 +35,15 @@ Future<bool> showTrustUserInRoomDialog(BuildContext context, Room room) async {
   });
 
   if (users.isEmpty) return true;
+
+  // s-comm: unless turned on in Settings > Security, don't ask: trust their
+  // keys on first use, as Continue does (and as Element does by default).
+  if (!SCommSettings.verifyBeforeFirstMessage.value) {
+    for (final user in users) {
+      room.client.userDeviceKeys[user.id]?.masterKey?.trustOnFirstUse();
+    }
+    return true;
+  }
 
   final l10n = L10n.of(context);
   final theme = Theme.of(context);

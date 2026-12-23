@@ -10,8 +10,12 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/events/poll.dart';
 import 'package:fluffychat/pages/chat/events/video_player.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
+import 'package:fluffychat/s_comm/big_emoji.dart';
 import 'package:fluffychat/s_comm/game_cards/game_card.dart';
+import 'package:fluffychat/s_comm/link_preview_cards.dart';
+import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/look/shared_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -50,6 +54,9 @@ class MessageContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // s-comm: a theme someone sent, with a button to use it.
+    final sCommTheme = SCommSharedTheme.cardFor(event, textColor);
+    if (sCommTheme != null) return sCommTheme;
     const fontSize = AppConfig.messageFontSize;
     final buttonTextColor = textColor;
     switch (event.type) {
@@ -180,16 +187,18 @@ class MessageContent extends StatelessWidget {
               html = '* $html';
             }
 
-            final bigEmotes =
-                !event.isRichMessage && bigEmojis.contains(event.body);
+            // s-comm: up to 27 emoji or custom emotes, a bit bigger.
+            final bigEmotes = sCommIsBigEmoji(event);
 
-            final message = Padding(
+            final text = Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: HtmlMessage(
                 html: html,
                 textColor: textColor,
                 room: event.room,
-                fontSize: AppConfig.messageFontSize * (bigEmotes ? 5 : 1),
+                fontSize:
+                    AppConfig.messageFontSize *
+                    (bigEmotes ? sCommBigEmojiScale : 1),
                 linkStyle: TextStyle(
                   // s-comm: Latin letters, as runes hide capitals.
                   fontFamily: SCommLook.exactFont,
@@ -206,6 +215,21 @@ class MessageContent extends StatelessWidget {
                 ),
               ),
             );
+            // s-comm: link previews the sender put in the message.
+            final message = !event.content.containsKey(SCommLinkPreviews.key)
+                ? text
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      text,
+                      SCommLinkPreviewCards(
+                        event: event,
+                        textColor: textColor,
+                        linkColor: linkColor,
+                      ),
+                    ],
+                  );
             // s-comm: rhysfuller.com game links get a card with the board.
             return SCommGameCards(
               text: event.calcUnlocalizedBody(

@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/inline_video.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/file_description.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
@@ -148,7 +149,8 @@ class EventVideoPlayer extends StatelessWidget {
               ),
             ),
           ),
-        ),
+          // s-comm: a tap plays the video in the chat, like Element.
+        ).sCommInlineVideo(event, width, height),
         if (fileDescription != null && textColor != null && linkColor != null)
           SizedBox(
             width: width,

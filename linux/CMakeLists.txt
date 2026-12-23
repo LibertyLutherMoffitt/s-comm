@@ -92,6 +92,12 @@ set_target_properties(${BINARY_NAME}
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
+# s-comm: tray_manager calls app_indicator_new, which newer
+# libayatana-appindicator marks deprecated; keep that a warning.
+if(TARGET tray_manager_plugin)
+  target_compile_options(tray_manager_plugin PRIVATE
+    -Wno-error=deprecated-declarations)
+endif()
 
 
 # === Installation ===

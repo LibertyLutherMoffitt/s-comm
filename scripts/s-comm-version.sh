@@ -12,7 +12,7 @@
 # version we're based on.
 #
 # Outputs:
-#   build_args  flags for `flutter build`
+#   build_args  flags for `flutter build` (dev builds also get SCOMM_COMMIT)
 #   version     the s-comm version, e.g. 0.1.0 (empty for dev builds)
 #   suffix      file name part for release assets, e.g. 0.1.0 or dev
 set -euo pipefail
@@ -53,6 +53,11 @@ elif [ -n "$ref" ] && [[ "$ref" == v* ]]; then
 else
   version=""
   build_args="--build-number=$((build_number * 100)) $base_define"
+  # Dev builds name their commit in the About dialog.
+  commit=$(git rev-parse HEAD 2> /dev/null || true)
+  if [ -n "$commit" ]; then
+    build_args="$build_args --dart-define=SCOMM_COMMIT=$commit"
+  fi
   suffix="dev"
 fi
 

@@ -7,6 +7,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/active_call_indicator.dart';
 import 'package:fluffychat/pages/chat_list/unread_bubble.dart';
+import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/room_status_extension.dart';
@@ -319,6 +320,14 @@ class ChatListItem extends StatelessWidget {
                                   plaintextBody: true,
                                   removeMarkdown: true,
                                 );
+                                // s-comm: a tiny picture, not "sent a
+                                // picture".
+                                final picture =
+                                    lastEvent == null ||
+                                        room.membership == Membership.invite
+                                    ? null
+                                    : sCommPicturePreview(lastEvent);
+                                if (picture != null) body = picture.text;
                                 if (lastEvent != null &&
                                     body != null &&
                                     (!isDirectChat ||
@@ -334,7 +343,7 @@ class ChatListItem extends StatelessWidget {
                                     body,
                                   );
                                 }
-                                return Text(
+                                final preview = Text(
                                   room.membership == Membership.invite
                                       ? room
                                                 .getState(
@@ -359,6 +368,14 @@ class ChatListItem extends StatelessWidget {
                                         ? TextDecoration.lineThrough
                                         : null,
                                   ),
+                                );
+                                if (picture == null) return preview;
+                                return Row(
+                                  children: [
+                                    picture.thumbnail,
+                                    const SizedBox(width: 6),
+                                    Expanded(child: preview),
+                                  ],
                                 );
                               },
                             ),

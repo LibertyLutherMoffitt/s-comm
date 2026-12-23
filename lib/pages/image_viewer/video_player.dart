@@ -7,16 +7,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:chewie/chewie.dart';
+import 'package:fluffychat/s_comm/video_source.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/blur_hash.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:universal_html/html.dart' as html;
 import 'package:video_player/video_player.dart';
 
 import '../../../utils/error_reporter.dart';
@@ -47,52 +45,21 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
     }
 
     try {
-      final fileSize = widget.event.content
-          .tryGetMap<String, Object?>('info')
-          ?.tryGet<int>('size');
-      final videoFile = await widget.event.downloadAndDecryptAttachment(
-        onDownloadProgress: fileSize == null
-            ? null
-            : (progress) {
-                if (!mounted) return;
-                final progressPercentage = progress / fileSize;
-                setState(() {
-                  _downloadProgress = progressPercentage < 1
-                      ? progressPercentage
-                      : null;
-                });
-              },
-      );
-
-      if (!mounted) return;
-
-      // Dispose the controllers if we already have them.
+      // s-comm: streams unencrypted videos and keeps a saved copy, so they
+      // start sooner. See SCommVideoSource.
       _disposeControllers();
-      late VideoPlayerController videoPlayerController;
-
-      // Create the VideoPlayerController from the contents of videoFile.
-      if (kIsWeb) {
-        // s-comm: a blob URL instead of a data: URI, which browsers choke
-        // on for anything but small videos.
-        _blobUrl = html.Url.createObjectUrlFromBlob(
-          html.Blob([videoFile.bytes], videoFile.mimeType),
-        );
-        videoPlayerController = VideoPlayerController.networkUrl(
-          Uri.parse(_blobUrl!),
-        );
-      } else {
-        final tempDir = await getTemporaryDirectory();
-        final fileNameStr =
-            widget.event.attachmentMxcUrl?.pathSegments.last ??
-            widget.event.body;
-        final fileName = Uri.encodeComponent(fileNameStr);
-        final file = File('${tempDir.path}/${fileName}_${videoFile.name}');
-        if (await file.exists() == false) {
-          await file.writeAsBytes(videoFile.bytes);
-        }
-        if (!mounted) return;
-        videoPlayerController = VideoPlayerController.file(file);
+      final source = await SCommVideoSource.load(
+        widget.event,
+        onProgress: (progress) {
+          if (mounted) setState(() => _downloadProgress = progress);
+        },
+      );
+      if (!mounted) {
+        source.dispose();
+        return;
       }
+      _source = source;
+      final videoPlayerController = source.controller;
       _videoPlayerController = videoPlayerController;
 
       await videoPlayerController.initialize();
@@ -127,14 +94,12 @@ class EventVideoPlayerState extends State<EventVideoPlayer> {
     }
   }
 
-  String? _blobUrl;
+  SCommVideoSource? _source;
 
   void _disposeControllers() {
-    final blobUrl = _blobUrl;
-    if (blobUrl != null) html.Url.revokeObjectUrl(blobUrl);
-    _blobUrl = null;
     _chewieController?.dispose();
-    _videoPlayerController?.dispose();
+    _source?.dispose();
+    _source = null;
     _chewieController = null;
     _videoPlayerController = null;
   }
