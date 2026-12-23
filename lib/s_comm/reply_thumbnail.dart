@@ -2,6 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:typed_data';
+
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/utils/file_description.dart';
 import 'package:fluffychat/utils/spoiler_extension.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
@@ -45,3 +48,55 @@ Widget? sCommReplyThumbnail(Event event, double size) {
 
 /// What a reply to a picture still says in words: its caption, if any.
 String sCommReplyThumbnailText(Event event) => event.fileDescription ?? '';
+
+/// The chat list's preview of a picture message: a tiny copy of it beside
+/// its caption, or "Picture" (or "Sticker", "Video"), instead of
+/// "🖼️ … sent a picture". Null for other messages.
+({Widget thumbnail, String text})? sCommPicturePreview(Event event) {
+  if (!AppSettings.showThumbnailsInTimeline.value) return null;
+  final thumbnail = sCommReplyThumbnail(event, 20);
+  if (thumbnail == null) return null;
+  return (thumbnail: thumbnail, text: sCommPictureLabel(event) ?? '');
+}
+
+/// A picture message in words, for notifications and the chat list: its
+/// caption, or "Picture" (or "Sticker", "Video"). Null for other messages.
+String? sCommPictureLabel(Event event) {
+  final hasPicture = switch (event.messageType) {
+    MessageTypes.Image || MessageTypes.Sticker => true,
+    MessageTypes.Video => true,
+    _ => false,
+  };
+  if (!hasPicture || event.redacted || event.type == EventTypes.Encrypted) {
+    return null;
+  }
+  final caption = event.fileDescription?.trim().replaceAll('\n', ' ');
+  if (caption != null && caption.isNotEmpty) return caption;
+  return switch (event.messageType) {
+    MessageTypes.Sticker => 'Sticker',
+    MessageTypes.Video => 'Video',
+    _ => 'Picture',
+  };
+}
+
+/// The picture of a picture message, small, to show in an Android
+/// notification. Null for other messages, spoilers, and when it can't be
+/// had quickly.
+Future<Uint8List?> sCommNotificationPicture(Event event) async {
+  final hasPicture = switch (event.messageType) {
+    MessageTypes.Image || MessageTypes.Sticker => true,
+    MessageTypes.Video => event.hasThumbnail,
+    _ => false,
+  };
+  if (!hasPicture || event.redacted || event.isMsc4193Spoiler) return null;
+  try {
+    final file = await event
+        .downloadAndDecryptAttachment(getThumbnail: true)
+        .timeout(const Duration(seconds: 10));
+    if (file.bytes.length > 2 * 1024 * 1024) return null;
+    return file.bytes;
+  } catch (e) {
+    Logs().w('s-comm: no picture for the notification', e);
+    return null;
+  }
+}

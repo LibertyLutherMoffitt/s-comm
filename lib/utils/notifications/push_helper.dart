@@ -13,6 +13,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
+import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -211,7 +212,7 @@ Future<void> _tryPushHelper(
   final matrixLocals = MatrixLocals(l10n);
 
   // Calculate the body
-  final body = event.type == EventTypes.Encrypted
+  var body = event.type == EventTypes.Encrypted
       ? brand(l10n.newMessageInFluffyChat)
       : event.calcLocalizedBody(
           matrixLocals,
@@ -220,6 +221,12 @@ Future<void> _tryPushHelper(
           hideEdit: true,
           removeMarkdown: true,
         );
+  // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture", and on
+  // Android the picture itself.
+  body = sCommPictureLabel(event) ?? body;
+  final picture = PlatformInfos.isAndroid
+      ? await sCommNotificationPicture(event)
+      : null;
 
   // The person object for the android message style notification
   final avatar = event.room.avatar;
@@ -269,20 +276,31 @@ Future<void> _tryPushHelper(
     number: notification.unreadCount,
     category: AndroidNotificationCategory.message,
     shortcutId: event.room.id,
-    styleInformation:
-        messagingStyleInformation ??
-        MessagingStyleInformation(
-          Person(
-            name: ownUser.calcDisplayname(),
-            icon: userAvatarFile == null
+    styleInformation: picture != null
+        ? BigPictureStyleInformation(
+            ByteArrayAndroidBitmap(picture),
+            contentTitle: event.room.isDirectChat ? senderName : roomName,
+            summaryText: event.room.isDirectChat
+                ? body
+                : l10n.senderMessage(senderName, body),
+            largeIcon: senderAvatarFile == null
                 ? null
-                : ByteArrayAndroidIcon(userAvatarFile),
-            key: event.room.client.userID,
-          ),
-          conversationTitle: event.room.isDirectChat ? null : roomName,
-          groupConversation: !event.room.isDirectChat,
-          messages: [newMessage],
-        ),
+                : ByteArrayAndroidBitmap(senderAvatarFile),
+            hideExpandedLargeIcon: true,
+          )
+        : messagingStyleInformation ??
+              MessagingStyleInformation(
+                Person(
+                  name: ownUser.calcDisplayname(),
+                  icon: userAvatarFile == null
+                      ? null
+                      : ByteArrayAndroidIcon(userAvatarFile),
+                  key: event.room.client.userID,
+                ),
+                conversationTitle: event.room.isDirectChat ? null : roomName,
+                groupConversation: !event.room.isDirectChat,
+                messages: [newMessage],
+              ),
     ticker: event.room.isDirectChat
         ? body
         : l10n.senderMessage(senderName, body),
