@@ -11,6 +11,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
+import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/notifications/background_push.dart';
@@ -73,6 +74,7 @@ void main(List<String> args) => runZonedGuarded(() async {
   final store = await AppSettings.init();
   await SCommSystemFont.init();
   await SCommFonts.init();
+  SCommSpellKeys.init(); // s-comm: spell checking
   Logs().i('Welcome to ${AppSettings.applicationName.value} <3');
 
   kEnableMatrixSdkBenchmarks = AppSettings.benchmarksInLogs.value;

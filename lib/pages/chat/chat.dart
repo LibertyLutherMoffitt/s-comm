@@ -23,6 +23,8 @@ import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
+import 'package:fluffychat/s_comm/spell/spell.dart';
+import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
@@ -398,6 +400,9 @@ class ChatController extends State<ChatPageWithRoom>
     if (SCommComposerVim.takes(evt, sendController)) {
       return KeyEventResult.ignored;
     }
+    // s-comm: Ctrl+. for spelling suggestions.
+    final spell = SCommSpellKeys.onKey(this, evt);
+    if (spell == KeyEventResult.handled) return spell;
     final suggestion = SCommSuggestions.handleKey(
       evt,
       node.context,
@@ -783,7 +788,8 @@ class ChatController extends State<ChatPageWithRoom>
     super.dispose();
   }
 
-  TextEditingController sendController = TextEditingController();
+  // s-comm: underlines misspelled words (web and desktop).
+  TextEditingController sendController = SCommSpellController();
 
   void setSendingClient(Client c) {
     // first cancel typing with the old sending client

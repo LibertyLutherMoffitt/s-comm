@@ -885,6 +885,7 @@ Everywhere
   Alt+R  Alt+E      reply / edit (selected, else newest message)
   Alt+=  Alt+1..9   react / quick reaction 1..9
   F2 (hold)         Latin letters instead of runes
+  Ctrl+.            spelling suggestions (without vim mode)
 
 Vim mode: the message field
   Esc               normal mode on your draft
@@ -900,6 +901,8 @@ Vim mode: the message field
   v V               select, then d c y or ~
   Enter             send
   k on line 1, Esc   up to the messages
+  z=  then 1..9     spelling suggestions for the word, pick one
+  za                add the word to your dictionary
 
 Vim mode: the messages
   j k  Up Down      next / previous message (counts work: 5k)

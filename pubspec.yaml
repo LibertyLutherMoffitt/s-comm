@@ -123,6 +123,11 @@ flutter:
     # own artwork, all rights reserved, and our logo is in assets/s-comm/.
     - assets/sounds/
     - assets/s-comm/
+    # s-comm: the spell checking word list (assets/s-comm/spell/build_dicts.py)
+    # and their licences, shown in the app's licence list.
+    - path: assets/s-comm/spell/en.fc.gz
+      platforms: [web, linux, windows]
+    - LICENSES/LicenseRef-SCOWL.txt
     - assets/vodozemac/0.10.0/
     # s-comm: fonts (SIL OFL 1.1, licence shown in the app's licence list).
     - LICENSES/OFL-1.1.txt

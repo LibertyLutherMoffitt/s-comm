@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,6 +30,8 @@ class MarkdownContextBuilder extends StatelessWidget {
     return AdaptiveTextSelectionToolbar.buttonItems(
       anchors: editableTextState.contextMenuAnchors,
       buttonItems: [
+        // s-comm: spelling suggestions for the word clicked on.
+        ...SCommSpellKeys.menuItems(controller, value.selection.start),
         ...buttonItems,
         if (onPasteImage != null)
           ContextMenuButtonItem(

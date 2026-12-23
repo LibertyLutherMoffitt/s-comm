@@ -138,6 +138,15 @@ abstract class SCommSettings {
     false,
   );
 
+  /// Spell checking in the message field (web and desktop), like iamb's.
+  static const spellCheck = SCommSetting<bool>('$_p.spell.enabled', true);
+
+  /// Words you added (iamb's `za`).
+  static const spellWords = SCommSetting<List<String>>(
+    '$_p.spell.words',
+    <String>[],
+  );
+
   /// Whether a dialog asks before your first message to people whose
   /// encryption keys you haven't checked. Off: everyone on ws42.top shares
   /// one homeserver, so it mostly just gets in the way.

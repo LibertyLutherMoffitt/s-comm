@@ -77,6 +77,8 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.reactionSize,
     SCommSettings.verifyBeforeFirstMessage,
     SCommSettings.fileSendingText,
+    SCommSettings.spellCheck,
+    SCommSettings.spellWords,
   ])
     s.key: s.defaultValue,
 };
