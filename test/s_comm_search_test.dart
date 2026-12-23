@@ -369,6 +369,43 @@ void main() {
       expect(finds('from:example', bobby), isFalse);
     });
 
+    test('a name that several people have, in different rooms', () {
+      final other = addRoom('Other', members: {});
+      final filter = MessageFilter(
+        query: SearchQuery.parse('from:alice'),
+        client: client,
+        rooms: [room, other],
+        now: DateTime.now(),
+      );
+      // The other room's members are only loaded once it is searched.
+      other.setState(
+        StrippedStateEvent(
+          type: EventTypes.RoomMember,
+          senderId: UserId('@alice:example.com'),
+          stateKey: '@alice:example.com',
+          content: {'membership': 'join', 'displayname': 'Alice'},
+        ),
+      );
+      for (final (where, id) in [
+        (room, '@alice:example.org'),
+        (other, '@alice:example.com'),
+      ]) {
+        final event = SearchedEvent(message(where, 'x', from: id));
+        expect(filter.matches(event), isTrue, reason: id);
+      }
+    });
+
+    test('me is not someone called that', () {
+      final other = addRoom(
+        'Other',
+        members: {'@bob:example.org': 'Me', '@me:example.com': 'Bob'},
+      );
+      for (final id in ['@bob:example.org', '@me:example.com']) {
+        final event = message(other, 'x', from: id);
+        expect(finds('from:me', event), isFalse, reason: id);
+      }
+    });
+
     test('mentions', () {
       final listed = message(room, {
         'msgtype': 'm.text',
@@ -899,14 +936,9 @@ void main() {
   });
 
   test('the address of a search', () {
-    final location = ChatSearchPage.location(
-      roomId: '!a:b.c',
-      query: 'x in:"y z"',
-    );
-    final uri = Uri.parse(location);
+    final uri = Uri.parse(ChatSearchPage.location(roomId: '!a:b.c'));
     expect(uri.path, startsWith('/rooms/'));
     expect(uri.pathSegments, ['rooms', '!a:b.c', 'search']);
-    expect(uri.queryParameters['q'], 'x in:"y z"');
     // The chat under it is the same as without the search.
     final chat = Uri.parse('/rooms/!a:b.c');
     expect(ChatSearchPage.chatUri(uri), chat);

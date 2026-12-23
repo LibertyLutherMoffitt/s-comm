@@ -5,6 +5,7 @@
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/chat_list/chat_list.dart';
 import 'package:fluffychat/pages/chat_list/navigation_rail.dart';
+import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,12 +32,18 @@ abstract class SCommHistory {
 
   static void stop() => _router.routerDelegate.removeListener(_onRoute);
 
+  static String _searchOf(RouteMatchList page) =>
+      page.uri.pathSegments.lastOrNull == 'search'
+      ? ChatSearchPage.queryOf(page.extra)
+      : '';
+
   static void _onRoute() {
     final config = _router.routerDelegate.currentConfiguration;
     if (config.isEmpty) return;
     final last = config.last;
     final pushed = last is ImperativeRouteMatch;
-    visits.onPage(pushed ? last.matches.uri : config.uri, pushed: pushed);
+    final shown = pushed ? last.matches : config;
+    visits.onPage(shown.uri, pushed: pushed, search: _searchOf(shown));
   }
 
   /// A room list was created. It starts in [space], whatever the last one
@@ -70,16 +77,14 @@ abstract class SCommHistory {
     String? space, {
     bool keepChat = true,
   }) {
-    final page = visits.current?.page;
-    final visit = SCommVisit(
-      keepChat &&
-              page != null &&
-              _mountedList != null &&
-              FluffyThemes.isColumnMode(context)
-          ? page
-          : '/rooms',
-      space,
-    );
+    final current = visits.current;
+    final visit =
+        keepChat &&
+            current != null &&
+            _mountedList != null &&
+            FluffyThemes.isColumnMode(context)
+        ? SCommVisit(current.page, space, search: current.search)
+        : SCommVisit('/rooms', space);
     visits.add(visit);
     _show(visit);
   }
@@ -120,6 +125,7 @@ abstract class SCommHistory {
                     queryParameters: {...uri.queryParameters, 'spaceId': space},
                   )
                   .toString(),
+        extra: visit.extra,
       );
       return;
     }
@@ -128,8 +134,11 @@ abstract class SCommHistory {
     }
     final config = _router.routerDelegate.currentConfiguration;
     final last = config.last;
-    final shown = last is ImperativeRouteMatch ? last.matches.uri : config.uri;
-    if (SCommVisits.pageOf(shown) != visit.page) _router.go(visit.page);
+    final shown = last is ImperativeRouteMatch ? last.matches : config;
+    if (SCommVisits.pageOf(shown.uri) != visit.page ||
+        _searchOf(shown) != visit.search) {
+      _router.go(visit.page, extra: visit.extra);
+    }
   }
 }
 
@@ -141,10 +150,24 @@ class SCommVisit {
   /// Opened on top of the page before it, which its back button returns to.
   final bool pushed;
 
-  const SCommVisit(this.page, this.space, {this.pushed = false});
+  /// What was searched for, on a search page.
+  final String search;
+
+  const SCommVisit(
+    this.page,
+    this.space, {
+    this.pushed = false,
+    this.search = '',
+  });
+
+  SCommVisit inSpace(String? space) =>
+      SCommVisit(page, space, pushed: pushed, search: search);
+
+  /// What the router needs besides [page].
+  Object? get extra => search.isEmpty ? null : search;
 
   bool isSame(SCommVisit? other) =>
-      page == other?.page && space == other?.space;
+      page == other?.page && space == other?.space && search == other?.search;
 }
 
 /// The list of visits behind [SCommHistory].
@@ -161,7 +184,7 @@ class SCommVisits {
   /// call, text to share) and without the space, which is kept separately.
   static String pageOf(Uri uri) {
     final query = {
-      for (final key in const ['event', 'space_id', 'q'])
+      for (final key in const ['event', 'space_id'])
         if (uri.queryParameters[key] != null) key: uri.queryParameters[key]!,
     };
     return Uri(
@@ -171,14 +194,19 @@ class SCommVisits {
     ).toString();
   }
 
-  void onPage(Uri uri, {bool pushed = false}) {
+  void onPage(Uri uri, {bool pushed = false, String search = ''}) {
     // Sign-in pages can't be opened again on their own.
     if (uri.pathSegments.firstOrNull != 'rooms' ||
         uri.pathSegments.contains('addaccount')) {
       return;
     }
     _space = uri.queryParameters['spaceId'] ?? _space;
-    final visit = SCommVisit(pageOf(uri), _space, pushed: pushed);
+    final visit = SCommVisit(
+      pageOf(uri),
+      _space,
+      pushed: pushed,
+      search: search,
+    );
     // Closing a page that was on top of another one is going back.
     if (!pushed &&
         current?.pushed == true &&
@@ -192,15 +220,15 @@ class SCommVisits {
 
   void onSpace(String? space) {
     _space = space;
-    final page = current?.page;
-    if (page != null) add(SCommVisit(page, space, pushed: current!.pushed));
+    final visit = current;
+    if (visit != null) add(visit.inSpace(space));
   }
 
   void onListOpened(String? space) {
     _space = space;
     final visit = current;
     if (visit == null) return;
-    _visits[_index] = SCommVisit(visit.page, space, pushed: visit.pushed);
+    _visits[_index] = visit.inSpace(space);
   }
 
   /// Adds a visit after the current one, and forgets those that followed.

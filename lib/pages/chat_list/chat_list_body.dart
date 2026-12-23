@@ -18,7 +18,6 @@ import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/public_room_dialog.dart';
 import 'package:fluffychat/widgets/avatar.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -112,10 +111,9 @@ class ChatListViewBody extends StatelessWidget {
                     title: 'Search messages',
                     icon: const Icon(Icons.manage_search_outlined),
                     trailing: const Icon(Icons.chevron_right_outlined),
-                    onTap: () => context.go(
-                      ChatSearchPage.location(
-                        query: controller.searchController.text.trim(),
-                      ),
+                    onTap: () => ChatSearchPage.go(
+                      context,
+                      query: controller.searchController.text.trim(),
                     ),
                   ),
                   SearchTitle(

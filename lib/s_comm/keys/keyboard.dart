@@ -355,7 +355,9 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
     final roomId = everywhere ? null : SCommChat.openRoomId;
     // Already there: back to typing, with the search as it is.
     if (query.isEmpty && ChatSearchPage.focusOpen(roomId)) return;
-    _navContext?.go(ChatSearchPage.location(roomId: roomId, query: query));
+    final context = _navContext;
+    if (context == null) return;
+    ChatSearchPage.go(context, roomId: roomId, query: query);
   }
 
   Future<void> _roomSwitcher([

@@ -19,8 +19,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 // s-comm: searches with filters, in more than one room, through
-// lib/s_comm/search/. The query is in the address, so going back to the
-// results works.
+// lib/s_comm/search/. The query is in the router's state, so going back to the
+// results works. It isn't in the address: a web browser would keep what was
+// searched for in encrypted chats in its history.
 class ChatSearchPage extends StatefulWidget {
   /// `null` to search all rooms.
   final String? roomId;
@@ -28,10 +29,14 @@ class ChatSearchPage extends StatefulWidget {
   const ChatSearchPage({required this.roomId, this.query = '', super.key});
 
   /// The address of this page.
-  static String location({String? roomId, String query = ''}) => Uri(
-    pathSegments: ['', 'rooms', ?roomId, 'search'],
-    queryParameters: query.isEmpty ? null : {'q': query},
-  ).toString();
+  static String location({String? roomId}) =>
+      Uri(pathSegments: ['', 'rooms', ?roomId, 'search']).toString();
+
+  static void go(BuildContext context, {String? roomId, String query = ''}) =>
+      context.go(location(roomId: roomId), extra: query.isEmpty ? null : query);
+
+  /// The query that [go] passed on.
+  static String queryOf(Object? extra) => extra is String ? extra : '';
 
   /// [uri], or if it is the search of a chat, that chat's address.
   static Uri chatUri(Uri uri) =>
@@ -131,7 +136,7 @@ class ChatSearchController extends State<ChatSearchPage>
       return;
     }
     // Comes back through didUpdateWidget.
-    context.go(ChatSearchPage.location(roomId: widget.roomId, query: text));
+    ChatSearchPage.go(context, roomId: widget.roomId, query: text);
   }
 
   void _restart() {

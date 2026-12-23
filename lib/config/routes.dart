@@ -397,7 +397,7 @@ abstract class AppRoutes {
                 state,
                 ChatSearchPage(
                   roomId: null,
-                  query: state.uri.queryParameters['q'] ?? '',
+                  query: ChatSearchPage.queryOf(state.extra),
                 ),
               ),
               redirect: loggedOutRedirect,
@@ -435,7 +435,7 @@ abstract class AppRoutes {
                     state,
                     ChatSearchPage(
                       roomId: state.pathParameters['roomid'],
-                      query: state.uri.queryParameters['q'] ?? '',
+                      query: ChatSearchPage.queryOf(state.extra),
                     ),
                   ),
                   redirect: loggedOutRedirect,

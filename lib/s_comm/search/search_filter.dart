@@ -254,19 +254,25 @@ class SearchPerson {
   /// Without such people, everyone with this in their name.
   final String partOfName;
 
+  /// Whether [ids] is all there is to it, and not whoever has the name.
+  final bool _isExact;
+
   /// Rooms whose members were compared with the name.
   final Set<Room> _known = {};
 
-  SearchPerson._(this.ids, this.partOfName);
+  SearchPerson._(this.ids, this.partOfName, {bool isExact = false})
+    : _isExact = isExact;
 
   factory SearchPerson.find(String value, Client client, List<Room> rooms) {
     var name = value.toLowerCase();
     final own = client.userID;
     if (name.startsWith('@')) name = name.substring(1);
-    if (name == 'me' && own != null) return SearchPerson._({own}, name);
+    if (name == 'me' && own != null) {
+      return SearchPerson._({own}, name, isExact: true);
+    }
     // A whole ID, also of someone who has left.
     if (value.startsWith('@') && value.contains(':')) {
-      return SearchPerson._({value}, name);
+      return SearchPerson._({value}, name, isExact: true);
     }
     final person = SearchPerson._({}, name);
     rooms.forEach(person._lookIn);
@@ -284,8 +290,9 @@ class SearchPerson {
 
   /// Whether this is [id], as they are called in [room].
   bool matches(String id, Room room) {
-    // By now the search has loaded all of the room's members.
-    if (ids.isEmpty && _known.add(room)) _lookIn(room);
+    // By now the search has loaded all of the room's members. Someone else
+    // can have the same name there.
+    if (!_isExact && _known.add(room)) _lookIn(room);
     return ids.isNotEmpty
         ? ids.contains(id)
         : isCalled(
