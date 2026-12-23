@@ -10,6 +10,7 @@ import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/events/message.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/message_context_menu.dart';
+import 'package:fluffychat/s_comm/read_markers.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
@@ -141,6 +142,9 @@ class ChatEventListItem extends StatelessWidget {
                 : null,
             // s-comm: right-click menu.
           ).withSCommGestures(controller, event),
+          // s-comm: who has read up to here (Element-style read markers).
+          if (!isCollapsed)
+            SCommReadMarkers(events: events, index: i, timeline: timeline),
         ],
       ),
     );
