@@ -156,8 +156,8 @@ Bokmål, Latin, Esperanto, German and English, only when asked: received message
 several) and your own draft before sending.
 
 **Where the code is:** `lib/s_comm/translation/`, with small hooks in `chat_view.dart`,
-`chat_input_row.dart`, `events/message.dart` and `settings_chat_view.dart`, and strings in
-`lib/l10n/` (en, nb, de, eo, la). Tests: `test/s_comm_translation_*_test.dart`.
+`chat_input_row.dart`, `events/message.dart`, `settings_chat_view.dart` and `matrix.dart`
+(sign-out), and strings in `lib/l10n/` (en, nb, de, eo, la). Tests: `test/s_comm_translation_*_test.dart`.
 
 **Engines** (`TranslationEngine`; `TranslationService` uses the first ready one and falls
 back to the next):
@@ -172,7 +172,8 @@ back to the next):
      (docs/translate.md in that repo). Clear the address in Settings → Chat to use none.
    - It answers 401 and says where to sign in. The app opens the browser once per device
      (OAuth code with PKCE) and then renews its access by itself. The server gets no text
-     before that.
+     before that. Settings → Chat has a sign-out, and logging out of the last Matrix
+     account signs out here too.
    - None by default on the web: the site has to allow the web app's `auth.html` address
      first.
 

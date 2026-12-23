@@ -3132,6 +3132,15 @@
             }
         }
     },
+    "translationSignOutOf": "Logg av {host}",
+    "@translationSignOutOf": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
     "translationSignInOnce": "Dette åpner nettleseren. Du trenger bare å gjøre det én gang på denne enheten.",
     "@translationSignInOnce": {
         "type": "String",

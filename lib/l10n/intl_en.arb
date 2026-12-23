@@ -3113,6 +3113,15 @@
             }
         }
     },
+    "translationSignOutOf": "Sign out of {host}",
+    "@translationSignOutOf": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
     "translationSignInOnce": "This opens your browser. You only need to do it once on this device.",
     "@translationSignInOnce": {
         "type": "String",

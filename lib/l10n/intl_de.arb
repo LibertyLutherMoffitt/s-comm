@@ -3092,6 +3092,15 @@
             }
         }
     },
+    "translationSignOutOf": "Bei {host} abmelden",
+    "@translationSignOutOf": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
     "translationSignInOnce": "Dies öffnet deinen Browser. Du musst das auf diesem Gerät nur einmal tun.",
     "@translationSignInOnce": {
         "type": "String",

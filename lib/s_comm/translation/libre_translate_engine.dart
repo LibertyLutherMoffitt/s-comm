@@ -74,7 +74,18 @@ class LibreTranslateEngine
 
   /// The server's language list, kept briefly so translating several messages
   /// doesn't fetch it for each one.
-  ({Uri server, DateTime fetched, LibreTranslateLanguages languages})? _cache;
+  /// Not used after signing in or out, so that a server which wants a sign-in
+  /// is asked again before it gets any text.
+  ({
+    Uri server,
+    bool signedIn,
+    DateTime fetched,
+    LibreTranslateLanguages languages,
+  })?
+  _cache;
+
+  Future<bool> _signedIn(Uri server) async =>
+      await account?.accessToken(server) != null;
 
   @override
   String get id => engineId;
@@ -106,6 +117,7 @@ class LibreTranslateEngine
     if (!fresh &&
         cache != null &&
         cache.server == server &&
+        cache.signedIn == await _signedIn(server) &&
         DateTime.now().difference(cache.fetched) < _languagesMaxAge) {
       return cache.languages;
     }
@@ -115,7 +127,12 @@ class LibreTranslateEngine
       _languagesTimeout,
     );
     final languages = LibreTranslateLanguages.parse(body);
-    _cache = (server: server, fetched: DateTime.now(), languages: languages);
+    _cache = (
+      server: server,
+      signedIn: await _signedIn(server),
+      fetched: DateTime.now(),
+      languages: languages,
+    );
     return languages;
   }
 

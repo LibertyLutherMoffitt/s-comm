@@ -388,6 +388,15 @@
             }
         }
     },
+    "translationSignOutOf": "Ab {host} exire",
+    "@translationSignOutOf": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
     "translationSignInOnce": "Hoc navigatrum tuum aperit. Semel tantum in hoc instrumento facere debes.",
     "@translationSignInOnce": {
         "type": "String",

@@ -5,16 +5,23 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/translation/android_os_translation_engine.dart';
 import 'package:fluffychat/s_comm/translation/libre_translate_engine.dart';
 import 'package:fluffychat/s_comm/translation/translation_engine.dart';
 import 'package:fluffychat/s_comm/translation/translation_language.dart';
 import 'package:fluffychat/s_comm/translation/translation_server_account.dart';
 import 'package:fluffychat/s_comm/translation/translation_service.dart';
+import 'package:fluffychat/s_comm/translation/translation_settings.dart';
+import 'package:fluffychat/s_comm/translation/translators.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MemoryStore implements TranslationSessionStore {
   String? value;
@@ -259,6 +266,24 @@ void main() {
     expect(store.value, isNull);
     expect(fake.revoked, ['refresh1']);
     expect(await account.accessToken(server), isNull);
+    expect(await account.signedInServer(), isNull);
+  });
+
+  test('gets no text after signing out, though it was just used', () async {
+    await signIn();
+    expect(await account.signedInServer(), server);
+    expect(await engine.translate('Hei', pair), 'Hi');
+    await account.signOut();
+    fake.texts.clear();
+    await expectLater(
+      engine.translate('Hemmelig', pair),
+      throwsA(isA<TranslationNeedsSignInException>()),
+    );
+    await expectLater(
+      engine.detect('Hemmelig'),
+      throwsA(isA<TranslationSignInRequired>()),
+    );
+    expect(fake.texts, isEmpty);
   });
 
   test('never sends the token to another server', () async {
@@ -330,5 +355,29 @@ void main() {
         reason: url,
       );
     }
+  });
+
+  testWidgets('settings sign out', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init(loadWebConfigFile: false);
+    await SCommSettings.translationServer.setItem('$server');
+    await tester.runAsync(signIn);
+    final original = Translators.account;
+    Translators.account = account;
+    addTearDown(() => Translators.account = original);
+    await tester.pumpWidget(
+      const MaterialApp(
+        locale: Locale('en'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: TranslationSettings()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out of example.org'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out of example.org'), findsNothing);
+    expect(store.value, isNull);
+    expect(fake.revoked, ['refresh1']);
   });
 }

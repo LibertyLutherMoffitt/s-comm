@@ -23,6 +23,27 @@ class TranslationSettings extends StatefulWidget {
 }
 
 class _TranslationSettingsState extends State<TranslationSettings> {
+  Uri? _signedInServer;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSignIn();
+  }
+
+  Future<void> _loadSignIn() async {
+    final server = await Translators.account.signedInServer();
+    if (mounted) setState(() => _signedInServer = server);
+  }
+
+  Future<void> _signOut() async {
+    await showFutureLoadingDialog(
+      context: context,
+      future: Translators.account.signOut,
+    );
+    await _loadSignIn();
+  }
+
   Future<void> _pickTarget() async {
     final language = await showDialog<TranslationLanguage>(
       context: context,
@@ -98,6 +119,7 @@ class _TranslationSettingsState extends State<TranslationSettings> {
       await SCommSettings.translationServer.setItem('');
       if (mounted) setState(() {});
       await Translators.account.signOut();
+      await _loadSignIn();
       return;
     }
 
@@ -162,6 +184,8 @@ class _TranslationSettingsState extends State<TranslationSettings> {
       if (signIn != null) problem = signIn.toString();
     }
     if (problem == null) await onSuccess?.call();
+    // Not awaited: the system's secure storage may take a while.
+    _loadSignIn();
     if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
@@ -183,6 +207,7 @@ class _TranslationSettingsState extends State<TranslationSettings> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final server = SCommSettings.translationServer.value;
+    final signedInServer = _signedInServer;
     return Column(
       mainAxisSize: .min,
       children: [
@@ -201,6 +226,12 @@ class _TranslationSettingsState extends State<TranslationSettings> {
           ),
           onTap: _editServer,
         ),
+        if (signedInServer != null)
+          ListTile(
+            leading: const Icon(Icons.logout_outlined),
+            title: Text(l10n.translationSignOutOf(signedInServer.host)),
+            onTap: _signOut,
+          ),
         if (server.isNotEmpty && Translators.android.isSupportedPlatform)
           ListTile(
             leading: const Icon(Icons.swap_vert),

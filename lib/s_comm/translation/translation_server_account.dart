@@ -115,6 +115,9 @@ class TranslationServerAccount {
     await store.write(session == null ? null : jsonEncode(session.toJson()));
   }
 
+  /// The server the user is signed in to, if any.
+  Future<Uri?> signedInServer() async => (await _load())?.server;
+
   /// The access token for [server], or null when not signed in there.
   Future<String?> accessToken(Uri server) async {
     final session = await _load();

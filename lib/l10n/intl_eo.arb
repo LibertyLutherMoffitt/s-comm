@@ -2342,6 +2342,15 @@
             }
         }
     },
+    "translationSignOutOf": "Elsaluti ĉe {host}",
+    "@translationSignOutOf": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
     "translationSignInOnce": "Ĉi tio malfermas vian retumilon. Vi devas fari tion nur unufoje en ĉi tiu aparato.",
     "@translationSignInOnce": {
         "type": "String",

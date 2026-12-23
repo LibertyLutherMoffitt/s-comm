@@ -54,8 +54,9 @@ rhysfuller.com/translate (none in the web version). When you open the
 translate window in an unencrypted chat, s-comm contacts that server, which
 sees your IP address. It gets the text you translate only after you sign in
 there with a rhysfuller.com account. It can read that text, but doesn't store
-or log it. The sign-in stays on your device until you remove the server or end
-it in your rhysfuller.com account.
+or log it. The sign-in stays on your device until you sign out in Settings >
+Chat, remove the server, log out of your last chat account, or end it in your
+rhysfuller.com account.
 
 Text from encrypted chats goes to the server only if you turn that on in
 Settings > Chat. There you can also pick another server, or none.
