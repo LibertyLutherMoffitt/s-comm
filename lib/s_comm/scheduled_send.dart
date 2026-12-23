@@ -5,13 +5,20 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:ui';
 
 import 'package:collection/collection.dart';
+import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/start_push_foreground_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:matrix/matrix.dart';
 
 /// A message waiting on this device for its time to come.
@@ -294,6 +301,57 @@ abstract class SCommScheduledSend {
       await remove(message.id);
     } else if (_get(message.id) != null) {
       await save(message.failed(refused: refused, now: DateTime.now()));
+      if (refused) await _notifyRefused(message);
+    }
+  }
+
+  /// Nobody may be looking at the chat when its message can't be sent.
+  static Future<void> _notifyRefused(
+    ScheduledMessage message, {
+    int triesLeft = 5,
+  }) async {
+    if (kIsWeb &&
+        WebFlutterLocalNotificationsPlugin().permissionStatus != .granted) {
+      return;
+    }
+    try {
+      final l10n = await L10n.delegate.load(PlatformDispatcher.instance.locale);
+      final room = _clients
+          .firstWhereOrNull((c) => c.clientName == message.clientName)
+          ?.getRoomById(RoomId(message.roomId));
+      await FlutterLocalNotificationsPlugin().show(
+        id: message.id.hashCode & 0x7fffffff,
+        title:
+            room?.getLocalizedDisplayname(MatrixLocals(l10n)) ??
+            AppSettings.applicationName.value,
+        body: "A scheduled message couldn't be sent",
+        payload: FluffyChatPushPayload(
+          message.clientName,
+          message.roomId,
+          message.id,
+        ).toString(),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            AppConfig.pushNotificationsChannelId,
+            l10n.incomingMessages,
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          linux: const LinuxNotificationDetails(),
+          windows: const WindowsNotificationDetails(),
+          web: const WebNotificationDetails(),
+        ),
+      );
+    } catch (e, s) {
+      if (triesLeft > 0) {
+        // Right after the start, notifications aren't set up yet.
+        Timer(
+          const Duration(seconds: 2),
+          () => _notifyRefused(message, triesLeft: triesLeft - 1),
+        );
+        return;
+      }
+      Logs().w('Unable to notify about a scheduled message', e, s);
     }
   }
 
