@@ -10,6 +10,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/utils/custom_http_client.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -29,9 +30,17 @@ class SCommGameCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!SCommSettings.gameCards.value) return child;
     final links = GameLink.findAll(text);
     if (links.isEmpty) return child;
+    // Listens, so switching cards off stops the ones on screen right away.
+    return ValueListenableBuilder(
+      valueListenable: SCommSettings.changes,
+      builder: (context, _, _) =>
+          SCommSettings.gameCards.value ? _withCards(links) : child,
+    );
+  }
+
+  Widget _withCards(List<GameLink> links) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,8 +63,10 @@ class SCommGameCard extends StatefulWidget {
 
   const SCommGameCard(this.link, {super.key});
 
+  static final _client = CustomHttpClient.createHTTPClient();
+
   @visibleForTesting
-  static Future<http.Response> Function(Uri url) fetch = http.get;
+  static Future<http.Response> Function(Uri url) fetch = _client.get;
 
   @override
   State<SCommGameCard> createState() => _SCommGameCardState();

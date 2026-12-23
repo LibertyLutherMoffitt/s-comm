@@ -4,12 +4,15 @@
 
 import 'dart:convert';
 
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/game_cards/game_card.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _id = '01234567-89ab-cdef-0123-456789abcdef';
 const _two = [
@@ -254,6 +257,25 @@ void main() {
         expect(find.text("Couldn't load the board"), findsOneWidget);
         expect(find.text('Play'), findsOneWidget);
       }
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('go away and stop asking once switched off', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await AppSettings.init(loadWebConfigFile: false);
+      answer = () => http.Response(jsonEncode(_acquire()), 200);
+      await show(tester, 'https://rhysfuller.com/acquire/44/');
+      await tester.pump();
+      expect(find.byType(SCommGameCard), findsOneWidget);
+      expect(asked, hasLength(1));
+
+      await SCommSettings.gameCards.setItem(false);
+      await tester.pump();
+      expect(find.byType(SCommGameCard), findsNothing);
+      expect(find.text('the message'), findsOneWidget);
+      await tester.pump(const Duration(hours: 1));
+      expect(asked, hasLength(1));
+      await SCommSettings.gameCards.reset();
       await tester.pumpWidget(const SizedBox());
     });
 
