@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -349,7 +350,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
         child: ListView(children: [body]),
       ),
       actions: buttons,
-    );
+    ).withLatinLetters();
   }
 }
 

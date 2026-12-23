@@ -8,6 +8,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/pages/chat_details/participant_list_item.dart';
 import 'package:fluffychat/pages/settings/settings.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/verified_room_extension.dart';
@@ -342,7 +343,9 @@ class ChatDetailsView extends StatelessWidget {
                                 context,
                               ).scale(1),
                               options: const LinkifyOptions(humanize: false),
-                              linkStyle: const TextStyle(
+                              linkStyle: TextStyle(
+                                // s-comm: Latin letters, as runes hide capitals.
+                                fontFamily: SCommLook.exactFont,
                                 color: Colors.blueAccent,
                                 decorationColor: Colors.blueAccent,
                               ),

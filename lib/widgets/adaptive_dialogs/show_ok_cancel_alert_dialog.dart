@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
@@ -36,6 +37,8 @@ Future<OkCancelResult?> showOkCancelAlertDialog({
               textScaleFactor: MediaQuery.textScalerOf(context).scale(1),
               style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               linkStyle: TextStyle(
+                // s-comm: Latin letters, as runes hide capitals.
+                fontFamily: SCommLook.exactFont,
                 color: Theme.of(context).colorScheme.primary,
                 decorationColor: Theme.of(context).colorScheme.primary,
               ),
@@ -63,7 +66,7 @@ Future<OkCancelResult?> showOkCancelAlertDialog({
         ),
       ),
     ],
-  ),
+  ).withLatinLetters(),
 );
 
 Future<OkCancelResult?> showOkAlertDialog({
@@ -89,6 +92,8 @@ Future<OkCancelResult?> showOkAlertDialog({
               textScaleFactor: MediaQuery.textScalerOf(context).scale(1),
               style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               linkStyle: TextStyle(
+                // s-comm: Latin letters, as runes hide capitals.
+                fontFamily: SCommLook.exactFont,
                 color: Theme.of(context).colorScheme.primary,
                 decorationColor: Theme.of(context).colorScheme.primary,
               ),
@@ -104,5 +109,5 @@ Future<OkCancelResult?> showOkAlertDialog({
         child: Text(okLabel ?? L10n.of(context).close),
       ),
     ],
-  ),
+  ).withLatinLetters(),
 );

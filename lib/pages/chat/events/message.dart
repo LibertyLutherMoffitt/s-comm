@@ -385,6 +385,10 @@ class Message extends StatelessWidget {
                                               fontWeight: FontWeight.bold,
                                               color: hideName
                                                   ? Colors.transparent
+                                                  : SCommLook.whiteText(
+                                                      theme.brightness,
+                                                    )
+                                                  ? theme.colorScheme.onSurface
                                                   : (theme.brightness ==
                                                             Brightness.light
                                                         ? displayname

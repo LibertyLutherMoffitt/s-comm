@@ -8,6 +8,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/code_highlight_theme.dart';
 import 'package:fluffychat/utils/event_checkbox_extension.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -226,7 +227,8 @@ class HtmlMessage extends StatelessWidget {
         }
         return WidgetSpan(
           child: Tooltip(
-            message: href,
+            // s-comm: Latin letters for links and code, as runes hide capitals.
+            richMessage: TextSpan(text: href, style: SCommLook.exactText),
             child: InkWell(
               splashColor: Colors.transparent,
               onTap: () => UrlLauncher(context, href, node.text).launchUrl(),
@@ -380,6 +382,7 @@ class HtmlMessage extends StatelessWidget {
                   : const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
               child: Text.rich(
                 TextSpan(children: [_renderCodeBlockNode(element)]),
+                style: SCommLook.exactText,
                 selectionColor: hightlightTextColor.withAlpha(128),
               ),
             ),
@@ -563,6 +566,7 @@ class HtmlMessage extends StatelessWidget {
             'del' || 's' || 'strikethrough' => const TextStyle(
               decoration: TextDecoration.lineThrough,
             ),
+            'pre' => SCommLook.exactText,
             'u' => const TextStyle(decoration: TextDecoration.underline),
             'h1' => TextStyle(fontSize: fontSize * 1.6, height: 2),
             'h2' => TextStyle(fontSize: fontSize * 1.5, height: 2),
@@ -720,6 +724,10 @@ class MatrixPill extends StatelessWidget {
             TextSpan(
               text: name,
               style: TextStyle(
+                // s-comm: an address in place of a name.
+                fontFamily: name.startsWith(RegExp('[@#!]'))
+                    ? SCommLook.exactFont
+                    : null,
                 color: color,
                 decorationColor: color,
                 decoration: TextDecoration.underline,

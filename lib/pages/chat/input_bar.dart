@@ -10,6 +10,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/markdown_context_builder.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
@@ -323,7 +324,11 @@ class InputBar extends StatelessWidget {
           size: size,
           client: client,
         ),
-        title: Text(suggestion['displayname'] ?? suggestion['mxid']!),
+        // s-comm: Latin letters, as runes hide capitals.
+        title: Text(
+          suggestion['displayname'] ?? suggestion['mxid']!,
+          style: suggestion['displayname'] == null ? SCommLook.exactText : null,
+        ),
       );
     }
     return const SizedBox.shrink();

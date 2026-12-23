@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,6 +51,8 @@ class ChatAppBarListTile extends StatelessWidget {
                     fontSize: 14,
                   ),
                   linkStyle: TextStyle(
+                    // s-comm: Latin letters, as runes hide capitals.
+                    fontFamily: SCommLook.exactFont,
                     color: theme.colorScheme.onSurfaceVariant,
                     fontSize: 14,
                     decoration: TextDecoration.underline,

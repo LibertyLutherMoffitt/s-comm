@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_access_settings/chat_access_settings_controller.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/fluffy_share.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
@@ -208,6 +209,7 @@ class ChatAccessSettingsPageView extends StatelessWidget {
                         L10n.of(context).chatCanBeDiscoveredViaSearchOnServer(
                           room.client.userID!.domain!,
                         ),
+                        style: SCommLook.exactText,
                       ),
                       onChanged: controller.setChatVisibilityOnDirectory,
                     ),
@@ -215,7 +217,7 @@ class ChatAccessSettingsPageView extends StatelessWidget {
                 ],
                 ListTile(
                   title: Text(L10n.of(context).globalChatId),
-                  subtitle: SelectableText(room.id),
+                  subtitle: SelectableText(room.id, style: SCommLook.exactText),
                   trailing: IconButton(
                     icon: const Icon(Icons.copy_outlined),
                     onPressed: () => FluffyShare.share(room.id, context),
@@ -272,6 +274,8 @@ class _AliasListTile extends StatelessWidget {
         child: SelectableText(
           alias,
           style: TextStyle(
+            // s-comm: Latin letters, as runes hide capitals.
+            fontFamily: SCommLook.exactFont,
             decoration: TextDecoration.underline,
             decorationColor: theme.colorScheme.primary,
             color: theme.colorScheme.primary,

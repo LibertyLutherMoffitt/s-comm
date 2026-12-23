@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/invitation_selection/invitation_selection.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -189,7 +190,11 @@ class _InviteContactListTile extends StatelessWidget {
         profile.userId,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: theme.colorScheme.secondary),
+        style: TextStyle(
+          // s-comm: Latin letters, as runes hide capitals.
+          fontFamily: SCommLook.exactFont,
+          color: theme.colorScheme.secondary,
+        ),
       ),
       trailing: TextButton(
         onPressed: membership == null ? onTap : null,

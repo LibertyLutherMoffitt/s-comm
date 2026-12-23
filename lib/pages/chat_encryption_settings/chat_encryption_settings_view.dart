@@ -6,6 +6,7 @@
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_encryption_settings/chat_encryption_settings.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/beautify_string_extension.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
@@ -134,6 +135,8 @@ class ChatEncryptionSettingsView extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: .ellipsis,
                                       style: TextStyle(
+                                        // s-comm: Latin letters, as runes hide capitals.
+                                        fontFamily: SCommLook.exactFont,
                                         fontStyle: FontStyle.italic,
                                       ),
                                     ),
@@ -201,6 +204,8 @@ class ChatEncryptionSettingsView extends StatelessWidget {
                                     subtitle: Text(
                                       device.curve25519Key?.beautified ??
                                           L10n.of(context).noCurve25519KeyFound,
+                                      // s-comm: runes can't show upper and lower case.
+                                      style: SCommLook.exactText,
                                     ),
                                     trailing: IconButton(
                                       icon: Icon(Icons.block_outlined),

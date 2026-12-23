@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_search/search_footer.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
@@ -122,6 +123,8 @@ class _MessageSearchResultListTile extends StatelessWidget {
         options: const LinkifyOptions(humanize: false),
         style: TextStyle(color: theme.colorScheme.onSurface),
         linkStyle: TextStyle(
+          // s-comm: Latin letters, as runes hide capitals.
+          fontFamily: SCommLook.exactFont,
           color: theme.colorScheme.primary,
           decoration: TextDecoration.underline,
           decorationColor: theme.colorScheme.primary,

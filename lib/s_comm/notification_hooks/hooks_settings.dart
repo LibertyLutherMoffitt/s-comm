@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/notification_hooks/lua_sandbox.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -66,7 +67,7 @@ class NotificationHooksSettings extends StatelessWidget {
             child: const Text('Allow'),
           ),
         ],
-      ),
+      ).withLatinLetters(),
     );
     if (allowed != true) return;
     await hook.allow();
