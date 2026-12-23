@@ -598,6 +598,10 @@ class Message extends StatelessWidget {
                                             // s-comm: translation, if any.
                                             MessageTranslation(
                                               eventId: event.eventId,
+                                              currentText: () =>
+                                                  translatableText(
+                                                    displayEvent,
+                                                  ),
                                               textColor: textColor,
                                             ),
                                           ],

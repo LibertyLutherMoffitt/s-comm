@@ -301,7 +301,13 @@ void main() {
     final store = TranslationStore.instance;
     addTearDown(() => store.remove('\$m'));
     await tester.pumpWidget(
-      app(const MessageTranslation(eventId: '\$m', textColor: Colors.black)),
+      app(
+        MessageTranslation(
+          eventId: '\$m',
+          currentText: () => 'Salve',
+          textColor: Colors.black,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.translate), findsNothing);
@@ -326,5 +332,38 @@ void main() {
     await tester.tap(find.byIcon(Icons.close));
     await tester.pump();
     expect(find.text('Hello'), findsNothing);
+  });
+
+  testWidgets('a translation goes when its message is edited or deleted', (
+    tester,
+  ) async {
+    final store = TranslationStore.instance;
+    addTearDown(() => store.remove('\$n'));
+    store.put(
+      '\$n',
+      const Translation(
+        original: 'Salve',
+        text: 'Hello',
+        pair: TranslationPair(la, en),
+        engineId: 'x',
+      ),
+    );
+    for (final (text, shown) in [
+      ('Salve', findsOneWidget),
+      ('Vale', findsNothing),
+      (null, findsNothing),
+    ]) {
+      await tester.pumpWidget(
+        app(
+          MessageTranslation(
+            eventId: '\$n',
+            currentText: () => text,
+            textColor: Colors.black,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Hello'), shown);
+    }
   });
 }

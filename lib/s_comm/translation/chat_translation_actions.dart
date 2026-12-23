@@ -7,6 +7,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/translation/batch_translation.dart';
+import 'package:fluffychat/s_comm/translation/message_translation.dart';
 import 'package:fluffychat/s_comm/translation/translate_dialog.dart';
 import 'package:fluffychat/s_comm/translation/translation_engine.dart';
 import 'package:fluffychat/s_comm/translation/translation_language.dart';
@@ -53,9 +54,7 @@ extension ChatTranslationActions on ChatController {
   Future<void> translateSelectedEventsAction() async {
     final texts = {
       for (final event in _translatableSelection)
-        event.eventId: event
-            .getDisplayEvent(timeline!)
-            .calcUnlocalizedBody(hideReply: true, plaintextBody: true),
+        event.eventId: ?translatableText(event.getDisplayEvent(timeline!)),
     };
     clearSelectedEvents();
     if (texts.length == 1) {

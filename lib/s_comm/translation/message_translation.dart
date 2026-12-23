@@ -7,18 +7,29 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/translation/translate_dialog.dart';
 import 'package:fluffychat/s_comm/translation/translators.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
+/// The text of a message that gets translated, or null once it was deleted.
+/// [displayEvent] is the message with its edits applied.
+String? translatableText(Event displayEvent) => displayEvent.redacted
+    ? null
+    : displayEvent.calcUnlocalizedBody(hideReply: true, plaintextBody: true);
 
 /// Shows a received message's translation inside its bubble, under the
 /// original. Only on this screen; nothing is sent. Renders nothing when the
-/// message hasn't been translated.
+/// message hasn't been translated, or was edited or deleted since.
 class MessageTranslation extends StatelessWidget {
   const MessageTranslation({
     required this.eventId,
+    required this.currentText,
     required this.textColor,
     super.key,
   });
 
   final String eventId;
+
+  /// The message's [translatableText] now.
+  final String? Function() currentText;
   final Color textColor;
 
   @override
@@ -28,9 +39,14 @@ class MessageTranslation extends StatelessWidget {
       listenable: store,
       builder: (context, _) {
         final l10n = L10n.of(context);
-        final translation = store.translationOf(eventId);
+        var translation = store.translationOf(eventId);
         final loading = store.isLoading(eventId);
         if (translation == null && !loading) return const SizedBox.shrink();
+        final text = currentText();
+        if (translation?.original != text) translation = null;
+        if (text == null || (translation == null && !loading)) {
+          return const SizedBox.shrink();
+        }
 
         final faded = textColor.withAlpha(180);
         final labelStyle = TextStyle(color: faded, fontSize: 12);
