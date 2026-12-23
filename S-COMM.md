@@ -38,6 +38,13 @@ shared between your s-comm apps through account data
 (`top.ws42.scomm.settings`; device-only settings listed in
 lib/s_comm/settings_sync.dart).
 
+**Scheduled messages: done** (`lib/s_comm/scheduled_send.dart`). Right-click or
+long-press the send button, or Alt+S. They stay on the device that wrote them and
+it sends them, so the server isn't involved: Android sets an exact alarm that
+starts s-comm in the background; on web and desktop s-comm has to be open, or
+they go out when it is next opened. Text only (also replies and threads).
+`USE_EXACT_ALARM` is restricted on Google Play, should we ever ship there.
+
 Still open: FluffyChat in
 translated strings, auto-translation, notification hooks, Muninn, Go Secure.
 

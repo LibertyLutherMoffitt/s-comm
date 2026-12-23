@@ -23,6 +23,7 @@ import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
+import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
@@ -884,6 +885,39 @@ class ChatController extends State<ChatPageWithRoom>
       replyEvent = null;
       editEvent = null;
       pendingText = '';
+    });
+  }
+
+  /// s-comm: asks when to send the draft and keeps it on this device until
+  /// then.
+  Future<void> scheduleSend() async {
+    if (editEvent != null || sendController.text.trim().isEmpty) return;
+    final proceed = await showTrustUserInRoomDialog(context, room);
+    if (!mounted || !proceed) return;
+    _shortcodeTimer?.cancel();
+    final expanded = SCommShortcodes.expand(sendController.value, room);
+    if (expanded != null) sendController.value = expanded;
+
+    final scheduled = await scheduleMessage(
+      context,
+      room,
+      text: sendController.text,
+      replyTo: replyEvent?.eventId,
+      threadRoot: activeThreadId,
+      threadLast: threadLastEventId,
+    );
+    if (!mounted || !scheduled) return;
+    _storeInputTimeoutTimer?.cancel();
+    Matrix.of(context).store.remove('draft_$roomId');
+    if (currentlyTyping) {
+      typingCoolDown?.cancel();
+      currentlyTyping = false;
+      room.setTyping(false);
+    }
+    setState(() {
+      sendController.clear();
+      _inputTextIsEmpty = true;
+      replyEvent = null;
     });
   }
 

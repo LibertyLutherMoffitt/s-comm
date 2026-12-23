@@ -32,7 +32,10 @@ class MainActivity : FlutterFragmentActivity() {
         var engine: FlutterEngine? = null
         fun provideEngine(context: Context): FlutterEngine {
             val eng = engine ?: FlutterEngine(context, emptyArray(), true, false)
-                .also { SCommUpdater.register(it, context) } // s-comm: updates
+                .also {
+                    SCommUpdater.register(it, context) // s-comm: updates
+                    SCommScheduledSend.register(it, context) // s-comm: send later
+                }
             engine = eng
             return eng
         }

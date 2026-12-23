@@ -51,6 +51,7 @@ FluffyChat has, plus the following.
 - `j`/`k` and `Enter` in the room list, `-` back to it
 - Alt+Up/Down through rooms, Alt+Shift+Up/Down through spaces
 - Drafts survive switching rooms
+- Send later: right-click or long-press the send button, or Alt+S
 
 </td>
 <td width="50%" valign="top">

@@ -371,15 +371,23 @@ class ChatInputRow extends StatelessWidget {
                               ),
                             ),
                           )
-                        : IconButton(
-                            key: Key('send_button'),
-                            tooltip: L10n.of(context).send,
-                            onPressed: controller.send,
-                            style: IconButton.styleFrom(
-                              backgroundColor: theme.bubbleColor,
-                              foregroundColor: theme.onBubbleColor,
+                        // s-comm: right-click or long-press sends later.
+                        : GestureDetector(
+                            onSecondaryTap: controller.scheduleSend,
+                            child: IconButton(
+                              key: Key('send_button'),
+                              tooltip: controller.editEvent != null
+                                  ? L10n.of(context).send
+                                  : '${L10n.of(context).send} '
+                                        '(${PlatformInfos.isMobile ? 'hold' : 'right-click'}: send later)',
+                              onPressed: controller.send,
+                              onLongPress: controller.scheduleSend,
+                              style: IconButton.styleFrom(
+                                backgroundColor: theme.bubbleColor,
+                                foregroundColor: theme.onBubbleColor,
+                              ),
+                              icon: const Icon(Icons.send_outlined),
                             ),
-                            icon: const Icon(Icons.send_outlined),
                           ),
                   ),
                 ],
