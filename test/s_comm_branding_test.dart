@@ -21,4 +21,16 @@ void main() {
       '${AppConfig.changelogUrl} now',
     );
   });
+
+  test('leaves the name and link in an invite alone', () {
+    expect(
+      brandInvite(
+        (name, link) => '$name invited you to FluffyChat: $link',
+        'FluffyChat fan',
+        'https://matrix.to/#/@a:fluffychat.im',
+      ),
+      'FluffyChat fan invited you to s-comm: '
+      'https://matrix.to/#/@a:fluffychat.im',
+    );
+  });
 }

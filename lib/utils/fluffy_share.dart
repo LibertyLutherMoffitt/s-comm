@@ -47,11 +47,10 @@ abstract class FluffyShare {
     await FluffyShare.share(
       // s-comm: our name and download page, and no client hint, as matrix.to
       // doesn't know s-comm.
-      brand(
-        l10n.inviteText(
-          ownProfile.displayName ?? client.userID!,
-          'https://matrix.to/#/${client.userID}',
-        ),
+      brandInvite(
+        l10n.inviteText,
+        ownProfile.displayName ?? client.userID!,
+        'https://matrix.to/#/${client.userID}',
       ),
       context,
     );

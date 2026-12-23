@@ -16,6 +16,16 @@ String brand(String text) => text
     .replaceAll('fluffychat.im', AppConfig.changelogUrl)
     .replaceAll('FluffyChat', AppSettings.applicationName.value);
 
+/// An invite from [template], branded before the name and link go in, so
+/// neither of those gets rewritten.
+String brandInvite(
+  String Function(String username, String link) template,
+  String username,
+  String link,
+) => brand(
+  template('\u0001', '\u0002'),
+).replaceAll('\u0002', link).replaceAll('\u0001', username);
+
 /// The ws42 watermelon picture behind Element Web's login on ws42.top.
 const sCommLoginBackground = DecorationImage(
   image: AssetImage('assets/s-comm/ws42-login.webp'),
