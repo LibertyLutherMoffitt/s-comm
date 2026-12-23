@@ -4,6 +4,7 @@
 
 import 'dart:math';
 
+import 'package:fluffychat/s_comm/game_cards/acquire_sheet.dart';
 import 'package:fluffychat/s_comm/game_cards/game_board.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
 import 'package:fluffychat/s_comm/game_cards/game_session.dart';
@@ -70,6 +71,12 @@ class GamePlaySheet extends StatefulWidget {
   const GamePlaySheet(this.link, {super.key, this.suggestedName});
 
   static Future<void> open(BuildContext context, GameLink link) {
+    if (link.kind == GameKind.acquire) {
+      return showAdaptiveBottomSheet(
+        context: context,
+        builder: (context) => AcquireSheet(link),
+      );
+    }
     final name = GameNameField.suggest(Matrix.of(context).client);
     return showAdaptiveBottomSheet(
       context: context,

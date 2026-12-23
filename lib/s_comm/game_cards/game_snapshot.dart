@@ -54,6 +54,16 @@ class GameGrid {
     this.origin = (0, 0),
   });
 
+  /// The same board with some squares to play.
+  GameGrid withPlayable(Map<(int, int), GameCell> squares) => GameGrid(
+    columns: columns,
+    rows: rows,
+    cells: {...cells, ...squares},
+    label: label,
+    playable: squares.keys.toSet(),
+    origin: origin,
+  );
+
   /// All of an endless board that has marks or can be played, to play on.
   factory GameGrid.whole(
     Map<(int, int), GameCell> cells,
@@ -310,7 +320,7 @@ GameSnapshot parseQuantumTtt(GameJson json) {
 
 /// The colours of the site's own board. The second half are the names old
 /// games were saved with.
-const _chainColors = {
+const chainColors = {
   'Fuller Fields': 0xFFF5C518,
   'Moffitt Manors': 0xFFDC2626,
   'La Quinoa': 0xFF8B5E3C,
@@ -351,7 +361,7 @@ GameSnapshot parseAcquire(GameJson json) {
           for (final MapEntry(key: tile, value: chain)
               in (json['board'] as GameJson).entries)
             (int.parse(tile.substring(1)) - 1, tile.codeUnitAt(0) - 65):
-                GameCell(fill: _chainColors[chain] ?? _loneTile),
+                GameCell(fill: chainColors[chain] ?? _loneTile),
         },
       ),
     ],

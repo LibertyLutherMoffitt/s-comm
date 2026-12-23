@@ -239,5 +239,9 @@ class _GridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GridPainter old) =>
-      old.grid != grid || old.colors != colors || old.fontFamily != fontFamily;
+      old.grid != grid ||
+      old.colors != colors ||
+      old.fontFamily != fontFamily ||
+      old.canPlay != canPlay ||
+      old.picked != picked;
 }

@@ -27,22 +27,23 @@ abstract class GameApi {
   static final _client = CustomHttpClient.createHTTPClient();
   static http.Client get client => testClient ?? _client;
 
-  static const _timeout = Duration(seconds: 20);
+  static const timeout = Duration(seconds: 20);
 
   static Future<GameJson> get(Uri url) async =>
-      _read(await client.get(url).timeout(_timeout));
+      read(await client.get(url).timeout(timeout));
 
-  static Future<GameJson> post(Uri url, GameJson body) async => _read(
+  static Future<GameJson> post(Uri url, GameJson body) async => read(
     await client
         .post(
           url,
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode(body),
         )
-        .timeout(_timeout),
+        .timeout(timeout),
   );
 
-  static GameJson _read(http.Response response) {
+  /// The JSON in [response], or a [GameApiException] when it's an error.
+  static GameJson read(http.Response response) {
     Object? json;
     try {
       json = jsonDecode(utf8.decode(response.bodyBytes));

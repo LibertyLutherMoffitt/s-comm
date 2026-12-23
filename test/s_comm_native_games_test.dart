@@ -206,6 +206,29 @@ void main() {
     });
   });
 
+  testWidgets('picking a square shows at once', (tester) async {
+    const grid = GameGrid(columns: 1, rows: 1, cells: {}, playable: {(0, 0)});
+    Future<CustomPainter> show((int, int)? picked) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GameGridView(grid, cellSize: 40, picked: picked, onTap: (_) {}),
+        ),
+      );
+      return tester
+          .widget<CustomPaint>(
+            find.descendant(
+              of: find.byType(GameGridView),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .painter!;
+    }
+
+    final before = await show(null);
+    final after = await show((0, 0));
+    expect(after.shouldRepaint(before), isTrue);
+  });
+
   testWidgets('a game can be joined and played without leaving the chat', (
     tester,
   ) async {

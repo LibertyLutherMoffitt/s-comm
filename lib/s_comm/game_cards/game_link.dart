@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
+import 'package:flutter/foundation.dart';
 
 /// The games on rhysfuller.com that have a page of their own to link to.
 enum GameKind {
@@ -38,9 +39,11 @@ enum GameKind {
   final String? statePath;
   final GameSnapshot Function(Map<String, Object?> json)? parse;
 
-  /// Whether s-comm can play it itself. The other games open in the browser:
-  /// their moves need signing in to the site.
-  bool get playsInApp => const {ttt3d, ttti, qttt}.contains(this);
+  /// Whether s-comm can play it itself. The other games open in the browser.
+  /// Acquire needs signing in to the site, which only knows the addresses of
+  /// the installed apps to return to, so the web version can't do that.
+  bool get playsInApp =>
+      const {ttt3d, ttti, qttt}.contains(this) || (this == acquire && !kIsWeb);
 
   const GameKind(this.title, this.pagePath, [this.statePath, this.parse]);
 }

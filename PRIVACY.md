@@ -49,6 +49,15 @@ Links you open, maps you open from a shared location (OpenStreetMap), and
 pictures or files from other Matrix servers are loaded from those services,
 which see your IP address.
 
+## Games on rhysfuller.com
+
+A message that is only a link to a game there shows as a card, and loading
+the card shows rhysfuller.com your IP address. You can turn game cards off in
+the chat settings. When you start or join a Tic-Tac-Toe game, the name you
+choose is visible to anyone with its link. Acquire uses your rhysfuller.com
+account, and asks you to sign in first. That sign-in stays on your device
+until you sign out in the game's menu.
+
 ## On your device
 
 Your session, encryption keys, settings and cached messages are stored on

@@ -3,9 +3,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
+import 'package:fluffychat/s_comm/game_cards/acquire_game.dart';
+import 'package:fluffychat/s_comm/game_cards/game_api.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
 import 'package:fluffychat/s_comm/game_cards/game_play_sheet.dart';
 import 'package:fluffychat/s_comm/game_cards/game_session.dart';
+import 'package:fluffychat/s_comm/game_cards/site_account.dart';
+import 'package:fluffychat/s_comm/game_cards/site_sign_in.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -46,9 +50,12 @@ class StartGameSheet extends StatefulWidget {
 
 class _StartGameSheetState extends State<StartGameSheet> {
   final _name = TextEditingController();
+  final _opponents = TextEditingController();
   GameKind _kind = GameKind.ttt3d;
   int _players = 2;
   int _winLength = 4;
+  int _computers = 1;
+  SiteSignInNeeded? _signIn;
   bool _busy = false;
   String? _problem;
 
@@ -56,6 +63,7 @@ class _StartGameSheetState extends State<StartGameSheet> {
     GameKind.ttt3d: 'Three in a row on three stacked boards',
     GameKind.ttti: 'Four in a row on a board without edges',
     GameKind.qttt: 'Marks that sit on two squares until someone looks',
+    GameKind.acquire: 'Found, grow and merge hotel chains',
   };
 
   /// The most players the site allows.
@@ -68,28 +76,50 @@ class _StartGameSheetState extends State<StartGameSheet> {
   @override
   void dispose() {
     _name.dispose();
+    _opponents.dispose();
     super.dispose();
   }
+
+  List<String> get _opponentNames => [
+    for (final name in _opponents.text.split(RegExp(r'[,\s]+')))
+      if (name.isNotEmpty) name,
+  ];
+
+  bool get _ready => _kind == GameKind.acquire
+      ? _opponentNames.length + _computers > 0
+      : _name.text.trim().isNotEmpty;
 
   Future<void> _start() async {
     setState(() {
       _busy = true;
       _problem = null;
+      _signIn = null;
     });
     try {
-      final link = await GameSession.create(
-        _kind,
-        name: _name.text.trim(),
-        players: _players,
-        winLength: _winLength,
-      );
+      final link = _kind == GameKind.acquire
+          ? await AcquireSession.create(
+              opponents: _opponentNames,
+              computers: _computers,
+            )
+          : await GameSession.create(
+              _kind,
+              name: _name.text.trim(),
+              players: _players,
+              winLength: _winLength,
+            );
       if (mounted) Navigator.of(context).pop(link);
     } catch (e, s) {
       Logs().w('Unable to start a game', e, s);
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _problem = "Couldn't start the game. Try again.";
+        _signIn = e is SiteSignInNeeded ? e : null;
+        _problem = switch (e) {
+          SiteSignInNeeded() => null,
+          GameApiException(:final status, :final message) when status < 500 =>
+            message,
+          _ => "Couldn't start the game. Try again.",
+        };
       });
     }
   }
@@ -107,22 +137,25 @@ class _StartGameSheetState extends State<StartGameSheet> {
           padding: const EdgeInsets.all(16),
           children: [
             for (final MapEntry(key: kind, value: about) in _about.entries)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  kind == _kind
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  color: kind == _kind ? theme.colorScheme.primary : null,
+              if (kind.playsInApp)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    kind == _kind
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
+                    color: kind == _kind ? theme.colorScheme.primary : null,
+                  ),
+                  title: Text(kind.title),
+                  subtitle: Text(about),
+                  selected: kind == _kind,
+                  onTap: () => setState(() {
+                    _kind = kind;
+                    _players = _players.clamp(2, _maxPlayers);
+                    _problem = null;
+                    _signIn = null;
+                  }),
                 ),
-                title: Text(kind.title),
-                subtitle: Text(about),
-                selected: kind == _kind,
-                onTap: () => setState(() {
-                  _kind = kind;
-                  _players = _players.clamp(2, _maxPlayers);
-                }),
-              ),
             if (_maxPlayers > 2)
               _NumberTile(
                 label: 'Players',
@@ -140,7 +173,28 @@ class _StartGameSheetState extends State<StartGameSheet> {
                 onChanged: (value) => setState(() => _winLength = value),
               ),
             const SizedBox(height: 8),
-            GameNameField(controller: _name, suggestion: widget.suggestedName),
+            if (_kind == GameKind.acquire) ...[
+              TextField(
+                controller: _opponents,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Opponents',
+                  helperText:
+                      'Their rhysfuller.com user names, with commas between',
+                ),
+              ),
+              _NumberTile(
+                label: 'Computer players',
+                value: _computers,
+                from: 0,
+                to: 5,
+                onChanged: (value) => setState(() => _computers = value),
+              ),
+            ] else
+              GameNameField(
+                controller: _name,
+                suggestion: widget.suggestedName,
+              ),
             const SizedBox(height: 16),
             if (_problem case final problem?)
               Padding(
@@ -150,13 +204,16 @@ class _StartGameSheetState extends State<StartGameSheet> {
                   style: TextStyle(color: theme.colorScheme.error),
                 ),
               ),
-            ListenableBuilder(
-              listenable: _name,
-              builder: (context, _) => FilledButton(
-                onPressed: _busy || _name.text.trim().isEmpty ? null : _start,
-                child: Text(_busy ? 'Starting…' : 'Start and send'),
+            if (_signIn case final signIn?)
+              SiteSignInPrompt(possible: signIn.possible, onSignedIn: _start)
+            else
+              ListenableBuilder(
+                listenable: Listenable.merge([_name, _opponents]),
+                builder: (context, _) => FilledButton(
+                  onPressed: _busy || !_ready ? null : _start,
+                  child: Text(_busy ? 'Starting…' : 'Start and send'),
+                ),
               ),
-            ),
           ],
         ),
       ),
