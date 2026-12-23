@@ -100,7 +100,7 @@ class SCommForwardedFrame extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.only(left: 16, top: 8, right: 16),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 4,

@@ -365,14 +365,17 @@ SelectableRegionState? _selectionArea(BuildContext context) =>
 
 /// The toolbar of the selection area around the messages: none for a
 /// right-click on a message, which opens [showMessageContextMenu] instead.
-Widget sCommSelectionToolbar(
-  BuildContext context,
-  SelectableRegionState state,
-) {
-  if (_rightClickOnMessage) return const SizedBox.shrink();
-  return AdaptiveTextSelectionToolbar.selectableRegion(
-    selectableRegionState: state,
-  );
+class SCommSelectionToolbar extends StatelessWidget {
+  final SelectableRegionState state;
+
+  const SCommSelectionToolbar(this.state, {super.key});
+
+  @override
+  Widget build(BuildContext context) => _rightClickOnMessage
+      ? const SizedBox.shrink()
+      : AdaptiveTextSelectionToolbar.selectableRegion(
+          selectableRegionState: state,
+        );
 }
 
 /// `Message(...).withSCommGestures(controller, event)`: wraps without

@@ -29,13 +29,6 @@ class SCommReactorStack extends StatelessWidget {
     final slots = shown.length + (more > 0 ? 1 : 0);
     final step = size * 0.7;
     final theme = Theme.of(context);
-    Widget ringed(Widget child) => Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: ring),
-      padding: const EdgeInsets.all(1),
-      child: child,
-    );
     return SizedBox(
       width: step * (slots - 1) + size,
       height: size,
@@ -44,8 +37,10 @@ class SCommReactorStack extends StatelessWidget {
           for (final (i, user) in shown.indexed)
             Positioned(
               left: step * i,
-              child: ringed(
-                Avatar(
+              child: _Ringed(
+                size: size,
+                ring: ring,
+                child: Avatar(
                   mxContent: user.avatarUrl,
                   name: user.calcDisplayname(),
                   size: size - 2,
@@ -56,8 +51,10 @@ class SCommReactorStack extends StatelessWidget {
           if (more > 0)
             Positioned(
               left: step * shown.length,
-              child: ringed(
-                Container(
+              child: _Ringed(
+                size: size,
+                ring: ring,
+                child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: theme.colorScheme.surfaceContainerHighest,
@@ -82,4 +79,23 @@ class SCommReactorStack extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A round picture with a thin ring in the chip's colour, so overlapping
+/// ones stay apart.
+class _Ringed extends StatelessWidget {
+  final double size;
+  final Color ring;
+  final Widget child;
+
+  const _Ringed({required this.size, required this.ring, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: ring),
+    padding: const EdgeInsets.all(1),
+    child: child,
+  );
 }

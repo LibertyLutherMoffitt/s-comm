@@ -55,7 +55,7 @@ class ChatEventList extends StatelessWidget {
 
     return SelectionArea(
       // s-comm: no Copy/Select all toolbar on a right-click on a message.
-      contextMenuBuilder: sCommSelectionToolbar,
+      contextMenuBuilder: (_, state) => SCommSelectionToolbar(state),
       child: MediaQuery(
         data: MediaQuery.of(context).copyWith(
           textScaler: TextScaler.linear(AppSettings.fontSizeFactor.value),

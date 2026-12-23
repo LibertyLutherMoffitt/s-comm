@@ -53,16 +53,6 @@ class _ReactionsDialog extends StatelessWidget {
     required this.initial,
   });
 
-  Widget _emoji(String key, double size) => key.startsWith('mxc://')
-      ? MxcImage(
-          uri: Uri.parse(key),
-          width: size,
-          height: size,
-          animated: true,
-          isThumbnail: false,
-        )
-      : Text(key, style: TextStyle(fontSize: size * 0.85));
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -77,7 +67,7 @@ class _ReactionsDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+                padding: const EdgeInsets.only(left: 16, top: 12, right: 8),
                 child: Row(
                   children: [
                     Expanded(
@@ -104,7 +94,7 @@ class _ReactionsDialog extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         spacing: 6,
                         children: [
-                          _emoji(key, 22),
+                          _Emoji(key, 22),
                           Text('${byKey[key]!.length}'),
                         ],
                       ),
@@ -122,7 +112,11 @@ class _ReactionsDialog extends StatelessWidget {
                           if (!key.startsWith('mxc://') &&
                               SCommShortcodes.nameFor(key) != null)
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                              padding: const EdgeInsets.only(
+                                left: 16,
+                                right: 16,
+                                bottom: 4,
+                              ),
                               child: Text(
                                 SCommShortcodes.nameFor(key)!,
                                 style: theme.textTheme.labelMedium,
@@ -150,6 +144,25 @@ class _ReactionsDialog extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A reaction's emoji or custom emote, [size] pixels tall.
+class _Emoji extends StatelessWidget {
+  final String reactionKey;
+  final double size;
+
+  const _Emoji(this.reactionKey, this.size);
+
+  @override
+  Widget build(BuildContext context) => reactionKey.startsWith('mxc://')
+      ? MxcImage(
+          uri: Uri.parse(reactionKey),
+          width: size,
+          height: size,
+          animated: true,
+          isThumbnail: false,
+        )
+      : Text(reactionKey, style: TextStyle(fontSize: size * 0.85));
 }
 
 /// Everyone who has read a message, for the "+3" under it.

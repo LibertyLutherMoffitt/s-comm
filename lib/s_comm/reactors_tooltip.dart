@@ -148,7 +148,11 @@ class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
             child: MouseRegion(
               onEnter: (_) => _hoverCard(true),
               onExit: (_) => _hoverCard(false),
-              child: _card(context),
+              child: _ReactorsCard(
+                reactionKey: widget.reactionKey,
+                reactors: widget.reactors,
+                onTap: _canShowAll ? _showAll : null,
+              ),
             ),
           ),
         ),
@@ -160,15 +164,29 @@ class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
       ),
     );
   }
+}
 
-  Widget _card(BuildContext context) {
+/// The hover card itself.
+class _ReactorsCard extends StatelessWidget {
+  final String reactionKey;
+  final List<User> reactors;
+  final VoidCallback? onTap;
+
+  const _ReactorsCard({
+    required this.reactionKey,
+    required this.reactors,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final key = widget.reactionKey;
+    final key = reactionKey;
     final shortcode = key.startsWith('mxc://')
         ? null
         : SCommShortcodes.nameFor(key);
     final (shown, others) = SCommReactorsTooltip._split(
-      widget.reactors.map((u) => u.calcDisplayname()).toList(),
+      reactors.map((u) => u.calcDisplayname()).toList(),
     );
     final textStyle = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurface,
@@ -180,7 +198,7 @@ class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: _canShowAll ? _showAll : null,
+        onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: ConstrainedBox(
@@ -210,9 +228,9 @@ class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
                           TextSpan(
                             text: others,
                             style: bold.copyWith(
-                              decoration: _canShowAll
-                                  ? TextDecoration.underline
-                                  : null,
+                              decoration: onTap == null
+                                  ? null
+                                  : TextDecoration.underline,
                             ),
                           ),
                         ],

@@ -98,7 +98,7 @@ class SCommWordList {
       var tooFar = false;
       for (var a = 1; a <= len; a++) {
         final ca = _all.codeUnitAt(start + a - 1);
-        row[0] = a;
+        row.first = a;
         best = a;
         for (var b = 1; b <= n; b++) {
           final cost = ca == target[b - 1] ? 0 : 1;

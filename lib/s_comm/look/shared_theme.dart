@@ -185,60 +185,6 @@ class SCommThemeCard extends StatelessWidget {
         ? Colors.white
         : Colors.black;
 
-    Widget message(bool own, double width) {
-      final color = own ? primary : accent.withAlpha(90);
-      final shape = bubble == BubbleShape.none
-          ? null
-          : SCommLook.bubbleBorderFor(
-              bubble,
-              BorderRadius.circular(12).copyWith(
-                topLeft: own ? null : const Radius.circular(3),
-                topRight: own ? const Radius.circular(3) : null,
-              ),
-            );
-      final line = Container(
-        width: width,
-        height: 6,
-        decoration: BoxDecoration(
-          color:
-              (shape == null
-                      ? onBackground
-                      : ThemeData.estimateBrightnessForColor(color) ==
-                            Brightness.dark
-                      ? Colors.white
-                      : Colors.black)
-                  .withAlpha(150),
-          borderRadius: BorderRadius.circular(3),
-        ),
-      );
-      final body = shape == null
-          ? Padding(padding: const EdgeInsets.all(6), child: line)
-          : Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-              decoration: ShapeDecoration(color: color, shape: shape),
-              child: line,
-            );
-      return Row(
-        mainAxisAlignment: own
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        spacing: 6,
-        children: [
-          if (!own && showAvatars)
-            Container(
-              width: 22,
-              height: 22,
-              decoration: ShapeDecoration(
-                color: accent,
-                shape: SCommLook.avatarBorderFor(avatar, outline, 22, primary),
-              ),
-            ),
-          body,
-        ],
-      );
-    }
-
     return Padding(
       padding: const EdgeInsets.all(12),
       child: ConstrainedBox(
@@ -272,7 +218,30 @@ class SCommThemeCard extends StatelessWidget {
                 padding: const EdgeInsets.all(10),
                 child: Column(
                   spacing: 8,
-                  children: [message(false, 110), message(true, 80)],
+                  children: [
+                    _PreviewMessage(
+                      own: false,
+                      width: 110,
+                      primary: primary,
+                      accent: accent,
+                      onBackground: onBackground,
+                      bubble: bubble,
+                      avatar: avatar,
+                      outline: outline,
+                      showAvatars: showAvatars,
+                    ),
+                    _PreviewMessage(
+                      own: true,
+                      width: 80,
+                      primary: primary,
+                      accent: accent,
+                      onBackground: onBackground,
+                      bubble: bubble,
+                      avatar: avatar,
+                      outline: outline,
+                      showAvatars: showAvatars,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -290,6 +259,85 @@ class SCommThemeCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One message in a theme's preview: a bubble with a line for its text,
+/// and the sender's avatar on others' messages.
+class _PreviewMessage extends StatelessWidget {
+  final bool own;
+  final double width;
+  final Color primary;
+  final Color accent;
+  final Color onBackground;
+  final BubbleShape bubble;
+  final AvatarShape avatar;
+  final AvatarOutline outline;
+  final bool showAvatars;
+
+  const _PreviewMessage({
+    required this.own,
+    required this.width,
+    required this.primary,
+    required this.accent,
+    required this.onBackground,
+    required this.bubble,
+    required this.avatar,
+    required this.outline,
+    required this.showAvatars,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = own ? primary : accent.withAlpha(90);
+    final shape = bubble == BubbleShape.none
+        ? null
+        : SCommLook.bubbleBorderFor(
+            bubble,
+            BorderRadius.circular(12).copyWith(
+              topLeft: own ? null : const Radius.circular(3),
+              topRight: own ? const Radius.circular(3) : null,
+            ),
+          );
+    final line = Container(
+      width: width,
+      height: 6,
+      decoration: BoxDecoration(
+        color:
+            (shape == null
+                    ? onBackground
+                    : ThemeData.estimateBrightnessForColor(color) ==
+                          Brightness.dark
+                    ? Colors.white
+                    : Colors.black)
+                .withAlpha(150),
+        borderRadius: BorderRadius.circular(3),
+      ),
+    );
+    final body = shape == null
+        ? Padding(padding: const EdgeInsets.all(6), child: line)
+        : Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            decoration: ShapeDecoration(color: color, shape: shape),
+            child: line,
+          );
+    return Row(
+      mainAxisAlignment: own ? MainAxisAlignment.end : MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 6,
+      children: [
+        if (!own && showAvatars)
+          Container(
+            width: 22,
+            height: 22,
+            decoration: ShapeDecoration(
+              color: accent,
+              shape: SCommLook.avatarBorderFor(avatar, outline, 22, primary),
+            ),
+          ),
+        body,
+      ],
     );
   }
 }

@@ -31,7 +31,7 @@ class SCommLinkPreviewCards extends StatelessWidget {
     final previews = SCommLinkPreviews.of(event);
     if (previews.isEmpty || event.redacted) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      padding: const EdgeInsets.only(left: 12, right: 12, bottom: 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,35 +121,28 @@ class _Card extends StatelessWidget {
       ],
     );
 
-    Widget card(Widget child) => ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 400),
-      child: Material(
-        color: textColor.withAlpha(18),
-        borderRadius: BorderRadius.circular(8),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: link == null
-              ? null
-              : () => UrlLauncher(context, link).launchUrl(),
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border(left: BorderSide(color: linkColor, width: 3)),
-            ),
-            padding: const EdgeInsets.all(10),
-            child: child,
-          ),
-        ),
-      ),
-    );
-
-    if (picture == null) return card(text);
+    if (picture == null) {
+      return _CardFrame(
+        link: link,
+        textColor: textColor,
+        linkColor: linkColor,
+        child: text,
+      );
+    }
 
     return FutureBuilder<_Loaded?>(
       future: picture.load(),
       builder: (context, snapshot) {
         final loaded = snapshot.data;
         final done = snapshot.connectionState == ConnectionState.done;
-        if (done && loaded == null) return card(text);
+        if (done && loaded == null) {
+          return _CardFrame(
+            link: link,
+            textColor: textColor,
+            linkColor: linkColor,
+            child: text,
+          );
+        }
         // The picture's real size, else what the sender said, else 16:9.
         final w = loaded?.width ?? (hintWidth is int ? hintWidth : null);
         final h = loaded?.height ?? (hintHeight is int ? hintHeight : null);
@@ -166,8 +159,11 @@ class _Card extends StatelessWidget {
                 errorBuilder: (_, _, _) => Container(color: Colors.black12),
               );
         if (small) {
-          return card(
-            Row(
+          return _CardFrame(
+            link: link,
+            textColor: textColor,
+            linkColor: linkColor,
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 10,
               children: [
@@ -183,8 +179,11 @@ class _Card extends StatelessWidget {
         // Show the whole picture: its own shape, as tall as 420 px (a long
         // comic is scaled down to fit rather than cropped).
         final aspect = known ? w / h : 16 / 9;
-        return card(
-          Column(
+        return _CardFrame(
+          link: link,
+          textColor: textColor,
+          linkColor: linkColor,
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
@@ -221,6 +220,47 @@ class _Card extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The card's frame: a tinted box with a bar in the link colour, opening
+/// [link] when tapped.
+class _CardFrame extends StatelessWidget {
+  final String? link;
+  final Color textColor;
+  final Color linkColor;
+  final Widget child;
+
+  const _CardFrame({
+    required this.link,
+    required this.textColor,
+    required this.linkColor,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final link = this.link;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 400),
+      child: Material(
+        color: textColor.withAlpha(18),
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: link == null
+              ? null
+              : () => UrlLauncher(context, link).launchUrl(),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(left: BorderSide(color: linkColor, width: 3)),
+            ),
+            padding: const EdgeInsets.all(10),
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }

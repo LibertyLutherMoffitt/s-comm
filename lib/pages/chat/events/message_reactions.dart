@@ -11,9 +11,7 @@ import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/s_comm/reactor_stack.dart';
 import 'package:fluffychat/s_comm/reactors_tooltip.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
-import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
-import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -31,9 +29,6 @@ class MessageReactions extends StatelessWidget {
       RelationshipTypes.reaction,
     );
     final reactionMap = <String, _ReactionEntry>{};
-    // s-comm: unused since the reactions dialog; kept for upstream merges.
-    // ignore: unused_local_variable
-    final client = Matrix.of(context).client;
 
     final reactionsByTime = allReactionEvents.toList()
       ..sort((a, b) => a.originServerTs.compareTo(b.originServerTs));
@@ -211,48 +206,4 @@ class _ReactionEntry {
     required this.reacted,
     this.reactors,
   });
-}
-
-// s-comm: replaced by showSCommReactionsDialog; kept for upstream merges.
-// ignore: unused_element
-class _AdaptableReactorsDialog extends StatelessWidget {
-  final Client? client;
-  final _ReactionEntry? reactionEntry;
-
-  // ignore: unused_element_parameter
-  const _AdaptableReactorsDialog({this.client, this.reactionEntry});
-
-  Future<bool?> show(BuildContext context) => showDialog(
-    context: context,
-    builder: (context) => this,
-    barrierDismissible: true,
-    useRootNavigator: false,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final body = SingleChildScrollView(
-      child: Wrap(
-        spacing: 8.0,
-        runSpacing: 4.0,
-        alignment: WrapAlignment.center,
-        children: <Widget>[
-          for (final reactor in reactionEntry!.reactors!)
-            Chip(
-              avatar: Avatar(
-                mxContent: reactor.avatarUrl,
-                name: reactor.displayName,
-                client: client,
-                presenceUserId: reactor.stateKey,
-              ),
-              label: Text(reactor.calcDisplayname()),
-            ),
-        ],
-      ),
-    );
-
-    final title = Center(child: Text(reactionEntry!.key));
-
-    return AlertDialog(title: title, content: body);
-  }
 }

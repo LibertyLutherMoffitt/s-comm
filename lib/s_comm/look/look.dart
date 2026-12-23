@@ -435,7 +435,7 @@ abstract class SCommLook {
         width: max(2, size / 16),
       ),
     };
-    final border = switch (avatarShape) {
+    return switch (avatarShape) {
       AvatarShape.circle => CircleBorder(side: side),
       AvatarShape.squircle => RoundedSuperellipseBorder(
         borderRadius: BorderRadius.circular(size / 3),
@@ -448,7 +448,6 @@ abstract class SCommLook {
       AvatarShape.square => RoundedRectangleBorder(side: side),
       AvatarShape.hexagon => _HexagonBorder(side: side),
     };
-    return border;
   }
 
   static Future<void> applyPreset(
