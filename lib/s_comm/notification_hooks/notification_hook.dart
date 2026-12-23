@@ -21,6 +21,23 @@ class NotificationHook {
     this.enabled = true,
   });
 
+  /// Whether the user wrote or allowed exactly this script on this device.
+  bool get isAllowed => SCommSettings.allowedHooks.value.contains(script);
+
+  bool get isActive => enabled && isAllowed;
+
+  /// Lets this script run on this device, and forgets scripts that no longer
+  /// belong to any hook.
+  Future<void> allow() {
+    final stored = {for (final hook in load()) hook.script};
+    return SCommSettings.allowedHooks.setItem([
+      ...SCommSettings.allowedHooks.value.where(
+        (s) => s != script && stored.contains(s),
+      ),
+      script,
+    ]);
+  }
+
   NotificationHook withEnabled(bool enabled) =>
       NotificationHook(name: name, script: script, enabled: enabled);
 
@@ -28,7 +45,7 @@ class NotificationHook {
   /// null. Found by its content and not its position, because a sync may have
   /// reordered or changed them since this one was read. If it's gone,
   /// [changed] is added, so nothing written is lost.
-  Future<void> replaceWith(NotificationHook? changed) {
+  Future<void> replaceWith(NotificationHook? changed) async {
     final hooks = load();
     final index = hooks.indexWhere(
       (hook) => hook.name == name && hook.script == script,
@@ -40,8 +57,22 @@ class NotificationHook {
     } else {
       hooks[index] = changed.withEnabled(hooks[index].enabled);
     }
-    return save(hooks);
+    await save(hooks);
   }
+
+  /// Switches this hook on or off in the stored ones.
+  Future<void> replaceEnabled(bool enabled) => save([
+    for (final hook in load())
+      hook.name == name && hook.script == script
+          ? hook.withEnabled(enabled)
+          : hook,
+  ]);
+
+  /// The only ones that may run on real notifications.
+  static List<NotificationHook> loadActive() => [
+    for (final hook in load())
+      if (hook.isActive) hook,
+  ];
 
   static List<NotificationHook> load() =>
       parse(SCommSettings.notificationHooks.value);
@@ -107,7 +138,7 @@ typedef HookResult = ({
 /// Runs the user's hooks on the notification for an [event], and returns the
 /// text to show, or null to show nothing.
 NotificationText? applyNotificationHooks(Event event, NotificationText text) =>
-    runNotificationHooks(NotificationHook.load(), text, (
+    runNotificationHooks(NotificationHook.loadActive(), text, (
       senderId: event.senderId,
       room: text.title,
       roomId: event.room.id,

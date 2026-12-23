@@ -80,6 +80,13 @@ abstract class SCommSettings {
     '',
   );
 
+  /// The scripts allowed to run on this device. Never synced: the homeserver
+  /// can change synced settings, and with them which hooks there are.
+  static const allowedHooks = SCommSetting<List<String>>(
+    '$_p.notifications.allowed_hooks',
+    <String>[],
+  );
+
   // Emoji
   static const recentEmojis = SCommSetting<List<String>>(
     '$_p.emoji.recent',

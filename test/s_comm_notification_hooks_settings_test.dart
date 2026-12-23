@@ -5,6 +5,8 @@
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/settings_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +16,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await AppSettings.init(loadWebConfigFile: false);
     await NotificationHook.save([]);
+    await SCommSettings.allowedHooks.reset();
   });
 
   Future<void> open(WidgetTester tester) async {
@@ -54,6 +57,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Quiet'), findsOneWidget);
     expect(NotificationHook.load().single.script, 'return false');
+    expect(NotificationHook.loadActive(), hasLength(1));
+  });
+
+  testWidgets('a hook changed elsewhere runs only once allowed', (
+    tester,
+  ) async {
+    // As the settings sync would store them.
+    await NotificationHook.save(const [
+      NotificationHook(name: 'Synced', script: 'return false'),
+    ]);
+    await open(tester);
+    Switch toggle() => tester.widget(find.byType(Switch));
+    expect(NotificationHook.loadActive(), isEmpty);
+    expect(toggle().value, isFalse);
+    expect(find.textContaining('New or changed elsewhere'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.text('return false'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(NotificationHook.loadActive(), isEmpty);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Allow'));
+    await tester.pumpAndSettle();
+    expect(NotificationHook.loadActive(), hasLength(1));
+    expect(toggle().value, isTrue);
+
+    await NotificationHook.save(const [
+      NotificationHook(name: 'Synced', script: 'return "changed"'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(NotificationHook.loadActive(), isEmpty);
+    expect(toggle().value, isFalse);
+  });
+
+  test('allowing hooks is never synced', () {
+    expect(
+      sCommSyncedSettings,
+      isNot(contains(SCommSettings.allowedHooks.key)),
+    );
   });
 
   testWidgets('saving finds the hook after a sync moved it', (tester) async {
@@ -84,6 +130,7 @@ void main() {
       NotificationHook(name: 'One', script: ''),
       NotificationHook(name: 'Two', script: ''),
     ]);
+    await NotificationHook.load().first.allow();
     await open(tester);
     String stored() => NotificationHook.load()
         .map((h) => '${h.name} ${h.enabled ? 'on' : 'off'}')

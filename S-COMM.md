@@ -198,6 +198,10 @@ codebase.
     500,000 steps or half a second, whichever comes first.
   - **A hook that fails is skipped**, and the notification is shown without it.
   - **Synced** with the other s-comm settings, so homeserver admins can read them.
+    Account data isn't end-to-end encrypted, so whoever runs the server could also
+    add or change a hook. Each device therefore only runs scripts that were written
+    or allowed on it. What's allowed is stored on the device, by the script's exact
+    text. The server can still remove, reorder or switch your allowed hooks.
 - Hooks don't touch incoming call screens on phones, or the generic notification shown
   when a push can't be loaded at all.
 - `lua_dardo_plus` is pinned to an exact version, because the sandbox extends one of its

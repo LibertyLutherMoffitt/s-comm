@@ -21,8 +21,56 @@ class NotificationHooksSettings extends StatelessWidget {
       ),
     );
     if (result == null) return;
-    if (original != null) return original.replaceWith(result.hook);
-    await NotificationHook.save([...NotificationHook.load(), ?result.hook]);
+    final changed = result.hook;
+    if (original != null) {
+      await original.replaceWith(changed);
+    } else {
+      await NotificationHook.save([...NotificationHook.load(), ?changed]);
+    }
+    await changed?.allow();
+  }
+
+  /// Shows a script that came through the sync, and lets it run here if the user
+  /// agrees.
+  Future<void> _review(BuildContext context, NotificationHook hook) async {
+    final allowed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Allow "${hook.name}" here?'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              const Text(
+                "This script came through your account. Only allow it if it's "
+                'one of yours: it can change or hide your notifications.',
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: SelectableText(hook.script, style: _codeStyle),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Allow'),
+          ),
+        ],
+      ),
+    );
+    if (allowed != true) return;
+    await hook.allow();
+    if (!hook.enabled) await hook.replaceEnabled(true);
   }
 
   @override
@@ -53,7 +101,8 @@ class NotificationHooksSettings extends StatelessWidget {
                     'is skipped.\n\n'
                     'Your hooks are shared with your other s-comm apps '
                     "through your account, where the homeserver's admins can "
-                    "read them, so don't put secrets in them.",
+                    "read them, so don't put secrets in them. Each app asks "
+                    'you before it runs one from somewhere else.',
                   ),
                 ),
                 ReorderableListView.builder(
@@ -72,12 +121,16 @@ class NotificationHooksSettings extends StatelessWidget {
                       child: const Icon(Icons.drag_handle_outlined),
                     ),
                     title: Text(hooks[i].name),
+                    subtitle: hooks[i].isAllowed
+                        ? null
+                        : const Text(
+                            'New or changed elsewhere. Switch it on to review it.',
+                          ),
                     trailing: Switch.adaptive(
-                      value: hooks[i].enabled,
-                      onChanged: (enabled) {
-                        hooks[i] = hooks[i].withEnabled(enabled);
-                        NotificationHook.save(hooks);
-                      },
+                      value: hooks[i].isActive,
+                      onChanged: (enabled) => hooks[i].isAllowed
+                          ? hooks[i].replaceEnabled(enabled)
+                          : _review(context, hooks[i]),
                     ),
                     onTap: () => _edit(context, hooks[i]),
                   ),
@@ -95,6 +148,8 @@ class NotificationHooksSettings extends StatelessWidget {
 
 /// What the editor was closed with: the hook, or null to delete it.
 typedef _EditorResult = ({NotificationHook? hook});
+
+const _codeStyle = TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13);
 
 const _newHookScript = r'''
 -- Shows who wrote, how many words, and one of them.
@@ -206,7 +261,6 @@ class _NotificationHookEditorState extends State<NotificationHookEditor> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const code = TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13);
     final error = _error;
     final result = _result;
     return Scaffold(
@@ -249,7 +303,7 @@ class _NotificationHookEditorState extends State<NotificationHookEditor> {
                 enableSuggestions: false,
                 smartQuotesType: SmartQuotesType.disabled,
                 smartDashesType: SmartDashesType.disabled,
-                style: code,
+                style: _codeStyle,
                 decoration: const InputDecoration(
                   labelText: 'Script',
                   alignLabelWithHint: true,
@@ -264,7 +318,10 @@ class _NotificationHookEditorState extends State<NotificationHookEditor> {
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: const EdgeInsets.only(bottom: 16),
                 children: [
-                  SelectableText(_help, style: code.copyWith(fontSize: 12)),
+                  SelectableText(
+                    _help,
+                    style: _codeStyle.copyWith(fontSize: 12),
+                  ),
                 ],
               ),
               TextField(

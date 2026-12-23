@@ -29,6 +29,8 @@ const _primaryColorKey = 'primary_color';
 /// - Security: who room keys are shared with, so one stolen session can't
 ///   loosen it for every device; error report choices and crash hashes.
 /// - Sign-in: homeserver, OIDC and client records.
+/// - Which notification hooks may run: the hooks are shared, but anyone who
+///   can change account data could add one, so each device asks first.
 /// - Lock screen message text: a phone and a desktop are seen by different
 ///   people, so each device keeps its own (off by default).
 /// - Habits that depend on the device: Enter to send, double tap to react,
