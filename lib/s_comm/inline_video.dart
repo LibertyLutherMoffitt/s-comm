@@ -115,7 +115,16 @@ class _SCommInlineVideoState extends State<SCommInlineVideo> {
               color: Colors.black,
               width: width,
               height: height,
-              child: Chewie(controller: chewie),
+              // Chewie sizes its controls by the window's shape, not the
+              // space it has, which pushed the control bar (and its full
+              // screen button) out of the bubble. Tell it the bubble is the
+              // window.
+              child: MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(size: Size(width, height)),
+                child: Chewie(controller: chewie),
+              ),
             ),
           );
         },
