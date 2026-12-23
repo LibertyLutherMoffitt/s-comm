@@ -2843,5 +2843,291 @@
             }
         }
     },
-    "groupNameHint": "Cupcake-Fanclub"
+    "groupNameHint": "Cupcake-Fanclub",
+    "translate": "Übersetzen",
+    "@translate": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateDraft": "Entwurf übersetzen",
+    "@translateDraft": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateFrom": "Von",
+    "@translateFrom": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateInto": "Nach",
+    "@translateInto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateMessagesInto": "Nachrichten übersetzen nach",
+    "@translateMessagesInto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "hideTranslation": "Übersetzung ausblenden",
+    "@hideTranslation": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translating": "Wird übersetzt…",
+    "@translating": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "openTranslationSettings": "Einstellungen öffnen",
+    "@openTranslationSettings": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "openInTranslatorApp": "In Übersetzer-App öffnen",
+    "@openInTranslatorApp": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "noTranslatorApp": "Auf diesem Telefon wurde keine Übersetzer-App gefunden.",
+    "@noTranslatorApp": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationHandoffEncryptedWarning": "Diese Nachricht stammt aus einem verschlüsselten Raum. Deine Übersetzer-App könnte sie an ihre Server senden. Trotzdem dort öffnen?",
+    "@translationHandoffEncryptedWarning": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairReady": "Bereit",
+    "@translationPairReady": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairNeedsDownload": "Muss zuerst in den Übersetzungseinstellungen deines Telefons heruntergeladen werden",
+    "@translationPairNeedsDownload": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairDownloading": "Wird heruntergeladen…",
+    "@translationPairDownloading": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairUnavailable": "Dieses Sprachpaar ist nicht verfügbar",
+    "@translationPairUnavailable": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageNorwegianBokmal": "Norwegisch (Bokmål)",
+    "@languageNorwegianBokmal": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageLatin": "Latein",
+    "@languageLatin": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageEsperanto": "Esperanto",
+    "@languageEsperanto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageGerman": "Deutsch",
+    "@languageGerman": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageEnglish": "Englisch",
+    "@languageEnglish": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translatedFrom": "Übersetzt aus: {language}",
+    "@translatedFrom": {
+        "type": "String",
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "draftTranslatedInto": "Entwurf übersetzt nach: {language}",
+    "@draftTranslatedInto": {
+        "type": "String",
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationNeedsDownload": "Dein Telefon muss zuerst {source} → {target} herunterladen.",
+    "@translationNeedsDownload": {
+        "type": "String",
+        "placeholders": {
+            "source": {
+                "type": "String"
+            },
+            "target": {
+                "type": "String"
+            }
+        }
+    },
+    "translationUnsupported": "{source} → {target} kann nicht übersetzt werden.",
+    "@translationUnsupported": {
+        "type": "String",
+        "placeholders": {
+            "source": {
+                "type": "String"
+            },
+            "target": {
+                "type": "String"
+            }
+        }
+    },
+    "translationFailed": "Übersetzung fehlgeschlagen: {reason}",
+    "@translationFailed": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "translateCountMessages": "{count} Nachrichten übersetzen",
+    "@translateCountMessages": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "translateDetectsEachLanguage": "Die Sprache jeder Nachricht wird automatisch erkannt.",
+    "@translateDetectsEachLanguage": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationLanguageNotRecognized": "Nachrichten, deren Sprache nicht erkannt wurde: {count}",
+    "@translationLanguageNotRecognized": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "translationAlreadyInLanguage": "Nachrichten, die bereits in dieser Sprache sind: {count} ({language})",
+    "@translationAlreadyInLanguage": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationPairReadyOnServer": "Bereit, über deinen Übersetzungsserver",
+    "@translationPairReadyOnServer": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServer": "Übersetzungsserver",
+    "@translationServer": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerHint": "Adresse eines LibreTranslate-Servers. Text, den du übersetzt, kann dorthin gesendet werden. Leer lassen für keinen.",
+    "@translationServerHint": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerNotSet": "Nicht festgelegt",
+    "@translationServerNotSet": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerInvalid": "Gib eine https://-Adresse ein",
+    "@translationServerInvalid": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerUnusable": "Dieser Server kann nicht verwendet werden: {reason}",
+    "@translationServerUnusable": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "translationServerLanguages": "Sprachen auf diesem Server: {languages}",
+    "@translationServerLanguages": {
+        "type": "String",
+        "placeholders": {
+            "languages": {
+                "type": "String"
+            }
+        }
+    },
+    "translationServerInEncryptedRooms": "Server in verschlüsselten Räumen verwenden",
+    "@translationServerInEncryptedRooms": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerInEncryptedRoomsBody": "Der Server kann den Text lesen, den du übersetzt",
+    "@translationServerInEncryptedRoomsBody": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationSignInTo": "Zum Übersetzen bei {host} anmelden",
+    "@translationSignInTo": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
+    "translationSignOutOf": "Bei {host} abmelden",
+    "@translationSignOutOf": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
+    "translationSignInOnce": "Dies öffnet deinen Browser. Du musst das auf diesem Gerät nur einmal tun.",
+    "@translationSignInOnce": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationSignInFailed": "Anmeldung fehlgeschlagen: {reason}",
+    "@translationSignInFailed": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "translationMethod": "Übersetzen mit",
+    "@translationMethod": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationMethodPhone": "Zuerst dieses Telefon, dann der Server",
+    "@translationMethodPhone": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationMethodServer": "Zuerst der Server, dann dieses Telefon",
+    "@translationMethodServer": {
+        "type": "String",
+        "placeholders": {}
+    }
 }

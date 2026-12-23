@@ -31,6 +31,8 @@ const _primaryColorKey = 'primary_color';
 /// - Sign-in: homeserver, OIDC and client records.
 /// - Lock screen message text: a phone and a desktop are seen by different
 ///   people, so each device keeps its own (off by default).
+/// - Translation: the server, and whether it may see text from encrypted
+///   rooms. Each device signs in to it separately.
 /// - Habits that depend on the device: Enter to send, double tap to react,
 ///   recent emojis, the emoji language, microphone and call volume
 ///   settings, update checks, and which panels and filters are open.
