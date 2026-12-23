@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
@@ -412,6 +413,8 @@ class MatrixState extends State<Matrix> {
     }
     final foreground = state == AppLifecycleState.resumed;
     for (final client in widget.clients) {
+      // s-comm: a push may have been handled in the background meanwhile.
+      if (foreground) GoSecure.of(client).reload().ignore();
       client.syncPresence = state == AppLifecycleState.resumed
           ? null
           : PresenceType.unavailable;

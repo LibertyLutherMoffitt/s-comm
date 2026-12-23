@@ -1,0 +1,123 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:fluffychat/s_comm/go_secure/cipher.dart';
+import 'package:matrix/matrix.dart';
+
+/// One bubble: the people in it and the key they share. Exists only on
+/// devices that have the key, and only until somebody says "Go insecure".
+class GoSecureSession {
+  final String id;
+  final String roomId;
+  final Uint8List key;
+
+  /// Everybody in the bubble, whoever started it included.
+  final Set<String> members;
+  final String startedBy;
+  final DateTime created;
+
+  /// Members whose s-comm has confirmed that it has the key.
+  final Set<String> joined;
+
+  /// Whether what is typed in the room goes out sealed with this key. An
+  /// offered bubble that would let new people read along has to be accepted
+  /// first.
+  final bool active;
+
+  const GoSecureSession({
+    required this.id,
+    required this.roomId,
+    required this.key,
+    required this.members,
+    required this.startedBy,
+    required this.created,
+    this.joined = const {},
+    this.active = false,
+  });
+
+  String get keyGroup => GoSecureCipher.keyGroup(id);
+
+  String contextFor(String senderId) =>
+      jsonEncode(['go-secure-1', roomId, id, senderId]);
+
+  GoSecureSession copyWith({Set<String>? joined, bool? active}) =>
+      GoSecureSession(
+        id: id,
+        roomId: roomId,
+        key: key,
+        members: members,
+        startedBy: startedBy,
+        created: created,
+        joined: joined ?? this.joined,
+        active: active ?? this.active,
+      );
+
+  /// What the other members' devices get, inside an Olm-encrypted message.
+  Map<String, Object?> toKeyContent() => {
+    'version': 1,
+    'session_id': id,
+    'room_id': roomId,
+    'key': base64Encode(key),
+    'members': members.toList(),
+    'created': created.millisecondsSinceEpoch,
+  };
+
+  Map<String, Object?> toJson() => {
+    ...toKeyContent(),
+    'started_by': startedBy,
+    'joined': joined.toList(),
+    'active': active,
+  };
+
+  /// Null if anything is missing or malformed.
+  static GoSecureSession? tryFromKeyContent(
+    Map<String, Object?> content, {
+    required String startedBy,
+  }) {
+    final id = content.tryGet<String>('session_id');
+    final roomId = content.tryGet<String>('room_id');
+    final keyBase64 = content.tryGet<String>('key');
+    final members = content.tryGetList<String>('members')?.toSet();
+    final created = content.tryGet<int>('created');
+    if (content['version'] != 1 ||
+        id == null ||
+        id.isEmpty ||
+        roomId == null ||
+        keyBase64 == null ||
+        members == null ||
+        created == null ||
+        !members.contains(startedBy)) {
+      return null;
+    }
+    final Uint8List key;
+    final DateTime createdAt;
+    try {
+      key = base64Decode(keyBase64);
+      createdAt = DateTime.fromMillisecondsSinceEpoch(created);
+    } catch (_) {
+      return null;
+    }
+    if (key.length != GoSecureCipher.keyLength) return null;
+    return GoSecureSession(
+      id: id,
+      roomId: roomId,
+      key: key,
+      members: members,
+      startedBy: startedBy,
+      created: createdAt,
+    );
+  }
+
+  static GoSecureSession? tryFromJson(Map<String, Object?> json) {
+    final startedBy = json.tryGet<String>('started_by');
+    if (startedBy == null) return null;
+    return tryFromKeyContent(json, startedBy: startedBy)?.copyWith(
+      joined: json.tryGetList<String>('joined')?.toSet() ?? {},
+      active: json['active'] == true,
+    );
+  }
+}

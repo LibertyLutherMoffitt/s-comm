@@ -7,6 +7,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/go_secure/settings.dart';
 import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
@@ -137,6 +138,7 @@ class SettingsChatView extends StatelessWidget {
                   },
                 ),
               const SCommKeyboardSettings(),
+              const GoSecureSettings(),
               Divider(color: theme.dividerColor),
               ListTile(
                 title: Text(

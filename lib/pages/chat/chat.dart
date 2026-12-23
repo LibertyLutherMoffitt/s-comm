@@ -21,6 +21,8 @@ import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
@@ -373,8 +375,17 @@ class ChatController extends State<ChatPageWithRoom>
     if (!mounted || !proceed) return;
     for (final item in shareItems) {
       if (item is FileShareItem) continue;
-      if (item is TextShareItem) room.sendTextEvent(item.value);
-      if (item is ContentShareItem) room.sendEvent(item.value.copy());
+      // s-comm: through Go Secure, which seals text if a bubble is on.
+      final goSecure = GoSecure.of(room.client);
+      if (item is TextShareItem) {
+        sendOrExplain(context, () => goSecure.sendText(room, item.value));
+      }
+      if (item is ContentShareItem) {
+        sendOrExplain(
+          context,
+          () => goSecure.sendForwarded(room, item.value.copy()),
+        );
+      }
     }
     final files = shareItems
         .whereType<FileShareItem>()
@@ -815,6 +826,8 @@ class ChatController extends State<ChatPageWithRoom>
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
     if (sendController.text.trim().isEmpty) return;
+    // s-comm: somebody may have gone insecure while this was being typed.
+    if (!await confirmOutsideBubble(context, room) || !mounted) return;
     _storeInputTimeoutTimer?.cancel();
     final prefs = Matrix.of(context).store;
     prefs.remove('draft_$roomId');
@@ -855,7 +868,7 @@ class ChatController extends State<ChatPageWithRoom>
         okLabel: l10n.sendAsText,
         cancelLabel: l10n.cancel,
       );
-      if (dialogResult == OkCancelResult.cancel) return;
+      if (dialogResult == OkCancelResult.cancel || !mounted) return;
       parseCommands = false;
     }
 
@@ -865,13 +878,32 @@ class ChatController extends State<ChatPageWithRoom>
       room.setTyping(false);
     }
 
+    // s-comm: through Go Secure, which seals it if a bubble is on.
+    final text = sendController.text;
+    final sentRoom = room;
+    final sentReply = replyEvent;
+    final sentEdit = editEvent;
+    final threadId = activeThreadId;
     // ignore: unawaited_futures
-    room.sendTextEvent(
-      sendController.text,
-      inReplyTo: replyEvent,
-      editEventId: editEvent?.eventId,
-      parseCommands: parseCommands,
-      threadRootEventId: activeThreadId,
+    sendOrExplain(
+      context,
+      () => GoSecure.of(sentRoom.client).sendText(
+        sentRoom,
+        text,
+        inReplyTo: sentReply,
+        editEventId: sentEdit?.eventId,
+        parseCommands: parseCommands,
+        threadRootEventId: threadId,
+      ),
+      onRefused: () {
+        if (!mounted || sendController.text.isNotEmpty) return;
+        setState(() {
+          sendController.text = text;
+          _inputTextIsEmpty = false;
+          replyEvent = sentReply;
+          editEvent = sentEdit;
+        });
+      },
     );
     sendController.value = TextEditingValue(
       text: pendingText,
@@ -1510,12 +1542,22 @@ class ChatController extends State<ChatPageWithRoom>
     setState(() {
       pendingText = sendController.text;
       editEvent = event;
-      sendController.text = event
-          .getDisplayEvent(timeline)
-          .calcLocalizedBody(MatrixLocals(L10n.of(context)), hideReply: true);
+      sendController.text = _editableText(event, timeline);
       if (clearSelection) selectedEvents.clear();
     });
     inputFocus.requestFocus();
+  }
+
+  // s-comm: a Go Secure message is edited as text, not as letters.
+  String _editableText(Event event, Timeline timeline) {
+    final displayEvent = event.getDisplayEvent(timeline);
+    return goSecureEditText(
+      displayEvent,
+      displayEvent.calcLocalizedBody(
+        MatrixLocals(L10n.of(context)),
+        hideReply: true,
+      ),
+    );
   }
 
   void editSelectedEventAction() {
@@ -1784,9 +1826,7 @@ class ChatController extends State<ChatPageWithRoom>
   void cancelEdit() => _cancelEditWithConfirmation();
 
   Future<void> _cancelEditWithConfirmation() async {
-    final originalText = editEvent!
-        .getDisplayEvent(timeline!)
-        .calcLocalizedBody(MatrixLocals(L10n.of(context)), hideReply: true);
+    final originalText = _editableText(editEvent!, timeline!);
 
     if (sendController.text != originalText) {
       final result = await showOkCancelAlertDialog(

@@ -84,6 +84,20 @@ abstract class SCommSettings {
   static const vimMode = SCommSetting<bool>('$_p.vim.enabled', false);
   static const vimMacros = SCommSetting<String>('$_p.vim.macros', '');
 
+  // Go Secure
+  static const goSecureReveal = SCommSetting<String>(
+    '$_p.go_secure.reveal',
+    'hold',
+  );
+  static const goSecureStyle = SCommSetting<String>(
+    '$_p.go_secure.style',
+    'machine',
+  );
+  static const goSecureAnimations = SCommSetting<bool>(
+    '$_p.go_secure.animations',
+    true,
+  );
+
   // Look
   static const themePreset = SCommSetting<String>('$_p.theme.preset', '');
   static const backgroundColor = SCommSetting<int>('$_p.theme.background', 0);

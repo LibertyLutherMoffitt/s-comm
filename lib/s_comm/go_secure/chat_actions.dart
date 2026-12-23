@@ -1,0 +1,79 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/go_secure/phrases.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
+String _describe(GoSecureException e) => switch (e.problem) {
+  GoSecureProblem.nobodyMentioned =>
+    'Say who with, for example: Go secure @alice @bob',
+  GoSecureProblem.unknownPerson => '${e.detail} isn\'t in this chat',
+  GoSecureProblem.noDevices =>
+    '${e.detail} has no device that can receive the key',
+  GoSecureProblem.tooLong => 'Too long to send in one Go Secure message',
+  GoSecureProblem.keyLost =>
+    'Not sent: this device has lost the key. Go insecure first.',
+  GoSecureProblem.notEnded => 'Couldn\'t go insecure, the bubble is still on',
+};
+
+/// Asks before sending if somebody ended the bubble while this was being
+/// written, as it may have been meant for the bubble only.
+Future<bool> confirmOutsideBubble(BuildContext context, Room room) async {
+  final goSecure = GoSecure.of(room.client);
+  if (!goSecure.endedByOther(room.id)) return true;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: const Icon(Icons.lock_open_outlined),
+      title: const Text('No longer secure'),
+      content: const Text(
+        'Somebody went insecure in the meantime. Everyone in this chat will '
+        'be able to read your message.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Send anyway'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return false;
+  goSecure.acknowledgeEnd(room.id);
+  return true;
+}
+
+/// Runs [send], and if Go Secure refused, says why and calls [onRefused],
+/// for example to put the text back in the composer.
+Future<void> sendOrExplain(
+  BuildContext context,
+  Future<void> Function() send, {
+  VoidCallback? onRefused,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await send();
+  } on GoSecureException catch (e) {
+    onRefused?.call();
+    messenger.showSnackBar(SnackBar(content: Text(_describe(e))));
+  }
+}
+
+Future<void> goInsecure(BuildContext context, Room room) => sendOrExplain(
+  context,
+  () => GoSecure.of(room.client).sendText(room, GoSecurePhrases.end),
+);
+
+/// What goes in the composer to edit [event]: the text for a message this
+/// device can open, otherwise [fallback].
+String goSecureEditText(Event event, String fallback) =>
+    GoSecure.isSignal(event)
+    ? GoSecure.of(event.room.client).open(event)?.text ?? fallback
+    : fallback;

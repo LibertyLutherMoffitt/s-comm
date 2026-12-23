@@ -18,6 +18,10 @@ homeserver you sign in to, such as ws42.top. That server's own privacy policy
 covers what it keeps. In encrypted chats, the server only stores the
 encrypted messages and can't read them.
 
+With Go Secure on, text is also encrypted with a key that only the devices of
+the people you named have. The server, and everyone else in the chat, can
+still see who writes and when, and who is mentioned.
+
 s-comm keeps your look and chat settings (theme, colours, message style,
 typing and read receipt choices, favourite emojis, vim mode and macros) in
 your account data on that homeserver, so all your s-comm apps match. Account
@@ -51,7 +55,7 @@ which see your IP address.
 
 ## On your device
 
-Your session, encryption keys, settings and cached messages are stored on
+Your session, encryption keys (also those of Go Secure), settings and cached messages are stored on
 your device. App logs stay on your device unless you share them yourself.
 
 ## Questions
