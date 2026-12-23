@@ -79,6 +79,7 @@ FluffyChat has, plus the following.
 
 **🛰️ Built for ws42.top**
 - Android notifications through ws42's own push gateway, with the message text
+- Notification hooks: small Lua scripts of your own that rewrite or hide notifications
 - Password sign-in beside single sign-on
 - Calls with fullscreen and a volume slider for each person
 - Updates itself on Android, Windows and Linux; on NixOS an icon counts what's new

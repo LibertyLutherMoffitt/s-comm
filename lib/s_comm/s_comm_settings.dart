@@ -74,6 +74,12 @@ abstract class SCommSettings {
     false,
   );
 
+  /// JSON, read and written by NotificationHook.
+  static const notificationHooks = SCommSetting<String>(
+    '$_p.notifications.hooks',
+    '',
+  );
+
   // Emoji
   static const recentEmojis = SCommSetting<List<String>>(
     '$_p.emoji.recent',

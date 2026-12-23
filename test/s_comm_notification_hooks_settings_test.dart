@@ -1,0 +1,87 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
+import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init(loadWebConfigFile: false);
+    await NotificationHook.save([]);
+  });
+
+  Future<void> open(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MaterialApp(home: NotificationHooksSettings()),
+    );
+  }
+
+  Finder field(String label) => find.widgetWithText(TextField, label);
+
+  testWidgets('write, try and save a hook', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('New hook'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Try it'));
+    await tester.pump();
+    expect(find.textContaining('Sender: Sintfoap\nWC: 11'), findsOneWidget);
+
+    await tester.enterText(field('Script'), 'print("hi") return false');
+    await tester.tap(find.text('Try it'));
+    await tester.pump();
+    expect(find.text('No notification'), findsOneWidget);
+    expect(find.text('hi'), findsOneWidget);
+
+    await tester.enterText(field('Script'), 'return return');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('line 1: '), findsOneWidget);
+    expect(NotificationHook.load(), isEmpty);
+
+    await tester.enterText(field('Name'), 'Quiet');
+    await tester.enterText(field('Script'), 'return false');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quiet'), findsOneWidget);
+    expect(NotificationHook.load().single.script, 'return false');
+  });
+
+  testWidgets('switch off, reorder and delete hooks', (tester) async {
+    await NotificationHook.save(const [
+      NotificationHook(name: 'One', script: ''),
+      NotificationHook(name: 'Two', script: ''),
+    ]);
+    await open(tester);
+    String stored() => NotificationHook.load()
+        .map((h) => '${h.name} ${h.enabled ? 'on' : 'off'}')
+        .join(', ');
+
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    expect(stored(), 'One off, Two on');
+
+    await tester.timedDrag(
+      find.byIcon(Icons.drag_handle_outlined).first,
+      const Offset(0, 90),
+      const Duration(milliseconds: 500),
+    );
+    await tester.pumpAndSettle();
+    expect(stored(), 'Two on, One off');
+
+    await tester.tap(find.text('Two'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+    expect(stored(), 'One off');
+  });
+}

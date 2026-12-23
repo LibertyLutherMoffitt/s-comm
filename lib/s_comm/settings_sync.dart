@@ -61,6 +61,7 @@ final Map<String, Object> sCommSyncedSettings = {
   for (final s in <SCommSetting<Object>>[
     SCommSettings.vimMode,
     SCommSettings.vimMacros,
+    SCommSettings.notificationHooks,
     SCommSettings.themePreset,
     SCommSettings.backgroundColor,
     SCommSettings.accentColor,
