@@ -15,15 +15,33 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // s-comm: the one window, shown again when s-comm is launched while it
+  // runs in the tray.
+  GtkWindow* window;
 };
+
+// s-comm: started with --background: running, with no window shown.
+static gboolean s_comm_in_background(char** arguments) {
+  for (char** a = arguments; a != nullptr && *a != nullptr; a++) {
+    if (g_strcmp0(*a, "--background") == 0) return TRUE;
+  }
+  return FALSE;
+}
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  // s-comm: one s-comm at a time. Launching it again (also from the tray's
+  // background) shows the window it already has.
+  if (self->window != nullptr) {
+    gtk_window_present(self->window);
+    return;
+  }
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  self->window = window;
 
   // Use a header bar when running in GNOME as this is the common style used
   // by applications and is the setup most users will be using (e.g. Ubuntu
@@ -121,8 +139,15 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
-  gtk_widget_show(GTK_WIDGET(window));
+  // s-comm: --background starts s-comm in the tray, with the window
+  // realized (so the app runs and notifies) but not shown.
+  if (s_comm_in_background(self->dart_entrypoint_arguments)) {
+    gtk_widget_realize(GTK_WIDGET(window));
+  } else {
+    gtk_widget_show(GTK_WIDGET(window));
+  }
   gtk_widget_show(GTK_WIDGET(view));
+  gtk_widget_realize(GTK_WIDGET(view));
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -137,6 +162,14 @@ static gboolean my_application_local_command_line(GApplication* application, gch
      g_warning("Failed to register: %s", error->message);
      *exit_status = 1;
      return TRUE;
+  }
+
+  // s-comm: s-comm is already running: a plain launch shows its window, a
+  // --background one leaves it as it is.
+  if (g_application_get_is_remote(application) &&
+      s_comm_in_background(self->dart_entrypoint_arguments)) {
+    *exit_status = 0;
+    return TRUE;
   }
 
   g_application_activate(application);
@@ -183,6 +216,7 @@ static void my_application_init(MyApplication* self) {}
 MyApplication* my_application_new() {
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID,
-                                     "flags", G_APPLICATION_NON_UNIQUE,
+                                     // s-comm: unique (see activate).
+                                     "flags", G_APPLICATION_DEFAULT_FLAGS,
                                      nullptr));
 }

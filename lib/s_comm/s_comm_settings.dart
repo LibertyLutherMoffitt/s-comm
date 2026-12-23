@@ -160,6 +160,13 @@ abstract class SCommSettings {
     false,
   );
 
+  /// Desktop: closing the window leaves s-comm running in the tray, so
+  /// notifications keep coming (SCommTray). Not synced: it's per computer.
+  static const runInBackground = SCommSetting<bool>(
+    '$_p.desktop.run_in_background',
+    true,
+  );
+
   /// Spell checking in the message field (web and desktop), like iamb's.
   static const spellCheck = SCommSetting<bool>('$_p.spell.enabled', true);
 

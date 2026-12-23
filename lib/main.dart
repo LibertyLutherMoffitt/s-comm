@@ -9,6 +9,7 @@ import 'dart:ui';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/s_comm/desktop_tray.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
@@ -75,6 +76,7 @@ void main(List<String> args) => runZonedGuarded(() async {
   await SCommSystemFont.init();
   await SCommFonts.init();
   SCommSpellKeys.init(); // s-comm: spell checking
+  await SCommTray.init(args); // s-comm: keep running in the tray
   Logs().i('Welcome to ${AppSettings.applicationName.value} <3');
 
   kEnableMatrixSdkBenchmarks = AppSettings.benchmarksInLogs.value;

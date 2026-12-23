@@ -7,6 +7,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/desktop_tray.dart';
 import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -167,6 +168,8 @@ class SettingsChatView extends StatelessWidget {
               const SCommKeyboardSettings(),
               // s-comm: spell checking.
               const SCommSpellSettings(),
+              // s-comm: keep running in the tray (desktop).
+              const SCommTraySettings(),
               Divider(color: theme.dividerColor),
               ListTile(
                 title: Text(
