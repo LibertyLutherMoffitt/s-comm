@@ -44,7 +44,9 @@ abstract final class SCommTray {
             ? 'assets/s-comm/logo/s-comm-tray.ico'
             : 'assets/s-comm/logo/png/s-comm-tray-64.png',
       );
-      await trayManager.setToolTip('s-comm');
+      // Linux has no tray tooltip: tray_manager throws there, which used
+      // to stop the menu below from being set.
+      if (PlatformInfos.isWindows) await trayManager.setToolTip('s-comm');
       await trayManager.setContextMenu(
         Menu(
           items: [
