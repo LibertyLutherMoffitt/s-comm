@@ -238,6 +238,15 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
       SCommChat.cancel(chat);
       return KeyEventResult.handled;
     }
+    // Escape that would do nothing else, also in the message field: back
+    // down to the newest message.
+    if (isDown &&
+        key == LogicalKeyboardKey.escape &&
+        chat != null &&
+        (!_isTyping || chat.inputFocus.hasPrimaryFocus) &&
+        SCommChat.scrollToNewestIfIdle(chat)) {
+      return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
   }
 

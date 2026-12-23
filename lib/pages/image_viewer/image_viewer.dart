@@ -113,6 +113,14 @@ class ImageViewerController extends State<ImageViewer> {
   /// Save this file with a system call.
   void shareFileAction(BuildContext context) => currentEvent.shareFile(context);
 
+  /// s-comm: whether the open picture is zoomed in, when a swipe pans it
+  /// instead of turning the page.
+  bool sCommZoomed = false;
+
+  void sCommSetZoomed(bool zoomed) {
+    if (zoomed != sCommZoomed) setState(() => sCommZoomed = zoomed);
+  }
+
   static const maxScaleFactor = 1.5;
 
   /// Go back if user swiped it away
