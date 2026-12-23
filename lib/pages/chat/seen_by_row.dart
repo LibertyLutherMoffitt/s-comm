@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/s_comm/seen_by.dart';
 import 'package:fluffychat/utils/room_status_extension.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -29,9 +30,11 @@ class SeenByRow extends StatelessWidget {
             false,
       ),
       builder: (context, asyncSnapshot) {
-        final seenByUsers = event.room.getSeenByUsers(
-          timeline,
-          eventId: event.eventId,
+        // s-comm: also receipts on events the timeline doesn't show.
+        final seenByUsers = sCommSeenBy(
+          event.room,
+          event,
+          event.room.getSeenByUsers(timeline, eventId: event.eventId),
         );
         return Container(
           width: double.infinity,
