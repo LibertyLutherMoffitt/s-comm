@@ -11,6 +11,7 @@ import 'package:fluffychat/s_comm/go_secure/cipher.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/signal_view.dart';
 import 'package:fluffychat/s_comm/go_secure/style.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,6 +77,8 @@ class GoSecureMessage extends StatelessWidget {
       room: room,
       fontSize: AppConfig.messageFontSize,
       linkStyle: TextStyle(
+        // Latin letters, as runes hide capitals.
+        fontFamily: SCommLook.exactFont,
         color: link,
         fontSize: AppConfig.messageFontSize,
         decoration: TextDecoration.underline,

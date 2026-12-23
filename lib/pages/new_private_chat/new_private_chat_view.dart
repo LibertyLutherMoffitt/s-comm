@@ -7,6 +7,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/new_private_chat/new_private_chat.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -111,7 +112,9 @@ class NewPrivateChatView extends StatelessWidget {
                                   ),
                                   TextSpan(
                                     text: Matrix.of(context).client.userID,
-                                    style: const TextStyle(
+                                    style: TextStyle(
+                                      // s-comm: Latin letters, as runes hide capitals.
+                                      fontFamily: SCommLook.exactFont,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -282,7 +285,10 @@ class NewPrivateChatView extends StatelessWidget {
                                   presenceUserId: contact.userId,
                                 ),
                                 title: Text(displayname),
-                                subtitle: Text(contact.userId),
+                                subtitle: Text(
+                                  contact.userId,
+                                  style: SCommLook.exactText,
+                                ),
                                 onTap: () => controller.openUserModal(contact),
                               );
                             },

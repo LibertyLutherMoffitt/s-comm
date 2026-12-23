@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/dialog_text_field.dart';
@@ -56,6 +57,8 @@ Future<String?> showTextInputDialog({
                     color: Theme.of(context).colorScheme.onSurface,
                   ),
                   linkStyle: TextStyle(
+                    // s-comm: Latin letters, as runes hide capitals.
+                    fontFamily: SCommLook.exactFont,
                     color: Theme.of(context).colorScheme.primary,
                     decorationColor: Theme.of(context).colorScheme.primary,
                   ),
@@ -109,7 +112,7 @@ Future<String?> showTextInputDialog({
             ),
           ),
         ],
-      );
+      ).withLatinLetters();
     },
   );
 }

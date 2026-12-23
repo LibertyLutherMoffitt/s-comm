@@ -6,6 +6,7 @@
 import 'package:async/async.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/fluffy_share.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -157,6 +158,8 @@ class SettingsView extends StatelessWidget {
                       ),
                       child: Text(
                         mxid,
+                        // s-comm: Latin letters, as runes hide capitals.
+                        style: SCommLook.exactText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -245,6 +248,7 @@ class SettingsView extends StatelessWidget {
                 L10n.of(context).aboutHomeserver(
                   Matrix.of(context).client.userID?.domain ?? 'homeserver',
                 ),
+                style: SCommLook.exactText,
               ),
               onTap: () => context.go('/rooms/settings/homeserver'),
               tileColor: activeRoute.startsWith('/rooms/settings/homeserver')

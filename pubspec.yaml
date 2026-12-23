@@ -140,6 +140,10 @@ flutter:
           weight: 700
         - asset: assets/fonts/JetBrainsMono-Italic.ttf
           style: italic
+    # Latin letters drawn as runes, see scripts/build_runic_font.py.
+    - family: SCommRunic
+      fonts:
+        - asset: assets/fonts/SCommRunic-Regular.ttf
 
 hooks:
   user_defines:

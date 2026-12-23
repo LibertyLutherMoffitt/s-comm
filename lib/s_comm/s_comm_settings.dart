@@ -103,6 +103,7 @@ abstract class SCommSettings {
   static const backgroundColor = SCommSetting<int>('$_p.theme.background', 0);
   static const accentColor = SCommSetting<int>('$_p.theme.accent', 0);
   static const amoled = SCommSetting<bool>('$_p.theme.amoled', false);
+  static const whiteText = SCommSetting<bool>('$_p.theme.white_text', false);
   static const bubbleShape = SCommSetting<String>(
     '$_p.theme.bubble_shape',
     'round',

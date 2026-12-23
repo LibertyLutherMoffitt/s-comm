@@ -6,6 +6,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/look/color_picker.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
@@ -61,17 +62,22 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
             children: [
               for (final preset in SCommLook.presets)
                 ChoiceChip(
-                  label: Text(preset.name),
+                  label: Text(preset.name, style: SCommLook.exactText),
                   selected: preset.id == presetId,
                   avatar: preset.primary == null
                       ? null
                       : CircleAvatar(backgroundColor: preset.primary),
                   onSelected: (_) async {
+                    final themeController = ThemeController.of(context);
                     await SCommLook.applyPreset(
                       preset,
                       setPrimaryColor: _setPrimary,
                     );
-                    setState(() {});
+                    // White text only exists in dark mode.
+                    if (preset.whiteText) {
+                      await themeController.setThemeMode(ThemeMode.dark);
+                    }
+                    if (mounted) setState(() {});
                   },
                 ),
             ],
@@ -114,6 +120,11 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           title: 'AMOLED black',
           subtitle: 'Pure black backgrounds in dark mode',
         ),
+        const SCommSwitchListTile(
+          setting: SCommSettings.whiteText,
+          title: 'White text',
+          subtitle: 'White and grey instead of colours in dark mode',
+        ),
         _Choice(
           'Font',
           SCommFont.values,
@@ -121,10 +132,16 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           (v) => switch (v) {
             SCommFont.system => SCommSystemFont.family ?? 'System font',
             SCommFont.jetBrainsMono => 'JetBrains Mono',
+            SCommFont.runic => 'Runic',
           },
           SCommSettings.font,
-          () => setState(() {}),
-          partOfPreset: false,
+          () {
+            SCommPeek.reset();
+            setState(() {});
+          },
+          // The runes come with a preset, the other fonts don't.
+          partOfPreset: SCommLook.font == SCommFont.runic,
+          labelStyle: SCommLook.exactText,
         ),
         Divider(color: theme.dividerColor),
         _Heading('Message style'),
@@ -247,6 +264,7 @@ class _Choice<T extends Enum> extends StatelessWidget {
   final SCommSetting<String> setting;
   final VoidCallback onChanged;
   final bool partOfPreset;
+  final TextStyle? labelStyle;
 
   const _Choice(
     this.title,
@@ -256,6 +274,7 @@ class _Choice<T extends Enum> extends StatelessWidget {
     this.setting,
     this.onChanged, {
     this.partOfPreset = true,
+    this.labelStyle,
   });
 
   @override
@@ -266,7 +285,10 @@ class _Choice<T extends Enum> extends StatelessWidget {
       underline: const SizedBox.shrink(),
       items: [
         for (final v in values)
-          DropdownMenuItem(value: v, child: Text(label(v))),
+          DropdownMenuItem(
+            value: v,
+            child: Text(label(v), style: labelStyle),
+          ),
       ],
       onChanged: (v) async {
         if (v == null) return;

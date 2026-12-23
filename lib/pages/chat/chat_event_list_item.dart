@@ -8,6 +8,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/events/message.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/message_context_menu.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
@@ -77,7 +78,10 @@ class ChatEventListItem extends StatelessWidget {
                     borderRadius: BorderRadius.circular(
                       AppConfig.borderRadius * 2,
                     ),
-                    color: theme.colorScheme.inverseSurface.withAlpha(200),
+                    // s-comm: the white text setting.
+                    color: SCommLook.whiteText(theme.brightness)
+                        ? theme.colorScheme.primaryContainer
+                        : theme.colorScheme.inverseSurface.withAlpha(200),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8.0,
@@ -87,7 +91,9 @@ class ChatEventListItem extends StatelessWidget {
                         event.originServerTs.localizedDate(context),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onInverseSurface,
+                          color: SCommLook.whiteText(theme.brightness)
+                              ? theme.colorScheme.onPrimaryContainer
+                              : theme.colorScheme.onInverseSurface,
                         ),
                       ),
                     ),

@@ -6,6 +6,7 @@
 import 'package:async/async.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
@@ -81,6 +82,8 @@ class PollWidget extends StatelessWidget {
               ),
               options: const LinkifyOptions(humanize: false),
               linkStyle: TextStyle(
+                // s-comm: Latin letters, as runes hide capitals.
+                fontFamily: SCommLook.exactFont,
                 color: linkColor,
                 fontSize: AppConfig.messageFontSize,
                 decoration: TextDecoration.underline,

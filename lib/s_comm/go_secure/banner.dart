@@ -9,6 +9,7 @@ import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/rotors.dart';
 import 'package:fluffychat/s_comm/go_secure/style.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -255,7 +256,7 @@ Future<void> confirmGoInsecure(BuildContext context, Room room) async {
           child: const Text('Burn the keys'),
         ),
       ],
-    ),
+    ).withLatinLetters(),
   );
   if (confirmed != true || !context.mounted) return;
   unawaited(goInsecure(context, room));

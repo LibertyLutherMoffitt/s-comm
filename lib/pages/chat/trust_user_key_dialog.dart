@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/key_verification/key_verification_dialog.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/beautify_string_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/dialog_text_field.dart';
@@ -100,7 +101,10 @@ Future<bool> showTrustUserInRoomDialog(BuildContext context, Room room) async {
                       );
                       return DialogTextField(
                         controller: controller,
-                        textStyle: theme.textTheme.labelSmall,
+                        // s-comm: runes can't show upper and lower case.
+                        textStyle: theme.textTheme.labelSmall?.merge(
+                          SCommLook.exactText,
+                        ),
                         readOnly: true,
                         maxLines: 3,
                       );
@@ -136,7 +140,7 @@ Future<bool> showTrustUserInRoomDialog(BuildContext context, Room room) async {
           child: Text(l10n.cancel),
         ),
       ],
-    ),
+    ).withLatinLetters(),
   );
 
   if (action == null) return false;

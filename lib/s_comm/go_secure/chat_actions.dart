@@ -5,6 +5,7 @@
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/phrases.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -48,7 +49,7 @@ Future<bool> confirmOutsideBubble(BuildContext context, Room room) async {
           child: const Text('Send anyway'),
         ),
       ],
-    ),
+    ).withLatinLetters(),
   );
   if (confirmed != true) return false;
   await goSecure.acknowledgeEnd(room.id);
