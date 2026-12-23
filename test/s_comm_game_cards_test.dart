@@ -174,6 +174,62 @@ void main() {
       );
       expect(parseAcquire(_acquire(winner: 'Bob')).status, 'Bob won');
     });
+
+    Map<String, Object?> two(String turn, String winner, Map more) => {
+      'player1': 'Alice',
+      'player2': 'AI',
+      'current_turn': turn,
+      'winner': winner,
+      ...more,
+    };
+
+    test('Hnefatafl', () {
+      final cells = List.generate(11, (_) => List.filled(11, ' '));
+      cells[0][0] = 'E';
+      cells[0][3] = 'B';
+      cells[4][5] = 'W';
+      cells[5][6] = 'K';
+      final game = parseHnefatafl(two('B', 'N', {'cells': cells}));
+      expect(game.status, "AI's turn");
+      final board = game.grids.single.cells;
+      expect(
+        (board[(0, 0)]!.piece, board[(0, 0)]!.fill != null),
+        (false, true),
+      );
+      expect((board[(3, 0)]!.piece, board[(3, 0)]!.player), (true, 1));
+      expect((board[(5, 4)]!.player, board[(5, 4)]!.mark), (0, ''));
+      expect((board[(6, 5)]!.player, board[(6, 5)]!.mark), (0, 'K'));
+      // The empty throne shows too.
+      expect(
+        (board[(5, 5)]!.piece, board[(5, 5)]!.fill != null),
+        (false, true),
+      );
+      expect(
+        parseHnefatafl(two('B', 'W', {'cells': cells})).status,
+        'Alice won',
+      );
+    });
+
+    test('Senet', () {
+      final squares = List.filled(30, ' ');
+      squares[0] = 'L';
+      squares[10] = 'D';
+      squares[29] = 'L';
+      final json = {
+        'squares': squares,
+        'borne_off': {'L': 2, 'D': 1},
+      };
+      final game = parseSenet(two('L', 'N', json));
+      expect(game.status, "Alice's turn");
+      final grid = game.grids.single;
+      expect(grid.label, 'Off the board: 2 and 1');
+      expect(grid.cells[(0, 0)]?.player, 0);
+      // The second row runs back to the left.
+      expect(grid.cells[(9, 1)]?.player, 1);
+      expect(grid.cells[(9, 2)]?.player, 0);
+      expect(grid.cells[(5, 1)]?.piece, isFalse);
+      expect(parseSenet(two('L', 'D', json)).status, 'AI won');
+    });
   });
 
   group('cards', () {
@@ -236,7 +292,7 @@ void main() {
 
     testWidgets('keep the message around a link, and never ask about games '
         'that need signing in', (tester) async {
-      await show(tester, 'your move https://rhysfuller.com/hnef/7/');
+      await show(tester, 'your move https://rhysfuller.com/strait/7/');
       await tester.pump(const Duration(hours: 1));
       expect(find.text('the message'), findsOneWidget);
       expect(find.text('Open it to see the board'), findsOneWidget);
@@ -258,6 +314,24 @@ void main() {
         expect(find.text('Play'), findsOneWidget);
       }
       await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('tell a missing game from a board the site lacks', (
+      tester,
+    ) async {
+      for (final (type, message, requests) in [
+        ('application/json', 'This game no longer exists', 1),
+        ('text/html', "Couldn't load the board", 2),
+      ]) {
+        asked.clear();
+        answer = () => http.Response('', 404, headers: {'content-type': type});
+        await show(tester, 'https://rhysfuller.com/senet/5/');
+        await tester.pump();
+        expect(find.text(message), findsOneWidget);
+        await tester.pump(const Duration(seconds: 20));
+        expect(asked, hasLength(requests));
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('go away and stop asking once switched off', (tester) async {

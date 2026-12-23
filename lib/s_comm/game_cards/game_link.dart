@@ -20,10 +20,10 @@ enum GameKind {
     parseQuantumTtt,
   ),
   acquire('Acquire', '/acquire/', '/acquire/api/games/{id}/', parseAcquire),
+  hnef('Hnefatafl', '/hnef/', '/api/hnef/{id}/public/', parseHnefatafl),
+  senet('Senet', '/senet/', '/api/senet/{id}/public/', parseSenet),
   // The site only answers these games' own signed-in players (or, for MMM,
   // has no board to draw), so their cards have no board.
-  hnef('Hnefatafl', '/hnef/'),
-  senet('Senet', '/senet/'),
   powergrid('Power Grid', '/powergrid/'),
   valhalla('Valhalla', '/valhalla/'),
   strait('Strait', '/strait/'),

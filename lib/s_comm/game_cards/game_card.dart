@@ -133,7 +133,12 @@ class _SCommGameCardState extends State<SCommGameCard> {
         url,
       ).timeout(const Duration(seconds: 20));
       if (!mounted) return;
-      if (response.statusCode == 404) {
+      // The site says so in JSON. Any other 404 means it doesn't have this
+      // kind of board (yet), not that the game is gone.
+      if (response.statusCode == 404 &&
+          (response.headers['content-type'] ?? '').startsWith(
+            'application/json',
+          )) {
         _gone = true;
         problem = 'This game no longer exists';
       } else if (response.statusCode != 200) {
@@ -381,14 +386,24 @@ class _GridPainter extends CustomPainter {
           canvas.drawRect(square, Paint()..color = Color(fill));
         }
         canvas.drawRect(square, line);
-        if (cell != null && cell.mark.isNotEmpty) _mark(canvas, square, cell);
+        if (cell == null) continue;
+        if (cell.piece) {
+          canvas.drawCircle(
+            square.center,
+            side * 0.36,
+            Paint()..color = _playerColor(cell.player ?? 0, colors),
+          );
+        }
+        if (cell.mark.isNotEmpty) _mark(canvas, square, cell);
       }
     }
   }
 
   void _mark(Canvas canvas, Rect square, GameCell cell) {
     final player = cell.player;
-    final color = player == null
+    final color = cell.piece
+        ? colors.surface
+        : player == null
         ? colors.onSurface
         : _playerColor(player, colors);
     final text = TextPainter(
@@ -397,7 +412,13 @@ class _GridPainter extends CustomPainter {
         style: TextStyle(
           fontFamily: fontFamily,
           color: cell.faint ? color.withAlpha(140) : color,
-          fontSize: square.height * (cell.faint ? 0.45 : 0.7),
+          fontSize:
+              square.height *
+              (cell.piece
+                  ? 0.5
+                  : cell.faint
+                  ? 0.45
+                  : 0.7),
           fontWeight: cell.faint ? null : FontWeight.bold,
         ),
       ),

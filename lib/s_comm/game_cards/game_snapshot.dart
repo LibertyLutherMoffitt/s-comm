@@ -18,7 +18,16 @@ class GameCell {
   /// Not settled yet (a quantum mark), so drawn faintly.
   final bool faint;
 
-  const GameCell({this.mark = '', this.player, this.fill, this.faint = false});
+  /// A playing piece: a disc in the player's colour, with [mark] on it.
+  final bool piece;
+
+  const GameCell({
+    this.mark = '',
+    this.player,
+    this.fill,
+    this.faint = false,
+    this.piece = false,
+  });
 }
 
 /// A rectangular board. Squares nobody has played aren't in [cells].
@@ -283,5 +292,89 @@ GameSnapshot parseAcquire(GameJson json) {
         : json['phase'] == 'end'
         ? 'Game over'
         : null,
+  );
+}
+
+/// Marks the squares with a rule of their own, in a tint that suits light
+/// and dark.
+const _specialSquare = 0x55C9A84C;
+
+/// The two players of Hnefatafl or Senet, whose names always come first and
+/// second, and the letters the site calls their sides by.
+GameSnapshot _twoSided(GameJson json, List<String> sides, GameGrid grid) {
+  final players = [
+    GamePlayer(json['player1'] as String, '●'),
+    GamePlayer(json['player2'] as String, '●'),
+  ];
+  final winner = json['winner'] as String;
+  return GameSnapshot._of(
+    players: players,
+    grids: [grid],
+    turn: sides.indexOf(json['current_turn'] as String),
+    result: winner == 'N' ? null : '${players[sides.indexOf(winner)].name} won',
+  );
+}
+
+/// Rows of W (defender), K (their king), B (attacker), E (a corner the king
+/// escapes to) or a space.
+GameSnapshot parseHnefatafl(GameJson json) {
+  final rows = (json['cells'] as List).cast<List>();
+  final middle = rows.length ~/ 2;
+  return _twoSided(
+    json,
+    const ['W', 'B'],
+    GameGrid(
+      columns: rows.first.length,
+      rows: rows.length,
+      cells: {
+        for (final (y, row) in rows.indexed)
+          for (final (x, cell) in row.indexed)
+            if (cell != ' ' || (x == middle && y == middle))
+              (x, y): GameCell(
+                mark: cell == 'K' ? 'K' : '',
+                player: switch (cell) {
+                  'W' || 'K' => 0,
+                  'B' => 1,
+                  _ => null,
+                },
+                piece: const ['W', 'K', 'B'].contains(cell),
+                // The corners and the throne.
+                fill: cell == 'E' || (x == middle && y == middle)
+                    ? _specialSquare
+                    : null,
+              ),
+      },
+    ),
+  );
+}
+
+/// The 30 squares in path order: right, back left, then right again. L is the
+/// first player, D the second.
+GameSnapshot parseSenet(GameJson json) {
+  final squares = (json['squares'] as List).cast<String>();
+  final off = json['borne_off'] as GameJson;
+  return _twoSided(
+    json,
+    const ['L', 'D'],
+    GameGrid(
+      columns: 10,
+      rows: 3,
+      // In the order the players are listed.
+      label: 'Off the board: ${off['L']} and ${off['D']}',
+      cells: {
+        for (final (i, square) in squares.indexed)
+          // The House of Rebirth, and the last five houses.
+          if (square != ' ' || i == 14 || i >= 25)
+            (i ~/ 10 == 1 ? 19 - i : i % 10, i ~/ 10): GameCell(
+              player: switch (square) {
+                'L' => 0,
+                'D' => 1,
+                _ => null,
+              },
+              piece: square != ' ',
+              fill: i == 14 || i >= 25 ? _specialSquare : null,
+            ),
+      },
+    ),
   );
 }
