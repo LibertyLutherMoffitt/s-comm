@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:characters/characters.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 /// Like Discord: a message of nothing but emoji (custom emotes included),
@@ -12,8 +12,11 @@ const sCommBigEmojiScale = 2.4;
 
 const _maxBigEmoji = 27;
 
+// The analyzer's check doesn't know \p{...} with `unicode: true`; the
+// tests in test/s_comm_big_emoji_test.dart run this expression.
 final _emojiGrapheme = RegExp(
-  r'^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3)',
+  // ignore: valid_regexps
+  r'^(?:\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]|[0-9#*]\uFE0F?\u20E3)',
   unicode: true,
 );
 
