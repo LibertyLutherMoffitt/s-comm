@@ -651,17 +651,20 @@ class GoSecure {
     await _lock.synchronized(() async {
       _sessions = [];
       _roomsOn = {};
+      _loaded = false;
       _endedByOthers.clear();
       await AppSettings.store.remove(_roomsOnKey);
     });
     changes.value++;
   }
 
-  String? _lastLoaded;
+  bool _loaded = false;
+  String? _lastJson;
 
   Future<void> _load() async {
     if (!_client.isLogged()) {
       _sessions = [];
+      _loaded = false;
       return;
     }
     final stored = await _client.database.getSSSSCache(goSecureContentKey);
@@ -673,15 +676,15 @@ class GoSecure {
       for (final s in sessions)
         ?GoSecureSession.tryFromJson((s as Map).cast<String, Object?>()),
     ];
+    if (_loaded && json == _lastJson) return;
+    // At startup, or after another isolate has changed something. Only then,
+    // as this reloads every setting and could undo one that's being saved.
     final prefs = AppSettings.store;
     await prefs.reload();
     _roomsOn = prefs.getStringList(_roomsOnKey)?.toSet() ?? {};
-    // At startup, or after another isolate has changed something.
-    final loaded = '$json $_roomsOn';
-    if (loaded != _lastLoaded) {
-      _lastLoaded = loaded;
-      changes.value++;
-    }
+    _lastJson = json;
+    _loaded = true;
+    changes.value++;
   }
 
   Future<void> _change(void Function() change) async {
@@ -691,13 +694,17 @@ class GoSecure {
       if (!_client.isLogged()) throw StateError('Not signed in');
       await _load();
       change();
+      // The rooms first: other isolates look at them when they see that the
+      // sessions have changed.
+      await AppSettings.store.setStringList(_roomsOnKey, _roomsOn.toList());
+      final json = jsonEncode([for (final s in _sessions) s.toJson()]);
       await _client.database.storeSSSSCache(
         goSecureContentKey,
         goSecureContentKey,
         '',
-        jsonEncode([for (final s in _sessions) s.toJson()]),
+        json,
       );
-      await AppSettings.store.setStringList(_roomsOnKey, _roomsOn.toList());
+      _lastJson = json;
     });
     changes.value++;
   }
