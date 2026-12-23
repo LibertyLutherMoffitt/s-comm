@@ -1,6 +1,8 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+
+#include <cstring>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
@@ -39,16 +41,44 @@ static void my_application_activate(GApplication* application) {
   if (gtk_csd_env != nullptr && g_strcmp0(gtk_csd_env, "1") != 0)
     use_header_bar = FALSE;
   // Lines added to the template end
-  // s-comm: on Wayland, leave the title bar to compositors that draw their
-  // own (KDE, sway, Jay, ...). Then a tiling compositor with title bars
-  // turned off shows none, and KDE shows its usual one. GNOME draws no title
-  // bars, so it keeps the header bar.
+  // s-comm: on Wayland, only desktops whose own apps draw their title bars
+  // (GNOME and its relatives) get the header bar. KDE draws one itself. A
+  // tiling compositor (Jay, sway, Hyprland, niri, ...) gets a window with no
+  // title bar of ours at all: GTK 3 would otherwise draw its own frame there,
+  // because it only knows KDE's way of asking for server-side ones.
+  // S_COMM_TITLE_BAR=1 keeps the header bar anywhere, =0 drops it anywhere.
+  gboolean undecorated = FALSE;
 #ifdef GDK_WINDOWING_WAYLAND
   GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
-  if (GDK_IS_WAYLAND_DISPLAY(display) &&
-      gdk_wayland_display_prefers_ssd(display))
-    use_header_bar = FALSE;
+  if (GDK_IS_WAYLAND_DISPLAY(display)) {
+    if (gdk_wayland_display_prefers_ssd(display)) {
+      use_header_bar = FALSE;
+    } else {
+      const gchar* desktop = g_getenv("XDG_CURRENT_DESKTOP");
+      g_autofree gchar* lower =
+          g_ascii_strdown(desktop != nullptr ? desktop : "", -1);
+      const gchar* csd_desktops[] = {"gnome", "unity",  "pantheon", "budgie",
+                                     "cinnamon", "xfce", "mate",   "cosmic",
+                                     "deepin", "lxqt", nullptr};
+      gboolean csd_desktop = FALSE;
+      for (const gchar** d = csd_desktops; *d != nullptr; d++) {
+        if (strstr(lower, *d) != nullptr) csd_desktop = TRUE;
+      }
+      if (!csd_desktop) {
+        use_header_bar = FALSE;
+        undecorated = TRUE;
+      }
+    }
+  }
 #endif
+  const gchar* title_bar_env = g_getenv("S_COMM_TITLE_BAR");
+  if (g_strcmp0(title_bar_env, "1") == 0) {
+    use_header_bar = TRUE;
+    undecorated = FALSE;
+  } else if (g_strcmp0(title_bar_env, "0") == 0) {
+    use_header_bar = FALSE;
+    undecorated = TRUE;
+  }
 #ifdef GDK_WINDOWING_X11
   GdkScreen* screen = gtk_window_get_screen(window);
   if (GDK_IS_X11_SCREEN(screen)) {
@@ -71,6 +101,8 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
     gtk_window_set_title(window, "s-comm");
+    // s-comm: see above.
+    if (undecorated) gtk_window_set_decorated(window, FALSE);
   }
 
   gtk_window_set_default_size(window, 864, 720);

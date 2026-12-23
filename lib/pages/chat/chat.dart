@@ -905,6 +905,17 @@ class ChatController extends State<ChatPageWithRoom>
       editEvent = null;
       pendingText = '';
     });
+    // s-comm: a new message takes you down to it.
+    if (editEventId == null) sCommScrollToNewest();
+  }
+
+  /// s-comm: scrolls all the way down, if not there already.
+  void sCommScrollToNewest() {
+    if (!mounted) return;
+    if (showScrollDownButton ||
+        (scrollController.hasClients && scrollController.offset > 0)) {
+      scrollDown();
+    }
   }
 
   Future<void> sendFileAction({FileType type = FileType.any}) async {
@@ -921,6 +932,8 @@ class ChatController extends State<ChatPageWithRoom>
         threadLastEventId: threadLastEventId,
       ),
     );
+    // s-comm: and so do files.
+    sCommScrollToNewest();
   }
 
   Future<void> sendImageFromClipBoard(Uint8List? image) async {
