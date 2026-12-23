@@ -508,9 +508,9 @@ class Message extends StatelessWidget {
                                             AppConfig.borderRadius,
                                           ),
                                         ),
-                                        constraints: const BoxConstraints(
-                                          maxWidth:
-                                              FluffyThemes.columnWidth * 1.5,
+                                        constraints: BoxConstraints(
+                                          maxWidth: SCommLook
+                                              .bubbleMaxWidth, // s-comm
                                         ),
                                         child: Column(
                                           mainAxisSize: .min,

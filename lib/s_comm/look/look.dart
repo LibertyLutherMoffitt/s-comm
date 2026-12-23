@@ -235,6 +235,12 @@ abstract class SCommLook {
       ? double.infinity
       : FluffyThemes.maxTimelineWidth;
 
+  /// How wide one message bubble may get. With the whole width on, text
+  /// runs as far as the chat goes before it wraps.
+  static double get bubbleMaxWidth => SCommSettings.fullWidthChat.value
+      ? double.infinity
+      : FluffyThemes.columnWidth * 1.5;
+
   static ReactionSize get reactionSize => _enum(
     ReactionSize.values,
     SCommSettings.reactionSize.value,
