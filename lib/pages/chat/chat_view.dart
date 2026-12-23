@@ -35,14 +35,6 @@ class ChatView extends StatelessWidget {
 
   const ChatView(this.controller, {super.key});
 
-  /// s-comm: the scheduled messages of a chat without a message field.
-  Widget _scheduledMessages(Room room) => Material(
-    clipBehavior: Clip.hardEdge,
-    type: MaterialType.transparency,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
-    child: ScheduledMessagesBar(room),
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -398,7 +390,10 @@ class ChatView extends StatelessWidget {
                                         mainAxisSize: .min,
                                         children: [
                                           // s-comm: see below.
-                                          _scheduledMessages(controller.room),
+                                          ScheduledMessagesBar(
+                                            controller.room,
+                                            alone: true,
+                                          ),
                                           ElevatedButton.icon(
                                             icon: const Icon(
                                               Icons.chevron_right,
@@ -416,7 +411,10 @@ class ChatView extends StatelessWidget {
                                               Membership.invite
                                     // s-comm: messages scheduled before that
                                     // are refused, and still to be dealt with.
-                                    ? _scheduledMessages(controller.room)
+                                    ? ScheduledMessagesBar(
+                                        controller.room,
+                                        alone: true,
+                                      )
                                     : Material(
                                         clipBehavior: Clip.hardEdge,
                                         color:

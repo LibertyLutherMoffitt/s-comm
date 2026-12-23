@@ -148,7 +148,10 @@ Future<DateTime?> _pickDateAndTime(BuildContext context) async {
 /// Above the message field: how many messages wait to be sent to this room.
 class ScheduledMessagesBar extends StatelessWidget {
   final Room room;
-  const ScheduledMessagesBar(this.room, {super.key});
+
+  /// In a chat without a message field, so it needs its own round corners.
+  final bool alone;
+  const ScheduledMessagesBar(this.room, {super.key, this.alone = false});
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -160,6 +163,8 @@ class ScheduledMessagesBar extends StatelessWidget {
       final refused = messages.any((m) => m.refused);
       return Material(
         color: refused ? colors.errorContainer : colors.surfaceContainer,
+        borderRadius: alone ? BorderRadius.circular(32) : null,
+        clipBehavior: alone ? Clip.hardEdge : Clip.none,
         child: ListTile(
           dense: true,
           textColor: refused ? colors.onErrorContainer : null,
