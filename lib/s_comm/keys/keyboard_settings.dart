@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/s_comm/keys/keyboard.dart';
 import 'package:fluffychat/s_comm/keys/vim_macros.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,7 +39,9 @@ class SCommKeyboardSettings extends StatelessWidget {
                   controller: controller,
                   maxLines: null,
                   minLines: 12,
-                  style: const TextStyle(fontFamily: 'monospace'),
+                  style: TextStyle(
+                    fontFamily: SCommLook.exactFont ?? 'monospace',
+                  ),
                   decoration: const InputDecoration(
                     border: OutlineInputBorder(),
                   ),

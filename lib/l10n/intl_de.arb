@@ -2514,8 +2514,8 @@
         }
     },
     "deviceIdentityKey": "Geräteidentitätsschlüssel",
-    "messageCanOnlyBeReadByUser": "Deine Nachricht ist Ende-zu-Ende-verschlüsselt und kann nur von diesem Nutzer gelesen werden:",
-    "messageCanOnlyBeReadByUsers": "Deine Nachricht ist Ende-zu-Ende-verschlüsselt und kann nur von diesen Nutzern gelesen werden:",
+    "messageCanOnlyBeReadByUser": "Deine Nachricht ist Ende-zu-Ende-verschlüsselt. Dieses Gerät sendet zum ersten Mal an den Verschlüsselungsschlüssel dieses Nutzers:",
+    "messageCanOnlyBeReadByUsers": "Deine Nachricht ist Ende-zu-Ende-verschlüsselt. Dieses Gerät sendet zum ersten Mal an die Verschlüsselungsschlüssel dieser Nutzer:",
     "restoreBootstrapEmptyDevicesDescription": "Bitte gib deine Passphrase oder deinen Wiederherstellungsschlüssel ein, um dieses Gerät zu verifizieren und Zugriff auf dein verschlüsseltes Nachrichten-Backup zu erhalten.",
     "@restoreBootstrapEmptyDevicesDescription": {
         "type": "String",

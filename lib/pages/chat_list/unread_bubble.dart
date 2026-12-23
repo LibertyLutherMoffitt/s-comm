@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -37,6 +38,9 @@ class UnreadBubble extends StatelessWidget {
             : hasNotifications ||
                   room.markedUnread ||
                   room.membership == .invite
+            ? theme.colorScheme.primary
+            // s-comm: the grey is too faint on black.
+            : SCommLook.whiteText(theme.brightness)
             ? theme.colorScheme.primary
             : theme.colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(unreadBubbleSize),

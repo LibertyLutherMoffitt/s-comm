@@ -1,9 +1,9 @@
 {
-  "applicationName": "FluffyChat",
+  "applicationName": "s-comm",
   "defaultHomeserver": "matrix.org",
   "presetHomeserver": "",
   "welcomeText": "",
-  "privacyUrl": "https://github.com/krille-chan/fluffychat/blob/main/PRIVACY.md",
+  "privacyUrl": "https://github.com/LibertyLutherMoffitt/s-comm/blob/s-comm/PRIVACY.md",
   "audioRecordingNumChannels": 1,
   "audioRecordingAutoGain": true,
   "audioRecordingEchoCancel": false,

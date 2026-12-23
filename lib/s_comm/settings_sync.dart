@@ -66,6 +66,7 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.backgroundColor,
     SCommSettings.accentColor,
     SCommSettings.amoled,
+    SCommSettings.whiteText,
     SCommSettings.bubbleShape,
     SCommSettings.messageLayout,
     SCommSettings.showAvatars,

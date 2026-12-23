@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
@@ -37,6 +38,8 @@ class SettingsHomeserverView extends StatelessWidget {
           L10n.of(
             context,
           ).aboutHomeserver(client.userID?.domain ?? 'Homeserver'),
+          // s-comm: Latin letters, as runes hide capitals.
+          style: SCommLook.exactText,
         ),
       ),
       body: MaxWidthBody(
@@ -93,7 +96,10 @@ class SettingsHomeserverView extends StatelessWidget {
                       if (supportPage != null)
                         ListTile(
                           title: Text(L10n.of(context).supportPage),
-                          subtitle: Text(supportPage.toString()),
+                          subtitle: Text(
+                            supportPage.toString(),
+                            style: SCommLook.exactText,
+                          ),
                         ),
                       if (contacts != null)
                         ...contacts.map((contact) {
@@ -107,12 +113,18 @@ class SettingsHomeserverView extends StatelessWidget {
                                 if (contact.emailAddress != null)
                                   TextButton(
                                     onPressed: () {},
-                                    child: Text(contact.emailAddress!),
+                                    child: Text(
+                                      contact.emailAddress!,
+                                      style: SCommLook.exactText,
+                                    ),
                                   ),
                                 if (contact.matrixId != null)
                                   TextButton(
                                     onPressed: () {},
-                                    child: Text(contact.matrixId!),
+                                    child: Text(
+                                      contact.matrixId!,
+                                      style: SCommLook.exactText,
+                                    ),
                                   ),
                               ],
                             ),
@@ -170,6 +182,8 @@ class SettingsHomeserverView extends StatelessWidget {
                           ).scale(1),
                           options: const LinkifyOptions(humanize: false),
                           linkStyle: TextStyle(
+                            // s-comm: Latin letters, as runes hide capitals.
+                            fontFamily: SCommLook.exactFont,
                             color: theme.colorScheme.primary,
                             decorationColor: theme.colorScheme.primary,
                           ),
@@ -231,6 +245,8 @@ class SettingsHomeserverView extends StatelessWidget {
                           ).scale(1),
                           options: const LinkifyOptions(humanize: false),
                           linkStyle: TextStyle(
+                            // s-comm: Latin letters, as runes hide capitals.
+                            fontFamily: SCommLook.exactFont,
                             color: theme.colorScheme.primary,
                             decorationColor: theme.colorScheme.primary,
                           ),
@@ -250,6 +266,8 @@ class SettingsHomeserverView extends StatelessWidget {
                             ).scale(1),
                             options: const LinkifyOptions(humanize: false),
                             linkStyle: TextStyle(
+                              // s-comm: Latin letters, as runes hide capitals.
+                              fontFamily: SCommLook.exactFont,
                               color: theme.colorScheme.primary,
                               decorationColor: theme.colorScheme.primary,
                             ),

@@ -38,8 +38,7 @@ shared between your s-comm apps through account data
 (`top.ws42.scomm.settings`; device-only settings listed in
 lib/s_comm/settings_sync.dart).
 
-Still open: FluffyChat in
-translated strings, auto-translation, notification hooks, Muninn, Go Secure.
+Still open: auto-translation, notification hooks, Muninn, Go Secure.
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
 commented hooks (`// s-comm:`), so merging FluffyChat stays easy.
@@ -95,6 +94,8 @@ codebase.
 - **encryption silliness and confusion**: 
   - when I first send a message in a encrypted room with multiple room with multiple recipients on this client
     it says my message is encrypted and can only be read by person x, despite everyone in the room being able to actually read it
+  - Done: the dialog lists the people whose encryption key this device hasn't sent to
+    before, and now says so. Only the English, Norwegian and German texts are updated.
 
 ### 3. Keybinds (desktop/web), medium
 
@@ -467,7 +468,7 @@ Web and desktop don't need any of this.
 
 Note on the redirect scheme: Matrix servers that use MAS (native OIDC, e.g.
 matrix.org) want a native app's redirect scheme to be the reversed host of its
-`client_uri` (here the `website` setting, still fluffychat.im). ws42.top uses
+`client_uri` (here the `website` setting, our GitHub page). ws42.top uses
 Synapse's own SSO, which doesn't care. If s-comm should ever log in to a MAS server,
 switch to `top.ws42.scomm.auth` together with a ws42.top website.
 
@@ -646,7 +647,5 @@ redirect.**
 ## Open questions
 
 - How is `matrix_username` set on rhysfuller.com? (Decides account linking.)
-- Who may create new ws42.top accounts through SSO?
 - Enigma mode: how to handle non-letters?
 - Which translation engine (self-hosted LibreTranslate, an LLM, or on-device)?
-- Firebase project ownership and where the push gateway runs.

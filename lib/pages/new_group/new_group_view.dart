@@ -7,6 +7,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/new_group/new_group.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
@@ -241,6 +242,8 @@ class NewGroupView extends StatelessWidget {
                   ),
                   subtitle: Text(
                     profile.userId,
+                    // s-comm: Latin letters, as runes hide capitals.
+                    style: SCommLook.exactText,
                     maxLines: 1,
                     overflow: .ellipsis,
                   ),
