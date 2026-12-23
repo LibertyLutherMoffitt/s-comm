@@ -21,6 +21,7 @@ import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
@@ -1370,9 +1371,8 @@ class ChatController extends State<ChatPageWithRoom>
       builder: (context) => ShareScaffoldDialog(
         items: forwardEvents
             .map(
-              (event) => ContentShareItem(
-                event.content.copy()..remove('m.relates_to'),
-              ),
+              // s-comm: marked as forwarded (who wrote it, and when).
+              (event) => ContentShareItem(SCommForwarded.content(event)),
             )
             .toList(),
       ),
