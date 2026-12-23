@@ -38,6 +38,16 @@ shared between your s-comm apps through account data
 (`top.ws42.scomm.settings`; device-only settings listed in
 lib/s_comm/settings_sync.dart).
 
+On branch `ux-batch-2026-12` (2026-12-23, not merged yet): right-click
+without select mode, Escape scrolls to the newest message and closes
+Ctrl+K, Android back closes the image viewer, double-tap zoom and an image
+menu, videos playing in the chat (and starting sooner), names beside
+messages, an icon-coloured default look, reaction size, reply and chat-list
+thumbnails, pictures in Android notifications, bigger emoji-only messages,
+spell checking with iamb's `z=`, sender-made link previews (MSC4095), the
+key-check dialog off by default, quieter file sending, read markers in
+DMs, and a whole-width chat setting.
+
 Still open: auto-translation, notification hooks, Muninn, Go Secure.
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,

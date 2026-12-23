@@ -6,9 +6,9 @@
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/image_viewer/pointers_listener.dart';
 import 'package:fluffychat/pages/image_viewer/video_player.dart';
+import 'package:fluffychat/s_comm/image_viewer_extras.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/hover_builder.dart';
-import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -81,7 +81,8 @@ class ImageViewerView extends StatelessWidget {
                 onKeyEvent: controller.onKeyEvent,
                 child: PointersListener(
                   builder: (context, moreThanOnePointer) => PageView.builder(
-                    physics: !moreThanOnePointer
+                    // s-comm: no page turning while zoomed in.
+                    physics: !moreThanOnePointer && !controller.sCommZoomed
                         ? BouncingScrollPhysics()
                         : NeverScrollableScrollPhysics(),
                     scrollDirection: Axis.horizontal,
@@ -104,26 +105,11 @@ class ImageViewerView extends StatelessWidget {
                         case MessageTypes.Image:
                         case MessageTypes.Sticker:
                         default:
-                          return InteractiveViewer(
-                            minScale: 1.0,
-                            maxScale: 10.0,
-                            onInteractionEnd: controller.onInteractionEnds,
-                            child: Center(
-                              child: Hero(
-                                tag: event.eventId,
-                                child: GestureDetector(
-                                  // Ignore taps to not go back here:
-                                  onTap: () {},
-                                  child: MxcImage(
-                                    key: ValueKey(event.eventId),
-                                    event: event,
-                                    fit: BoxFit.contain,
-                                    isThumbnail: false,
-                                    animated: true,
-                                  ),
-                                ),
-                              ),
-                            ),
+                          // s-comm: double tap to zoom, long press or
+                          // right-click for a menu.
+                          return SCommViewerImage(
+                            viewer: controller,
+                            event: event,
                           );
                       }
                     },
@@ -162,6 +148,7 @@ class ImageViewerView extends StatelessWidget {
           ),
         ),
       ),
-    );
+      // s-comm: Android's back button closes the viewer.
+    ).sCommBackCloses();
   }
 }

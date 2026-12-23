@@ -13,6 +13,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
+import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -211,7 +212,7 @@ Future<void> _tryPushHelper(
   final matrixLocals = MatrixLocals(l10n);
 
   // Calculate the body
-  final body = event.type == EventTypes.Encrypted
+  var body = event.type == EventTypes.Encrypted
       ? brand(l10n.newMessageInFluffyChat)
       : event.calcLocalizedBody(
           matrixLocals,
@@ -220,6 +221,8 @@ Future<void> _tryPushHelper(
           hideEdit: true,
           removeMarkdown: true,
         );
+  // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
+  body = sCommPictureLabel(event) ?? body;
 
   // The person object for the android message style notification
   final avatar = event.room.avatar;
@@ -270,6 +273,15 @@ Future<void> _tryPushHelper(
     category: AndroidNotificationCategory.message,
     shortcutId: event.room.id,
     styleInformation:
+        // s-comm: on Android, the picture itself.
+        await sCommNotificationPictureStyle(
+          event,
+          title: event.room.isDirectChat ? senderName : roomName,
+          summary: event.room.isDirectChat
+              ? body
+              : l10n.senderMessage(senderName, body),
+          senderAvatar: senderAvatarFile,
+        ) ??
         messagingStyleInformation ??
         MessagingStyleInformation(
           Person(

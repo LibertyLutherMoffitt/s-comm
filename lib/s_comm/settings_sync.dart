@@ -73,6 +73,16 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.avatarScale,
     SCommSettings.avatarOutline,
     SCommSettings.font,
+    SCommSettings.namesBeside,
+    SCommSettings.fullWidthChat,
+    SCommSettings.reactionSize,
+    SCommSettings.reactionAvatars,
+    SCommSettings.verifyBeforeFirstMessage,
+    SCommSettings.fileSendingText,
+    SCommSettings.compressPictures,
+    SCommSettings.spellCheck,
+    SCommSettings.sendLinkPreviews,
+    SCommSettings.spellWords,
   ])
     s.key: s.defaultValue,
 };
