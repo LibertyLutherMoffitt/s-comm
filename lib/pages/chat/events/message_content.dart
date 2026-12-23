@@ -10,6 +10,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/events/poll.dart';
 import 'package:fluffychat/pages/chat/events/video_player.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
+import 'package:fluffychat/s_comm/big_emoji.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -179,8 +180,8 @@ class MessageContent extends StatelessWidget {
               html = '* $html';
             }
 
-            final bigEmotes =
-                !event.isRichMessage && bigEmojis.contains(event.body);
+            // s-comm: up to 27 emoji or custom emotes, a bit bigger.
+            final bigEmotes = sCommIsBigEmoji(event);
 
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -188,7 +189,9 @@ class MessageContent extends StatelessWidget {
                 html: html,
                 textColor: textColor,
                 room: event.room,
-                fontSize: AppConfig.messageFontSize * (bigEmotes ? 5 : 1),
+                fontSize:
+                    AppConfig.messageFontSize *
+                    (bigEmotes ? sCommBigEmojiScale : 1),
                 linkStyle: TextStyle(
                   // s-comm: Latin letters, as runes hide capitals.
                   fontFamily: SCommLook.exactFont,
