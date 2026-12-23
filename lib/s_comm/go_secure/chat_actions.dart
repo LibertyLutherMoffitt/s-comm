@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/phrases.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,10 @@ String _describe(GoSecureException e) => switch (e.problem) {
   GoSecureProblem.tooLong => 'Too long to send in one Go Secure message',
   GoSecureProblem.keyLost =>
     'Not sent: this device has lost the key. Go insecure first.',
+  GoSecureProblem.bubbleEnded =>
+    'Not sent: somebody went insecure in the meantime',
+  GoSecureProblem.editBurned =>
+    'Not changed: the keys of this message are burned',
   GoSecureProblem.notEnded => 'Couldn\'t go insecure, the bubble is still on',
 };
 
@@ -46,7 +51,7 @@ Future<bool> confirmOutsideBubble(BuildContext context, Room room) async {
     ),
   );
   if (confirmed != true) return false;
-  goSecure.acknowledgeEnd(room.id);
+  await goSecure.acknowledgeEnd(room.id);
   return true;
 }
 
@@ -77,3 +82,28 @@ String goSecureEditText(Event event, String fallback) =>
     GoSecure.isSignal(event)
     ? GoSecure.of(event.room.client).open(event)?.text ?? fallback
     : fallback;
+
+/// The message whose content an edit of [event] starts from.
+Event goSecureEditedFrom(Event event, Timeline? timeline) {
+  final shown = timeline == null ? event : event.getDisplayEvent(timeline);
+  return GoSecure.isSignal(event) ? event : shown;
+}
+
+/// Sends a reply typed into a notification. If it can't go out sealed, or
+/// nobody has confirmed that it may be readable, it waits in the chat's
+/// composer as a draft.
+Future<void> goSecureReply(Room room, String text) async {
+  try {
+    await GoSecure.of(
+      room.client,
+    ).sendText(room, text, parseCommands: false, displayPendingEvent: false);
+  } on GoSecureException catch (e) {
+    Logs().w('[Go Secure] Kept a reply as a draft', e);
+    final store = AppSettings.store;
+    final draft = store.getString('draft_${room.id}');
+    await store.setString(
+      'draft_${room.id}',
+      draft == null || draft.isEmpty ? text : '$draft\n$text',
+    );
+  }
+}

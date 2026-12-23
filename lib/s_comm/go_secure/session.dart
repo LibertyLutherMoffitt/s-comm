@@ -20,6 +20,9 @@ class GoSecureSession {
   final String startedBy;
   final DateTime created;
 
+  /// When the server got the message that announced it, if that is known.
+  final DateTime? announced;
+
   /// Members whose s-comm has confirmed that it has the key.
   final Set<String> joined;
 
@@ -35,6 +38,7 @@ class GoSecureSession {
     required this.members,
     required this.startedBy,
     required this.created,
+    this.announced,
     this.joined = const {},
     this.active = false,
   });
@@ -44,17 +48,25 @@ class GoSecureSession {
   String contextFor(String senderId) =>
       jsonEncode(['go-secure-1', roomId, id, senderId]);
 
-  GoSecureSession copyWith({Set<String>? joined, bool? active}) =>
-      GoSecureSession(
-        id: id,
-        roomId: roomId,
-        key: key,
-        members: members,
-        startedBy: startedBy,
-        created: created,
-        joined: joined ?? this.joined,
-        active: active ?? this.active,
-      );
+  /// When it started. By the server's clock if possible, as [created] is by
+  /// the clock of whoever started it, which may be wrong.
+  DateTime get started => announced ?? created;
+
+  GoSecureSession copyWith({
+    Set<String>? joined,
+    bool? active,
+    DateTime? announced,
+  }) => GoSecureSession(
+    id: id,
+    roomId: roomId,
+    key: key,
+    members: members,
+    startedBy: startedBy,
+    created: created,
+    announced: announced ?? this.announced,
+    joined: joined ?? this.joined,
+    active: active ?? this.active,
+  );
 
   /// What the other members' devices get, inside an Olm-encrypted message.
   Map<String, Object?> toKeyContent() => {
@@ -71,6 +83,7 @@ class GoSecureSession {
     'started_by': startedBy,
     'joined': joined.toList(),
     'active': active,
+    'announced': ?announced?.millisecondsSinceEpoch,
   };
 
   /// Null if anything is missing or malformed.
@@ -115,9 +128,13 @@ class GoSecureSession {
   static GoSecureSession? tryFromJson(Map<String, Object?> json) {
     final startedBy = json.tryGet<String>('started_by');
     if (startedBy == null) return null;
+    final announced = json.tryGet<int>('announced');
     return tryFromKeyContent(json, startedBy: startedBy)?.copyWith(
       joined: json.tryGetList<String>('joined')?.toSet() ?? {},
       active: json['active'] == true,
+      announced: announced == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(announced),
     );
   }
 }

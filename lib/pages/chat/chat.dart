@@ -373,6 +373,11 @@ class ChatController extends State<ChatPageWithRoom>
     }
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
+    // s-comm: files aren't sealed anyway, but text may be meant for a bubble.
+    if (shareItems.any((item) => item is! FileShareItem) &&
+        (!await confirmOutsideBubble(context, room) || !mounted)) {
+      return;
+    }
     for (final item in shareItems) {
       if (item is FileShareItem) continue;
       // s-comm: through Go Secure, which seals text if a bubble is on.
@@ -883,6 +888,9 @@ class ChatController extends State<ChatPageWithRoom>
     final sentRoom = room;
     final sentReply = replyEvent;
     final sentEdit = editEvent;
+    final sentEditedFrom = sentEdit == null
+        ? null
+        : goSecureEditedFrom(sentEdit, timeline);
     final threadId = activeThreadId;
     // ignore: unawaited_futures
     sendOrExplain(
@@ -892,6 +900,7 @@ class ChatController extends State<ChatPageWithRoom>
         text,
         inReplyTo: sentReply,
         editEventId: sentEdit?.eventId,
+        editedFrom: sentEditedFrom,
         parseCommands: parseCommands,
         threadRootEventId: threadId,
       ),

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/cipher.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +51,10 @@ class _Person {
     return event;
   }
 }
+
+Matcher _problem(GoSecureProblem problem) => throwsA(
+  isA<GoSecureException>().having((e) => e.problem, 'problem', problem),
+);
 
 void main() {
   late MiniHomeserver server;
@@ -188,7 +193,32 @@ void main() {
       expect(alice.goSecure.endedByOther(roomId), isTrue);
       expect(bob.goSecure.endedByOther(roomId), isFalse);
 
-      await alice.goSecure.sendText(alice.room(roomId), 'Out in the open');
+      // Until Alice knows, nothing goes out in the clear. Also not after a
+      // restart, or from a notification or another chat.
+      expect(
+        AppSettings.store.getStringList(
+          'top.ws42.scomm.go_secure.ended.${alice.client.clientName}',
+        ),
+        [roomId],
+      );
+      final room = alice.room(roomId);
+      final ended = _problem(GoSecureProblem.bubbleEnded);
+      await expectLater(alice.goSecure.sendText(room, 'Psst'), ended);
+      await expectLater(
+        alice.goSecure.sendForwarded(room, {
+          'msgtype': MessageTypes.Text,
+          'body': 'Psst',
+        }),
+        ended,
+      );
+      await goSecureReply(room, 'Psst');
+      expect(AppSettings.store.getString('draft_$roomId'), 'Psst');
+      await AppSettings.store.remove('draft_$roomId');
+      await syncAll();
+      expect((await carol.last(roomId)).body, 'Go insecure');
+
+      await alice.goSecure.acknowledgeEnd(roomId);
+      await alice.goSecure.sendText(room, 'Out in the open');
       await syncAll();
       expect((await carol.last(roomId)).body, 'Out in the open');
     });
@@ -243,7 +273,12 @@ void main() {
 
     // An edit, as the timeline shows it.
     final original = event.eventId;
-    await alice.goSecure.sendText(room, 'edited secret', editEventId: original);
+    await alice.goSecure.sendText(
+      room,
+      'edited secret',
+      editEventId: original,
+      editedFrom: (await alice.last(roomId)),
+    );
     await syncAll();
     final timeline = await bob.room(roomId).getTimeline();
     final edited = timeline.events
@@ -383,6 +418,60 @@ void main() {
     expect(bob.goSecure.activeIn(roomId), isNull);
   });
 
+  test('an edit of a sealed message never leaves its bubble', () async {
+    final alice = await join('alice');
+    final bob = await join('bob');
+    final carol = await join('carol');
+    final roomId = await roomOf([alice, bob, carol]);
+    final room = alice.room(roomId);
+    await alice.goSecure.sendText(room, 'Go secure ${bob.id}');
+    await syncAll();
+    await alice.goSecure.sendText(room, 'secret');
+    await syncAll();
+    final secret = await alice.last(roomId);
+    Future<void> edit() => alice.goSecure.sendText(
+      room,
+      'edited secret',
+      editEventId: secret.eventId,
+      editedFrom: secret,
+    );
+
+    // Not into a newer bubble with others in it either.
+    await alice.goSecure.sendText(room, 'Go secure ${bob.id} ${carol.id}');
+    await syncAll();
+    await edit();
+    await syncAll();
+    final edited = await carol.last(roomId);
+    expect(edited.content.toString(), isNot(contains('secret')));
+    expect(
+      edited.content
+          .tryGetMap<String, Object?>('m.new_content')
+          ?.tryGetMap<String, Object?>(goSecureContentKey),
+      secret.content[goSecureContentKey],
+    );
+
+    // Alice ends it herself, so nothing else is waiting to be confirmed.
+    await alice.goSecure.sendText(room, 'Go insecure');
+    await syncAll();
+    expect(alice.goSecure.endedByOther(roomId), isFalse);
+    await expectLater(edit(), _problem(GoSecureProblem.editBurned));
+    await syncAll();
+    expect((await carol.last(roomId)).body, 'Go insecure');
+  });
+
+  test('ending it from another device also asks before sending', () async {
+    final alice = await join('alice');
+    final bob = await join('bob');
+    final roomId = await roomOf([alice, bob]);
+    await alice.goSecure.sendText(alice.room(roomId), 'Go secure ${bob.id}');
+    await syncAll();
+    // Sent around Go Secure, as Alice's other client would.
+    await alice.room(roomId).sendTextEvent('Go insecure');
+    await syncAll();
+    expect(alice.goSecure.activeIn(roomId), isNull);
+    expect(alice.goSecure.endedByOther(roomId), isTrue);
+  });
+
   test('a lost key blocks sending instead of sending in the clear', () async {
     final alice = await join('alice');
     final bob = await join('bob');
@@ -482,6 +571,28 @@ void main() {
       expect(bob.goSecure.activeIn(roomId)?.id, real.id);
       expect(bob.goSecure.offeredIn(roomId), isNull);
     });
+
+    for (final wrong in const [Duration(hours: 2), Duration(hours: -2)]) {
+      test('ends in the right order when clocks differ by $wrong', () async {
+        final alice = await join('alice');
+        final bob = await join('bob');
+        final roomId = await roomOf([alice, bob]);
+        // To the clients, whose clocks are right, the server's is off.
+        server.clockOffset = wrong;
+        await bob.room(roomId).sendTextEvent('Go insecure');
+        await alice.goSecure.sendText(
+          alice.room(roomId),
+          'Go secure ${bob.id}',
+        );
+        await syncAll();
+        expect(alice.goSecure.activeIn(roomId), isNotNull);
+        expect(bob.goSecure.activeIn(roomId), isNotNull);
+        await bob.room(roomId).sendTextEvent('Go insecure');
+        await syncAll();
+        expect(alice.goSecure.activeIn(roomId), isNull);
+        expect(bob.goSecure.activeIn(roomId), isNull);
+      });
+    }
 
     test('an end that is not sent leaves the bubble on', () async {
       final alice = await join('alice');

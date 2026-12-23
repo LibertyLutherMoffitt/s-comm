@@ -243,6 +243,10 @@ Started as a joke about Enigma. It looks like Enigma, but the encryption is real
   until you **hold to reveal** (or tap, or always; see Settings > Chat).
 - **Off switch:** `Go insecure`, from anyone in the bubble, on any client. It ends the
   bubble for everyone in it and burns the keys, so its messages can't be read again.
+- **No slips:** after somebody else (or your other device) ends a bubble, nothing
+  you write goes out until you confirm it, also after a restart; notification
+  replies wait as a draft. An edit of a sealed message stays sealed with the same
+  key, and is refused once that key is burned.
 - **Cipher:** AES-256-GCM with a new nonce for each message, bound to the room, bubble
   and sender, padded so the length says little, and written as base 26. Unlike Enigma
   that covers spaces, punctuation and emoji, and changed messages don't open. We also

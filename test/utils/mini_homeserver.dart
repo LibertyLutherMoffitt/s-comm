@@ -12,6 +12,9 @@ import 'package:http/testing.dart';
 class MiniHomeserver {
   final _userOfToken = <String, (String, String)>{};
   final _deviceKeys = <String, Map<String, Object?>>{};
+
+  /// How far the server's clock is ahead.
+  Duration clockOffset = Duration.zero;
   final _profiles = <String, Map<String, Object?>>{};
   final _oneTimeKeys = <String, Map<String, Object?>>{};
   final _toDevice = <String, List<Map<String, Object?>>>{};
@@ -60,7 +63,9 @@ class MiniHomeserver {
       'sender': sender,
       'content': content,
       'state_key': ?stateKey,
-      'origin_server_ts': DateTime.now().millisecondsSinceEpoch,
+      'origin_server_ts': DateTime.now()
+          .add(clockOffset)
+          .millisecondsSinceEpoch,
       'txid': ?txid,
     });
     return id;

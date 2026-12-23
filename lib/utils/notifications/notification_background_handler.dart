@@ -11,7 +11,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
-import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -187,12 +187,7 @@ Future<void> notificationTap(
           }
 
           // s-comm: sealed if Go Secure is on in the room.
-          await GoSecure.of(client).sendText(
-            room,
-            input,
-            parseCommands: false,
-            displayPendingEvent: false,
-          );
+          await goSecureReply(room, input);
         case FluffyChatNotificationActions.mute:
           await room.setPushRuleState(PushRuleState.mentionsOnly);
         case FluffyChatNotificationActions.open:

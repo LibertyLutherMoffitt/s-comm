@@ -43,6 +43,14 @@ enum GoSecureProblem {
 
   /// "Go insecure" didn't reach the server, so the bubble is still on.
   notEnded,
+
+  /// Somebody else ended the bubble, and nobody has confirmed since that
+  /// what they write may be read by everyone.
+  bubbleEnded,
+
+  /// The edited message is sealed, and its key is burned. Sending the edit in
+  /// the clear, or to another bubble, would give away what it said.
+  editBurned,
 }
 
 class GoSecureException implements Exception {
@@ -68,7 +76,14 @@ class GoSecure {
   final _lock = Lock();
   List<GoSecureSession> _sessions = [];
   Set<String> _roomsOn = {};
-  final _endedByOthers = <String>{};
+  Set<String> _endedByOthers = {};
+
+  /// Bubbles this device is ending right now, whose end comes back from the
+  /// server.
+  final _ending = <String>{};
+
+  /// When bubbles were announced whose key hasn't arrived yet.
+  final _announced = <(String, String), DateTime>{};
 
   /// Goes up whenever a bubble starts, ends or changes.
   final ValueNotifier<int> changes = ValueNotifier(0);
@@ -113,7 +128,7 @@ class GoSecure {
           (s) =>
               s.roomId == roomId &&
               !s.active &&
-              (current == null || s.created.isAfter(current.created)),
+              (current == null || s.started.isAfter(current.started)),
         )
         .lastOrNull;
   }
@@ -122,11 +137,13 @@ class GoSecure {
   bool keyLostIn(String roomId) =>
       _roomsOn.contains(roomId) && activeIn(roomId) == null;
 
-  /// Whether somebody else ended the bubble and nothing was sent since, so
-  /// what's in the composer may have been meant for the bubble only.
+  /// Whether the bubble was ended by somebody else, or from another device,
+  /// so what's in the composer may have been meant for the bubble only.
+  /// Nothing is sent until [acknowledgeEnd] or a new bubble.
   bool endedByOther(String roomId) => _endedByOthers.contains(roomId);
 
-  void acknowledgeEnd(String roomId) => _endedByOthers.remove(roomId);
+  Future<void> acknowledgeEnd(String roomId) =>
+      _change(() => _endedByOthers.remove(roomId));
 
   static bool isSignal(Event event) =>
       !event.redacted &&
@@ -140,10 +157,12 @@ class GoSecure {
   /// Whether this device has the key for [event], without trying it.
   bool canOpen(Event event) => _sessionOf(event) != null;
 
+  static String? _signalOf(Event event) => event.content
+      .tryGetMap<String, Object?>(goSecureContentKey)
+      ?.tryGet<String>('signal');
+
   GoSecureSession? _sessionOf(Event event) {
-    final id = event.content
-        .tryGetMap<String, Object?>(goSecureContentKey)
-        ?.tryGet<String>('signal');
+    final id = _signalOf(event);
     return _sessions
         .where((s) => s.id == id && s.roomId == event.room.id)
         .firstOrNull;
@@ -164,16 +183,23 @@ class GoSecure {
   /// Sends what somebody typed, and is the only way typed text may leave
   /// s-comm: in the clear without a bubble, sealed with one, and starting or
   /// ending one if that's what it says.
+  ///
+  /// An edit also needs [editedFrom], the message with the content that was
+  /// edited. If that's sealed, the edit is sealed with the same key.
   Future<String?> sendText(
     Room room,
     String text, {
     Event? inReplyTo,
     EventId? editEventId,
+    Event? editedFrom,
     bool parseCommands = true,
     EventId? threadRootEventId,
     EventId? threadLastEventId,
     bool displayPendingEvent = true,
   }) async {
+    if (editEventId != null && editedFrom == null) {
+      throw ArgumentError.notNull('editedFrom');
+    }
     // Another isolate (a reply from a notification) may have changed them.
     await reload();
 
@@ -192,12 +218,16 @@ class GoSecure {
       }
     }
 
-    if (keyLostIn(room.id)) {
-      throw const GoSecureException(GoSecureProblem.keyLost);
+    final GoSecureSession? session;
+    if (editedFrom != null && _signalOf(editedFrom) != null) {
+      session = _sessionOf(editedFrom);
+      if (session == null) {
+        throw const GoSecureException(GoSecureProblem.editBurned);
+      }
+    } else {
+      session = _sessionForText(room.id);
     }
-    final session = activeIn(room.id);
     if (session == null) {
-      _endedByOthers.remove(room.id);
       return room.sendTextEvent(
         text,
         inReplyTo: inReplyTo,
@@ -239,6 +269,19 @@ class GoSecure {
     );
   }
 
+  /// The bubble that new text goes into, or null if it may go out in the
+  /// clear.
+  GoSecureSession? _sessionForText(String roomId) {
+    if (keyLostIn(roomId)) {
+      throw const GoSecureException(GoSecureProblem.keyLost);
+    }
+    final session = activeIn(roomId);
+    if (session == null && endedByOther(roomId)) {
+      throw const GoSecureException(GoSecureProblem.bubbleEnded);
+    }
+    return session;
+  }
+
   /// Sends a forwarded message. Text is sealed if there's a bubble; files
   /// aren't, as everywhere in Go Secure.
   Future<String?> sendForwarded(Room room, Map<String, dynamic> content) async {
@@ -249,10 +292,7 @@ class GoSecure {
     }.contains(content['msgtype']);
     if (isText) {
       await reload();
-      if (keyLostIn(room.id)) {
-        throw const GoSecureException(GoSecureProblem.keyLost);
-      }
-      final session = activeIn(room.id);
+      final session = _sessionForText(room.id);
       if (session != null) {
         return room.sendEvent(
           sealContent(
@@ -427,6 +467,7 @@ class GoSecure {
     }
     // Without the message, others would go on in a bubble that this device
     // has left.
+    _ending.add(session.id);
     final String? eventId;
     try {
       eventId = await room.sendEvent(
@@ -435,9 +476,11 @@ class GoSecure {
       );
     } catch (e, s) {
       Logs().w('[Go Secure] Unable to end the bubble', e, s);
+      _ending.remove(session.id);
       throw const GoSecureException(GoSecureProblem.notEnded);
     }
     if (eventId == null) {
+      _ending.remove(session.id);
       throw const GoSecureException(GoSecureProblem.notEnded);
     }
     try {
@@ -451,6 +494,7 @@ class GoSecure {
       Logs().w('[Go Secure] Unable to send the end to devices', e, s);
     }
     await _burn(room.id, by: _client.userID!, sessionId: session.id);
+    _ending.remove(session.id);
     return eventId;
   }
 
@@ -465,12 +509,12 @@ class GoSecure {
     final named = _sessions
         .where((s) => s.id == sessionId && s.members.contains(by))
         .firstOrNull;
-    final until = named?.created ?? at;
+    final until = named?.started ?? at;
     if (until == null) return;
     bool ends(GoSecureSession s) =>
         s.roomId == roomId &&
         s.members.contains(by) &&
-        !s.created.isAfter(until);
+        !s.started.isAfter(until);
     if (!_sessions.any(ends)) return;
     await _change(() {
       final wasActive = _sessions.any((s) => ends(s) && s.active);
@@ -480,7 +524,7 @@ class GoSecure {
       _sessions = _sessions.where((s) => !ends(s)).toList();
       if (wasActive) {
         _roomsOn.remove(roomId);
-        if (by != _client.userID) _endedByOthers.add(roomId);
+        if (!_ending.contains(sessionId)) _endedByOthers.add(roomId);
       }
     });
   }
@@ -557,7 +601,10 @@ class GoSecure {
     await _change(() {
       if (_sessions.any((s) => s.id == session.id)) return;
       added = true;
-      final received = session.copyWith(joined: {sender, self});
+      final received = session.copyWith(
+        joined: {sender, self},
+        announced: _announced.remove((sender, session.id)),
+      );
       final current = activeIn(session.roomId);
       // Never let new people read along without asking.
       if (sender == self ||
@@ -575,6 +622,20 @@ class GoSecure {
     }
   }
 
+  /// Notes the server's time of a bubble's announcement.
+  Future<void> _onAnnounced(Event event, String id) => _change(() {
+    final sender = event.senderId.toString();
+    if (!_sessions.any((s) => s.id == id)) {
+      _announced[(sender, id)] = event.originServerTs;
+    }
+    _sessions = [
+      for (final s in _sessions)
+        s.id == id && s.startedBy == sender && s.announced == null
+            ? s.copyWith(announced: event.originServerTs)
+            : s,
+    ];
+  });
+
   /// Ends the bubble when a member says so, also from another client.
   Future<void> _onTimeline(Event event) async {
     if (event.type != EventTypes.Message ||
@@ -582,11 +643,27 @@ class GoSecure {
         !event.status.isSynced) {
       return;
     }
-    final named = event.content
-        .tryGetMap<String, Object?>(goSecureContentKey)
-        ?.tryGet<String>('end');
+    final info = event.content.tryGetMap<String, Object?>(goSecureContentKey);
+    final started = info?.tryGet<String>('start');
+    if (started != null) return _onAnnounced(event, started);
+    final named = info?.tryGet<String>('end');
     if (named == null && !GoSecurePhrases.isEnd(event.body)) return;
     await reload();
+    if ((named == null || named.isEmpty) &&
+        _sessions.any(
+          (s) => s.roomId == event.room.id && s.announced == null,
+        )) {
+      // This may be older than a bubble whose announcement comes later in the
+      // same sync, and only the server's clock can tell. Without one, the
+      // bubble ends if its starter's clock says so.
+      await _client.onSyncStatus.stream
+          .firstWhere((s) => s.status == SyncStatus.finished)
+          .timeout(
+            const Duration(seconds: 5),
+            onTimeout: () => const SyncStatusUpdate(SyncStatus.finished),
+          );
+      await reload();
+    }
     await _burn(
       event.room.id,
       by: event.senderId,
@@ -644,6 +721,15 @@ class GoSecure {
   String get _roomsOnKey =>
       'top.ws42.scomm.go_secure.rooms.${_client.clientName}';
 
+  String get _endedKey =>
+      'top.ws42.scomm.go_secure.ended.${_client.clientName}';
+
+  Future<void> _saveRooms() async {
+    final prefs = AppSettings.store;
+    await prefs.setStringList(_roomsOnKey, _roomsOn.toList());
+    await prefs.setStringList(_endedKey, _endedByOthers.toList());
+  }
+
   Future<void> reload() => _lock.synchronized(_load);
 
   /// The SDK has just deleted the account's database, keys included.
@@ -652,8 +738,9 @@ class GoSecure {
       _sessions = [];
       _roomsOn = {};
       _loaded = false;
-      _endedByOthers.clear();
+      _endedByOthers = {};
       await AppSettings.store.remove(_roomsOnKey);
+      await AppSettings.store.remove(_endedKey);
     });
     changes.value++;
   }
@@ -682,6 +769,7 @@ class GoSecure {
     final prefs = AppSettings.store;
     await prefs.reload();
     _roomsOn = prefs.getStringList(_roomsOnKey)?.toSet() ?? {};
+    _endedByOthers = prefs.getStringList(_endedKey)?.toSet() ?? {};
     _lastJson = json;
     _loaded = true;
     changes.value++;
@@ -696,7 +784,7 @@ class GoSecure {
       change();
       // The rooms first: other isolates look at them when they see that the
       // sessions have changed.
-      await AppSettings.store.setStringList(_roomsOnKey, _roomsOn.toList());
+      await _saveRooms();
       final json = jsonEncode([for (final s in _sessions) s.toJson()]);
       await _client.database.storeSSSSCache(
         goSecureContentKey,
