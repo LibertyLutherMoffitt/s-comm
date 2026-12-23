@@ -321,7 +321,11 @@ class ChatInputRow extends StatelessWidget {
                         room: controller.room,
                         minLines: 1,
                         maxLines: 8,
-                        autofocus: !PlatformInfos.isMobile,
+                        // s-comm: not under another page, like search, which
+                        // would then type into the chat.
+                        autofocus:
+                            !PlatformInfos.isMobile &&
+                            (ModalRoute.of(context)?.isCurrent ?? true),
                         keyboardType: TextInputType.multiline,
                         textInputAction:
                             AppSettings.sendOnEnter.value == true &&

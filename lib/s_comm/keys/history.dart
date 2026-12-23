@@ -161,7 +161,7 @@ class SCommVisits {
   /// call, text to share) and without the space, which is kept separately.
   static String pageOf(Uri uri) {
     final query = {
-      for (final key in const ['event', 'space_id'])
+      for (final key in const ['event', 'space_id', 'q'])
         if (uri.queryParameters[key] != null) key: uri.queryParameters[key]!,
     };
     return Uri(

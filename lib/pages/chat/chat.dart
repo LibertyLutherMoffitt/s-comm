@@ -1538,11 +1538,27 @@ class ChatController extends State<ChatPageWithRoom>
         scrollToEventIdMarker = eventId;
       });
     }
-    await scrollController.scrollToIndex(
-      eventIndex + 1,
-      duration: FluffyThemes.animationDuration,
-      preferPosition: AutoScrollPosition.middle,
-    );
+    // s-comm: newer messages that load on the way there move the event, which
+    // old search results always ran into. Then go on to where it is now.
+    var target = eventIndex;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      await scrollController.scrollToIndex(
+        target + 1,
+        duration: FluffyThemes.animationDuration,
+        preferPosition: AutoScrollPosition.middle,
+      );
+      if (!mounted) return;
+      final index =
+          timeline?.events
+              .filterByVisibleInGui(
+                exceptionEventId: eventId,
+                threadId: activeThreadId,
+              )
+              .indexWhere((event) => event.eventId == eventId) ??
+          -1;
+      if (index == -1 || index == target) break;
+      target = index;
+    }
     _updateScrollController();
   }
 

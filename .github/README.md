@@ -52,6 +52,8 @@ FluffyChat has, plus the following.
 - Alt+Up/Down through rooms, Alt+Shift+Up/Down through spaces
 - Drafts survive switching rooms
 - Send later: right-click or long-press the send button, or Alt+S
+- Search with filters, also in encrypted rooms: `from:alice has:image in:general
+  after:7d`. Ctrl+F for this room, Ctrl+Shift+F for all of them
 
 </td>
 <td width="50%" valign="top">

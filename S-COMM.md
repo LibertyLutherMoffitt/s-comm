@@ -49,6 +49,13 @@ were in the bubble they were written in: if it's gone, they wait for you.
 
 Also done: Go Secure (item 8, lib/s_comm/go_secure/).
 
+Search with filters, like Discord's (lib/s_comm/search/): `from:`,
+`mentions:`, `has:`, `in:`, `before:`/`during:`/`after:`, `filename:`, `ext:`
+and `is:`, quotes, and `-` to leave something out. In one room, a space or
+everywhere. It reads and decrypts the history on the device, since the server
+can't search encrypted rooms, so going far back takes a while. Not used: the
+server's own search, which would be faster in unencrypted rooms.
+
 On branch `ux-batch-2026-12` (2026-12-23, not merged yet): right-click
 without select mode, Escape scrolls to the newest message and closes
 Ctrl+K, Android back closes the image viewer, double-tap zoom and an image
