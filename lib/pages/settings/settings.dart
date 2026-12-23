@@ -8,7 +8,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fluffychat/l10n/l10n.dart';
-import 'package:fluffychat/s_comm/own_profile.dart';
+import 'package:fluffychat/s_comm/await_echo.dart';
 import 'package:fluffychat/utils/file_selector.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
@@ -35,8 +35,7 @@ class SettingsController extends State<Settings> {
 
   void updateProfile() => setState(() {
     profileUpdated = true;
-    // s-comm: not null, which would show the cached old profile until a sync
-    profileFuture = Matrix.of(context).client.refetchOwnProfile();
+    profileFuture = Matrix.of(context).client.sCommFreshOwnProfile(); // s-comm
   });
 
   Future<void> setDisplaynameAction() async {

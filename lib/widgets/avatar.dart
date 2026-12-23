@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/s_comm/look/avatar_clip.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -73,6 +74,8 @@ class Avatar extends StatelessWidget {
         mxContent.toString() == 'null';
     final borderRadius = this.borderRadius ?? BorderRadius.circular(size / 2);
     final presenceUserId = this.presenceUserId;
+    // s-comm: s-comm's avatar shapes (not a caller's own shape).
+    final sCommShaped = shapeBorder == null && this.borderRadius == null;
     final container = Stack(
       children: [
         SizedBox(
@@ -143,7 +146,8 @@ class Avatar extends StatelessWidget {
                         size: size / 1.5,
                       ),
                     ),
-            ),
+              // s-comm: the picture is clipped just under the outline.
+            ).sCommClipUnderOutline(sCommShaped),
           ),
         ),
         if (presenceUserId != null)

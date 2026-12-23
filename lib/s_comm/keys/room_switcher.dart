@@ -150,6 +150,8 @@ class _RoomSwitcherState extends State<_RoomSwitcher> {
         constraints: const BoxConstraints(maxWidth: 480, maxHeight: 480),
         child: CallbackShortcuts(
           bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): () =>
+                Navigator.of(context).pop(),
             const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
                 _move(1, results.length),
             const SingleActivator(LogicalKeyboardKey.arrowUp): () =>

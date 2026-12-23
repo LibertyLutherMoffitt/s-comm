@@ -282,13 +282,32 @@ abstract class SCommChat {
     if (link != null) UrlLauncher(c.context, link).launchUrl();
   }
 
-  /// Cancels a reply or edit in progress.
+  /// Cancels a reply or edit in progress. With nothing to cancel, Escape
+  /// goes back down to the newest message instead.
   static void cancel(ChatController c) {
+    if (scrollToNewestIfIdle(c)) return;
     clearCursor(c);
     if (c.replyEvent != null || c.editEvent != null) {
       c.cancelReplyEventAction();
     }
     if (c.selectedEvents.isNotEmpty) c.clearSelectedEvents();
+  }
+
+  /// Escape when it has nothing else to do: scrolls all the way down to the
+  /// newest message. Returns whether Escape had nothing else to do.
+  static bool scrollToNewestIfIdle(ChatController c) {
+    if (cursorEventId != null ||
+        c.selectedEvents.isNotEmpty ||
+        c.replyEvent != null ||
+        c.editEvent != null ||
+        c.showEmojiPicker) {
+      return false;
+    }
+    if (c.showScrollDownButton ||
+        (c.scrollController.hasClients && c.scrollController.offset > 0)) {
+      c.scrollDown();
+    }
+    return true;
   }
 
   /// Toggles whether the cursor message is selected (vim's visual mode).

@@ -7,6 +7,7 @@ import 'package:fluffychat/s_comm/look/color_picker.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
+import 'package:fluffychat/s_comm/look/shared_theme.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
@@ -82,6 +83,14 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
                 ),
             ],
           ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.share_outlined),
+          title: const Text('Share this theme'),
+          subtitle: const Text(
+            'Send your look to a chat, where s-comm users can tap to use it',
+          ),
+          onTap: () => SCommSharedTheme.share(context),
         ),
         const SizedBox(height: 8),
         ListTile(
@@ -172,11 +181,46 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           SCommSettings.messageLayout,
           () => setState(() {}),
         ),
+        const SCommSwitchListTile(
+          setting: SCommSettings.fullWidthChat,
+          title: 'Use the whole width',
+          subtitle:
+              'Messages and the message field stretch across the chat, '
+              'with messages at its edges, instead of a column in the middle',
+        ),
+        _Choice(
+          'Reaction size',
+          ReactionSize.values,
+          SCommLook.reactionSize,
+          (v) => switch (v) {
+            ReactionSize.normal => 'Normal',
+            ReactionSize.large => 'Large',
+            ReactionSize.huge => 'Huge',
+          },
+          SCommSettings.reactionSize,
+          () => setState(() {}),
+          partOfPreset: false,
+        ),
+        const SCommSwitchListTile(
+          setting: SCommSettings.reactionAvatars,
+          title: 'Show who reacted on reactions',
+          subtitle: 'The count and the pictures of who reacted (up to 5)',
+        ),
         Divider(color: theme.dividerColor),
         _Heading('Profile pictures'),
         const SCommSwitchListTile(
           setting: SCommSettings.showAvatars,
           title: 'Show profile pictures in chats',
+        ),
+        ValueListenableBuilder(
+          valueListenable: SCommSettings.changes,
+          builder: (context, _, _) => SCommSettings.showAvatars.value
+              ? const SizedBox.shrink()
+              : const SCommSwitchListTile(
+                  setting: SCommSettings.namesBeside,
+                  title: 'Names to the left of messages',
+                  subtitle: 'Like Discord: each name in a column of its own',
+                ),
         ),
         _Choice(
           'Shape',

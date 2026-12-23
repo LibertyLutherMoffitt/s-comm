@@ -6,6 +6,7 @@
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
+import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/notifications/notification_avatar_extension.dart';
@@ -67,13 +68,16 @@ Future<void> showLocalNotification(
   final hooked = applyNotificationHooks(event, (
     title: event.room.getLocalizedDisplayname(MatrixLocals(l10n)),
     sender: senderUser.calcDisplayname(),
-    body: event.calcLocalizedBody(
-      MatrixLocals(l10n),
-      plaintextBody: true,
-      hideReply: true,
-      hideEdit: true,
-      removeMarkdown: true,
-    ),
+    body:
+        // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
+        sCommPictureLabel(event) ??
+        event.calcLocalizedBody(
+          MatrixLocals(l10n),
+          plaintextBody: true,
+          hideReply: true,
+          hideEdit: true,
+          removeMarkdown: true,
+        ),
   ));
   if (hooked == null) return;
   final title = hooked.title;

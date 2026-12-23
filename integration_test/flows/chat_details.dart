@@ -82,13 +82,6 @@ extension on FluffyChatTester {
     await enterText(DialogTextField, '30');
     await tapOn('Set power level');
     await tapOn(user2Name);
-    // s-comm: an open menu keeps the level it was opened with, which is still
-    // the old one if the sync hasn't brought the change yet.
-    if (!await isVisible(' (30)')) {
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-      await tapOn(user2Name);
-    }
     await waitFor(' (30)');
     await tapOn('Set power level');
     await enterText(DialogTextField, '0');

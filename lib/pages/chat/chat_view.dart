@@ -14,6 +14,7 @@ import 'package:fluffychat/pages/chat/chat_app_bar_title.dart';
 import 'package:fluffychat/pages/chat/chat_event_list.dart';
 import 'package:fluffychat/pages/chat/pinned_events.dart';
 import 'package:fluffychat/pages/chat/reply_display.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -384,8 +385,9 @@ class ChatView extends StatelessWidget {
                               alignment: Alignment.center,
                               child: Container(
                                 margin: EdgeInsets.all(bottomSheetPadding),
-                                constraints: const BoxConstraints(
-                                  maxWidth: FluffyThemes.maxTimelineWidth,
+                                constraints: BoxConstraints(
+                                  // s-comm: or the whole width (Settings > Style).
+                                  maxWidth: SCommLook.timelineMaxWidth,
                                 ),
                                 child: controller.room.isExtinct
                                     ? ElevatedButton.icon(

@@ -169,7 +169,7 @@ const _help = '''
 Change these:
   notification.title    the chat's name
   notification.sender   shown in group chats, "" to leave out
-  notification.body     the message
+  notification.body     the message (changing it also hides its picture)
 
 Or return a text to show only that, or return false to hide the notification.
 

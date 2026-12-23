@@ -1,6 +1,8 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+
+#include <cstring>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
@@ -13,15 +15,33 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // s-comm: the one window, shown again when s-comm is launched while it
+  // runs in the tray.
+  GtkWindow* window;
 };
+
+// s-comm: started with --background: running, with no window shown.
+static gboolean s_comm_in_background(char** arguments) {
+  for (char** a = arguments; a != nullptr && *a != nullptr; a++) {
+    if (g_strcmp0(*a, "--background") == 0) return TRUE;
+  }
+  return FALSE;
+}
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  // s-comm: one s-comm at a time. Launching it again (also from the tray's
+  // background) shows the window it already has.
+  if (self->window != nullptr) {
+    gtk_window_present(self->window);
+    return;
+  }
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  self->window = window;
 
   // Use a header bar when running in GNOME as this is the common style used
   // by applications and is the setup most users will be using (e.g. Ubuntu
@@ -39,16 +59,44 @@ static void my_application_activate(GApplication* application) {
   if (gtk_csd_env != nullptr && g_strcmp0(gtk_csd_env, "1") != 0)
     use_header_bar = FALSE;
   // Lines added to the template end
-  // s-comm: on Wayland, leave the title bar to compositors that draw their
-  // own (KDE, sway, Jay, ...). Then a tiling compositor with title bars
-  // turned off shows none, and KDE shows its usual one. GNOME draws no title
-  // bars, so it keeps the header bar.
+  // s-comm: on Wayland, only desktops whose own apps draw their title bars
+  // (GNOME and its relatives) get the header bar. KDE draws one itself. A
+  // tiling compositor (Jay, sway, Hyprland, niri, ...) gets a window with no
+  // title bar of ours at all: GTK 3 would otherwise draw its own frame there,
+  // because it only knows KDE's way of asking for server-side ones.
+  // S_COMM_TITLE_BAR=1 keeps the header bar anywhere, =0 drops it anywhere.
+  gboolean undecorated = FALSE;
 #ifdef GDK_WINDOWING_WAYLAND
   GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
-  if (GDK_IS_WAYLAND_DISPLAY(display) &&
-      gdk_wayland_display_prefers_ssd(display))
-    use_header_bar = FALSE;
+  if (GDK_IS_WAYLAND_DISPLAY(display)) {
+    if (gdk_wayland_display_prefers_ssd(display)) {
+      use_header_bar = FALSE;
+    } else {
+      const gchar* desktop = g_getenv("XDG_CURRENT_DESKTOP");
+      g_autofree gchar* lower =
+          g_ascii_strdown(desktop != nullptr ? desktop : "", -1);
+      const gchar* csd_desktops[] = {"gnome", "unity",  "pantheon", "budgie",
+                                     "cinnamon", "xfce", "mate",   "cosmic",
+                                     "deepin", "lxqt", nullptr};
+      gboolean csd_desktop = FALSE;
+      for (const gchar** d = csd_desktops; *d != nullptr; d++) {
+        if (strstr(lower, *d) != nullptr) csd_desktop = TRUE;
+      }
+      if (!csd_desktop) {
+        use_header_bar = FALSE;
+        undecorated = TRUE;
+      }
+    }
+  }
 #endif
+  const gchar* title_bar_env = g_getenv("S_COMM_TITLE_BAR");
+  if (g_strcmp0(title_bar_env, "1") == 0) {
+    use_header_bar = TRUE;
+    undecorated = FALSE;
+  } else if (g_strcmp0(title_bar_env, "0") == 0) {
+    use_header_bar = FALSE;
+    undecorated = TRUE;
+  }
 #ifdef GDK_WINDOWING_X11
   GdkScreen* screen = gtk_window_get_screen(window);
   if (GDK_IS_X11_SCREEN(screen)) {
@@ -71,6 +119,14 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
     gtk_window_set_title(window, "s-comm");
+    // s-comm: with no header bar of ours, the handy_window plugin
+    // (registered below) would give the titled window its own libhandy
+    // title bar anyway. It leaves the window alone when GTK_CSD isn't 1.
+    // This matters where the compositor says it draws title bars (KDE's
+    // protocol, which Jay speaks too) but may be set not to, as Jay's
+    // show-titles = false.
+    g_setenv("GTK_CSD", "0", TRUE);
+    if (undecorated) gtk_window_set_decorated(window, FALSE);
   }
 
   gtk_window_set_default_size(window, 864, 720);
@@ -83,8 +139,15 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
-  gtk_widget_show(GTK_WIDGET(window));
+  // s-comm: --background starts s-comm in the tray, with the window
+  // realized (so the app runs and notifies) but not shown.
+  if (s_comm_in_background(self->dart_entrypoint_arguments)) {
+    gtk_widget_realize(GTK_WIDGET(window));
+  } else {
+    gtk_widget_show(GTK_WIDGET(window));
+  }
   gtk_widget_show(GTK_WIDGET(view));
+  gtk_widget_realize(GTK_WIDGET(view));
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -99,6 +162,14 @@ static gboolean my_application_local_command_line(GApplication* application, gch
      g_warning("Failed to register: %s", error->message);
      *exit_status = 1;
      return TRUE;
+  }
+
+  // s-comm: s-comm is already running: a plain launch shows its window, a
+  // --background one leaves it as it is.
+  if (g_application_get_is_remote(application) &&
+      s_comm_in_background(self->dart_entrypoint_arguments)) {
+    *exit_status = 0;
+    return TRUE;
   }
 
   g_application_activate(application);
@@ -145,6 +216,7 @@ static void my_application_init(MyApplication* self) {}
 MyApplication* my_application_new() {
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID,
-                                     "flags", G_APPLICATION_NON_UNIQUE,
+                                     // s-comm: unique (see activate).
+                                     "flags", G_APPLICATION_DEFAULT_FLAGS,
                                      nullptr));
 }

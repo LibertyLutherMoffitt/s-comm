@@ -38,6 +38,16 @@ shared between your s-comm apps through account data
 (`top.ws42.scomm.settings`; device-only settings listed in
 lib/s_comm/settings_sync.dart).
 
+On branch `ux-batch-2026-12` (2026-12-23, not merged yet): right-click
+without select mode, Escape scrolls to the newest message and closes
+Ctrl+K, Android back closes the image viewer, double-tap zoom and an image
+menu, videos playing in the chat (and starting sooner), names beside
+messages, an icon-coloured default look, reaction size, reply and chat-list
+thumbnails, pictures in Android notifications, bigger emoji-only messages,
+spell checking with iamb's `z=`, sender-made link previews (MSC4095), the
+key-check dialog off by default, quieter file sending, read markers in
+DMs, and a whole-width chat setting.
+
 Done since: notification hooks (see [6b](#6b-notification-hooks-custom-transforms)).
 
 Still open: auto-translation, Muninn, Go Secure.
@@ -194,6 +204,8 @@ codebase.
     aren't Lua's, so we have our own (`lua_pattern.dart`). It has no `goto`.
   - **What a hook can do:** change `notification.title`, `sender` and `body`, return a
     text to show instead, or return `false` to hide the notification.
+  - **Pictures:** Android notifications show the picture itself only while no hook
+    changed the text, so a hook that hides what was sent hides the picture too.
   - **Several hooks** run in order, each on the result of the one before.
   - **Sandbox:** no files, network, modules or `load`. A script is stopped after
     500,000 steps or half a second, whichever comes first.
