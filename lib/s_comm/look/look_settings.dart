@@ -7,6 +7,7 @@ import 'package:fluffychat/s_comm/look/color_picker.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
+import 'package:fluffychat/s_comm/look/shared_theme.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
@@ -82,6 +83,14 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
                 ),
             ],
           ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.share_outlined),
+          title: const Text('Share this theme'),
+          subtitle: const Text(
+            'Send your look to a chat, where s-comm users can tap to use it',
+          ),
+          onTap: () => SCommSharedTheme.share(context),
         ),
         const SizedBox(height: 8),
         ListTile(

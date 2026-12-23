@@ -384,7 +384,10 @@ abstract class SCommLook {
   /// The bubble's outline. [rounded] is FluffyChat's shape, with the flat
   /// corner towards the sender.
   static ShapeBorder bubbleBorder(BorderRadius rounded) =>
-      switch (bubbleShape) {
+      bubbleBorderFor(bubbleShape, rounded);
+
+  static ShapeBorder bubbleBorderFor(BubbleShape shape, BorderRadius rounded) =>
+      switch (shape) {
         BubbleShape.round ||
         BubbleShape.none => RoundedRectangleBorder(borderRadius: rounded),
         BubbleShape.square => RoundedRectangleBorder(
@@ -414,7 +417,7 @@ abstract class SCommLook {
   static ShapeBorder avatarBorder(double size, Color outlineColor) =>
       avatarBorderFor(avatarShape, avatarOutline, size, outlineColor);
 
-  @visibleForTesting
+  /// [avatarBorder] for a given shape and outline (previews, tests).
   static ShapeBorder avatarBorderFor(
     AvatarShape avatarShape,
     AvatarOutline avatarOutline,

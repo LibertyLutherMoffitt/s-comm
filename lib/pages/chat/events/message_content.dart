@@ -14,6 +14,7 @@ import 'package:fluffychat/s_comm/big_emoji.dart';
 import 'package:fluffychat/s_comm/link_preview_cards.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/look/shared_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -52,6 +53,9 @@ class MessageContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // s-comm: a theme someone sent, with a button to use it.
+    final sCommTheme = SCommSharedTheme.cardFor(event, textColor);
+    if (sCommTheme != null) return sCommTheme;
     const fontSize = AppConfig.messageFontSize;
     final buttonTextColor = textColor;
     switch (event.type) {
