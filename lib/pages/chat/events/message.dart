@@ -16,6 +16,7 @@ import 'package:fluffychat/s_comm/look/name_beside.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/swipe_to_edit.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/file_description.dart';
@@ -34,7 +35,6 @@ import 'message_content.dart';
 import 'message_reactions.dart';
 import 'reply_content.dart';
 import 'state_message.dart';
-import 'swipe_to_reply.dart';
 
 class Message extends StatelessWidget {
   final Event event;
@@ -245,7 +245,9 @@ class Message extends StatelessWidget {
     final eventStateTextColor = theme.colorScheme.onSurface;
 
     return Center(
-      child: SwipeToReply(
+      // s-comm: a half swipe on your own message edits it, like Discord.
+      child: SCommSwipeToReply(
+        event: event,
         key: ValueKey(event.transactionId ?? event.eventId),
         rightToLeft: AppSettings.swipeRightToLeftToReply.value,
         onReply: onSwipe,

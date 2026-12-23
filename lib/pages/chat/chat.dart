@@ -1558,6 +1558,9 @@ class ChatController extends State<ChatPageWithRoom>
   /// s-comm: public, for the keyboard shortcuts.
   void editLastSentMessage() => _editLastSentMessage();
 
+  /// s-comm: edits [event], for the half swipe on your own message.
+  void sCommEdit(Event event) => _startEditingEvent(event);
+
   void _editLastSentMessage() {
     final timeline = this.timeline;
     if (timeline == null) return;
