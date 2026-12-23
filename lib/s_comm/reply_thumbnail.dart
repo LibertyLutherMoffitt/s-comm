@@ -6,8 +6,10 @@ import 'dart:typed_data';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/utils/file_description.dart';
+import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/spoiler_extension.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -99,4 +101,26 @@ Future<Uint8List?> sCommNotificationPicture(Event event) async {
     Logs().w('s-comm: no picture for the notification', e);
     return null;
   }
+}
+
+/// On Android, a notification style that shows the picture [event] sends,
+/// with [summary] under it. Null elsewhere, or when there's no picture.
+Future<StyleInformation?> sCommNotificationPictureStyle(
+  Event event, {
+  required String title,
+  required String summary,
+  Uint8List? senderAvatar,
+}) async {
+  if (!PlatformInfos.isAndroid) return null;
+  final picture = await sCommNotificationPicture(event);
+  if (picture == null) return null;
+  return BigPictureStyleInformation(
+    ByteArrayAndroidBitmap(picture),
+    contentTitle: title,
+    summaryText: summary,
+    largeIcon: senderAvatar == null
+        ? null
+        : ByteArrayAndroidBitmap(senderAvatar),
+    hideExpandedLargeIcon: true,
+  );
 }

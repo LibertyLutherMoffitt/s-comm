@@ -74,6 +74,8 @@ class Avatar extends StatelessWidget {
         mxContent.toString() == 'null';
     final borderRadius = this.borderRadius ?? BorderRadius.circular(size / 2);
     final presenceUserId = this.presenceUserId;
+    // s-comm: s-comm's avatar shapes (not a caller's own shape).
+    final sCommShaped = shapeBorder == null && this.borderRadius == null;
     final container = Stack(
       children: [
         SizedBox(
@@ -93,65 +95,59 @@ class Avatar extends StatelessWidget {
                         side: BorderSide.none,
                       )),
             clipBehavior: Clip.antiAlias,
-            // s-comm: the picture is clipped just under the outline.
-            child: SCommAvatarPictureClip(
-              enabled: shapeBorder == null && this.borderRadius == null,
-              size: size,
-              child: MxcImage(
-                client: client,
-                // s-comm: the Material's shape clips our avatar shapes.
-                borderRadius: this.borderRadius == null
-                    ? BorderRadius.zero
-                    : borderRadius,
-                key: ValueKey(mxContent.toString()),
-                cacheKey:
-                    '${mxContent}_${size}_${animated ? 'animated' : 'static'}',
-                uri: mxContent,
-                isThumbnail: !animated,
-                animated: animated,
-                fit: BoxFit.cover,
-                width: size,
-                height: size,
-                placeholder: (_) => noPic
-                    ? Container(
-                        decoration: BoxDecoration(
+            child: MxcImage(
+              client: client,
+              // s-comm: the Material's shape clips our avatar shapes.
+              borderRadius: this.borderRadius == null
+                  ? BorderRadius.zero
+                  : borderRadius,
+              key: ValueKey(mxContent.toString()),
+              cacheKey:
+                  '${mxContent}_${size}_${animated ? 'animated' : 'static'}',
+              uri: mxContent,
+              isThumbnail: !animated,
+              animated: animated,
+              fit: BoxFit.cover,
+              width: size,
+              height: size,
+              placeholder: (_) => noPic
+                  ? Container(
+                      decoration: BoxDecoration(
+                        color:
+                            backgroundColor ??
+                            (whiteText
+                                ? theme.colorScheme.primaryContainer
+                                : fallbackLetters.colorScheme.primaryContainer),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        fallbackLetters,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: SCommLook.showsRunes
+                              ? SCommFonts.runic
+                              : 'RobotoMono',
                           color:
-                              backgroundColor ??
+                              textColor ??
                               (whiteText
-                                  ? theme.colorScheme.primaryContainer
+                                  ? theme.colorScheme.onPrimaryContainer
                                   : fallbackLetters
                                         .colorScheme
-                                        .primaryContainer),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          fallbackLetters,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: SCommLook.showsRunes
-                                ? SCommFonts.runic
-                                : 'RobotoMono',
-                            color:
-                                textColor ??
-                                (whiteText
-                                    ? theme.colorScheme.onPrimaryContainer
-                                    : fallbackLetters
-                                          .colorScheme
-                                          .onPrimaryContainer),
-                            fontWeight: FontWeight.bold,
-                            fontSize: (size / 2.5).roundToDouble(),
-                          ),
-                        ),
-                      )
-                    : Center(
-                        child: Icon(
-                          Icons.person_2,
-                          color: theme.colorScheme.tertiary,
-                          size: size / 1.5,
+                                        .onPrimaryContainer),
+                          fontWeight: FontWeight.bold,
+                          fontSize: (size / 2.5).roundToDouble(),
                         ),
                       ),
-              ),
-            ),
+                    )
+                  : Center(
+                      child: Icon(
+                        Icons.person_2,
+                        color: theme.colorScheme.tertiary,
+                        size: size / 1.5,
+                      ),
+                    ),
+              // s-comm: the picture is clipped just under the outline.
+            ).sCommClipUnderOutline(sCommShaped),
           ),
         ),
         if (presenceUserId != null)

@@ -5,27 +5,32 @@
 import 'dart:async';
 
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 /// Hovering a reaction shows who reacted, like Discord: the emoji large,
 /// then "Alice, Bob and 3 others reacted with :heart:". The card stays while
-/// the mouse is on it, and a click on it (or on "3 others") opens
-/// [onShowAll], the list of everyone, a tab per emoji. Touch keeps the
+/// the mouse is on it, and a click on it (or on "3 others") opens the list
+/// of everyone, a tab per emoji (showSCommReactionsDialog). Touch keeps the
 /// long press for that list.
 class SCommReactorsTooltip extends StatefulWidget {
   final String reactionKey;
   final List<User> reactors;
   final Widget child;
-  final VoidCallback? onShowAll;
+
+  /// The message and timeline whose reactions a click on the card lists.
+  final Event? event;
+  final Timeline? timeline;
 
   const SCommReactorsTooltip({
     super.key,
     required this.reactionKey,
     required this.reactors,
     required this.child,
-    this.onShowAll,
+    this.event,
+    this.timeline,
   });
 
   /// "Alice", "Alice and Bob", "Alice, Bob and Carol",
@@ -104,10 +109,20 @@ class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
     super.dispose();
   }
 
+  bool get _canShowAll => widget.event != null && widget.timeline != null;
+
   void _showAll() {
     _timer?.cancel();
     _portal.hide();
-    widget.onShowAll?.call();
+    final event = widget.event;
+    final timeline = widget.timeline;
+    if (event == null || timeline == null) return;
+    showSCommReactionsDialog(
+      context,
+      event,
+      timeline,
+      initialKey: widget.reactionKey,
+    );
   }
 
   @override
@@ -165,7 +180,7 @@ class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: widget.onShowAll == null ? null : _showAll,
+        onTap: _canShowAll ? _showAll : null,
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: ConstrainedBox(
@@ -195,9 +210,9 @@ class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
                           TextSpan(
                             text: others,
                             style: bold.copyWith(
-                              decoration: widget.onShowAll == null
-                                  ? null
-                                  : TextDecoration.underline,
+                              decoration: _canShowAll
+                                  ? TextDecoration.underline
+                                  : null,
                             ),
                           ),
                         ],
@@ -220,14 +235,17 @@ class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
 }
 
 extension SCommReactorsTooltipExtension on Widget {
+  /// See [SCommReactorsTooltip].
   Widget withSCommReactors(
     String reactionKey,
-    List<User>? reactors, {
-    VoidCallback? onShowAll,
-  }) => SCommReactorsTooltip(
+    List<User>? reactors,
+    Event event,
+    Timeline timeline,
+  ) => SCommReactorsTooltip(
     reactionKey: reactionKey,
     reactors: reactors ?? const [],
-    onShowAll: onShowAll,
+    event: event,
+    timeline: timeline,
     child: this,
   );
 }

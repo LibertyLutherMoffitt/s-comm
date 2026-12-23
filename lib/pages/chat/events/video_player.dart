@@ -21,6 +21,8 @@ import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../image_viewer/image_viewer.dart';
+
 class EventVideoPlayer extends StatelessWidget {
   final Event event;
   final Timeline? timeline;
@@ -69,83 +71,86 @@ class EventVideoPlayer extends StatelessWidget {
       mainAxisSize: .min,
       spacing: 8,
       children: [
-        // s-comm: tapping plays the video in the chat, like Element.
-        SCommInlineVideo(
-          event: event,
-          width: width,
-          height: height,
-          idle: (play) => Material(
-            color: Colors.black,
+        Material(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(AppConfig.borderRadius),
+          child: InkWell(
+            onTap: () => supportsVideoPlayer
+                ? showDialog(
+                    context: context,
+                    builder: (_) => ImageViewer(
+                      event,
+                      timeline: timeline,
+                      outerContext: context,
+                    ),
+                  )
+                : event.saveFile(context),
             borderRadius: BorderRadius.circular(AppConfig.borderRadius),
-            child: InkWell(
-              // s-comm: plays in place, with a full screen button.
-              onTap: supportsVideoPlayer ? play : () => event.saveFile(context),
-              borderRadius: BorderRadius.circular(AppConfig.borderRadius),
-              child: SizedBox(
-                width: width,
-                height: height,
-                child: Hero(
-                  tag: event.eventId,
-                  child: Stack(
-                    children: [
-                      if (event.hasThumbnail &&
-                          !isSpoiler &&
-                          AppSettings.showThumbnailsInTimeline.value)
-                        MxcImage(
-                          event: event,
-                          cacheKey: event.transactionId ?? event.eventId,
-                          cacheName: event.room.id,
-                          isThumbnail: true,
-                          width: width,
-                          height: height,
-                          fit: BoxFit.cover,
-                          placeholder: (context) => BlurHash(
-                            blurhash: blurHash,
-                            width: width,
-                            height: height,
-                            fit: BoxFit.cover,
-                          ),
-                        )
-                      else
-                        BlurHash(
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: Hero(
+                tag: event.eventId,
+                child: Stack(
+                  children: [
+                    if (event.hasThumbnail &&
+                        !isSpoiler &&
+                        AppSettings.showThumbnailsInTimeline.value)
+                      MxcImage(
+                        event: event,
+                        cacheKey: event.transactionId ?? event.eventId,
+                        cacheName: event.room.id,
+                        isThumbnail: true,
+                        width: width,
+                        height: height,
+                        fit: BoxFit.cover,
+                        placeholder: (context) => BlurHash(
                           blurhash: blurHash,
                           width: width,
                           height: height,
                           fit: BoxFit.cover,
                         ),
-                      Center(
-                        child: Column(
-                          spacing: 8,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (isSpoiler) SpoilerWidget(),
-                            CircleAvatar(
-                              child: supportsVideoPlayer
-                                  ? const Icon(Icons.play_arrow_outlined)
-                                  : const Icon(Icons.file_download_outlined),
-                            ),
-                          ],
-                        ),
+                      )
+                    else
+                      BlurHash(
+                        blurhash: blurHash,
+                        width: width,
+                        height: height,
+                        fit: BoxFit.cover,
                       ),
-                      if (duration != null)
-                        Positioned(
-                          bottom: 8,
-                          left: 16,
-                          child: Text(
-                            '${duration.inMinutes.toString().padLeft(2, '0')}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
-                            style: TextStyle(
-                              color: Colors.white,
-                              backgroundColor: Colors.black.withAlpha(32),
-                            ),
+                    Center(
+                      child: Column(
+                        spacing: 8,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (isSpoiler) SpoilerWidget(),
+                          CircleAvatar(
+                            child: supportsVideoPlayer
+                                ? const Icon(Icons.play_arrow_outlined)
+                                : const Icon(Icons.file_download_outlined),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (duration != null)
+                      Positioned(
+                        bottom: 8,
+                        left: 16,
+                        child: Text(
+                          '${duration.inMinutes.toString().padLeft(2, '0')}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
+                          style: TextStyle(
+                            color: Colors.white,
+                            backgroundColor: Colors.black.withAlpha(32),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             ),
           ),
-        ),
+          // s-comm: a tap plays the video in the chat, like Element.
+        ).sCommInlineVideo(event, width, height),
         if (fileDescription != null && textColor != null && linkColor != null)
           SizedBox(
             width: width,

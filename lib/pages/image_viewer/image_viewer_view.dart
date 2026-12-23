@@ -25,132 +25,130 @@ class ImageViewerView extends StatelessWidget {
       backgroundColor: Colors.black.withAlpha(200),
       foregroundColor: Colors.white,
     );
-    // s-comm: Android's back button closes the viewer.
-    return SCommBackCloses(
-      child: GestureDetector(
-        onTap: () => Navigator.of(context).pop(),
-        child: Scaffold(
-          backgroundColor: Colors.black.withAlpha(128),
-          extendBodyBehindAppBar: true,
-          appBar: AppBar(
-            elevation: 0,
-            leading: IconButton(
-              style: iconButtonStyle,
-              icon: const Icon(Icons.close),
-              onPressed: Navigator.of(context).pop,
-              color: Colors.white,
-              tooltip: L10n.of(context).close,
-            ),
-            backgroundColor: Colors.transparent,
-            actions: [
-              IconButton(
-                style: iconButtonStyle,
-                icon: const Icon(Icons.reply_outlined),
-                onPressed: controller.forwardAction,
-                color: Colors.white,
-                tooltip: L10n.of(context).share,
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                style: iconButtonStyle,
-                icon: const Icon(Icons.download_outlined),
-                onPressed: () => controller.saveFileAction(context),
-                color: Colors.white,
-                tooltip: L10n.of(context).downloadFile,
-              ),
-              const SizedBox(width: 8),
-              if (PlatformInfos.isMobile)
-                // Use builder context to correctly position the share dialog on iPad
-                Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: Builder(
-                    builder: (context) => IconButton(
-                      style: iconButtonStyle,
-                      onPressed: () => controller.shareFileAction(context),
-                      tooltip: L10n.of(context).share,
-                      color: Colors.white,
-                      icon: Icon(Icons.adaptive.share_outlined),
-                    ),
-                  ),
-                ),
-            ],
+    return GestureDetector(
+      onTap: () => Navigator.of(context).pop(),
+      child: Scaffold(
+        backgroundColor: Colors.black.withAlpha(128),
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          elevation: 0,
+          leading: IconButton(
+            style: iconButtonStyle,
+            icon: const Icon(Icons.close),
+            onPressed: Navigator.of(context).pop,
+            color: Colors.white,
+            tooltip: L10n.of(context).close,
           ),
-          body: HoverBuilder(
-            builder: (context, hovered) => Stack(
-              children: [
-                KeyboardListener(
-                  focusNode: controller.focusNode,
-                  onKeyEvent: controller.onKeyEvent,
-                  child: PointersListener(
-                    builder: (context, moreThanOnePointer) => PageView.builder(
-                      // s-comm: no page turning while zoomed in.
-                      physics: !moreThanOnePointer && !controller.sCommZoomed
-                          ? BouncingScrollPhysics()
-                          : NeverScrollableScrollPhysics(),
-                      scrollDirection: Axis.horizontal,
-                      controller: controller.pageController,
-                      itemCount: controller.allEvents.length,
-                      itemBuilder: (context, i) {
-                        final event = controller.allEvents[i];
-                        switch (event.messageType) {
-                          case MessageTypes.Video:
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 52.0),
-                              child: Center(
-                                child: GestureDetector(
-                                  // Ignore taps to not go back here:
-                                  onTap: () {},
-                                  child: EventVideoPlayer(event),
-                                ),
-                              ),
-                            );
-                          case MessageTypes.Image:
-                          case MessageTypes.Sticker:
-                          default:
-                            // s-comm: double tap to zoom, long press or
-                            // right-click for a menu.
-                            return SCommViewerImage(
-                              viewer: controller,
-                              event: event,
-                            );
-                        }
-                      },
-                    ),
+          backgroundColor: Colors.transparent,
+          actions: [
+            IconButton(
+              style: iconButtonStyle,
+              icon: const Icon(Icons.reply_outlined),
+              onPressed: controller.forwardAction,
+              color: Colors.white,
+              tooltip: L10n.of(context).share,
+            ),
+            const SizedBox(width: 8),
+            IconButton(
+              style: iconButtonStyle,
+              icon: const Icon(Icons.download_outlined),
+              onPressed: () => controller.saveFileAction(context),
+              color: Colors.white,
+              tooltip: L10n.of(context).downloadFile,
+            ),
+            const SizedBox(width: 8),
+            if (PlatformInfos.isMobile)
+              // Use builder context to correctly position the share dialog on iPad
+              Padding(
+                padding: const EdgeInsets.only(right: 8.0),
+                child: Builder(
+                  builder: (context) => IconButton(
+                    style: iconButtonStyle,
+                    onPressed: () => controller.shareFileAction(context),
+                    tooltip: L10n.of(context).share,
+                    color: Colors.white,
+                    icon: Icon(Icons.adaptive.share_outlined),
                   ),
                 ),
-                if (hovered) ...[
-                  if (controller.canGoBack)
-                    Align(
-                      alignment: .centerLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12.0),
-                        child: IconButton(
-                          style: iconButtonStyle,
-                          tooltip: L10n.of(context).previous,
-                          icon: const Icon(Icons.keyboard_arrow_left_outlined),
-                          onPressed: controller.prevImage,
-                        ),
+              ),
+          ],
+        ),
+        body: HoverBuilder(
+          builder: (context, hovered) => Stack(
+            children: [
+              KeyboardListener(
+                focusNode: controller.focusNode,
+                onKeyEvent: controller.onKeyEvent,
+                child: PointersListener(
+                  builder: (context, moreThanOnePointer) => PageView.builder(
+                    // s-comm: no page turning while zoomed in.
+                    physics: !moreThanOnePointer && !controller.sCommZoomed
+                        ? BouncingScrollPhysics()
+                        : NeverScrollableScrollPhysics(),
+                    scrollDirection: Axis.horizontal,
+                    controller: controller.pageController,
+                    itemCount: controller.allEvents.length,
+                    itemBuilder: (context, i) {
+                      final event = controller.allEvents[i];
+                      switch (event.messageType) {
+                        case MessageTypes.Video:
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 52.0),
+                            child: Center(
+                              child: GestureDetector(
+                                // Ignore taps to not go back here:
+                                onTap: () {},
+                                child: EventVideoPlayer(event),
+                              ),
+                            ),
+                          );
+                        case MessageTypes.Image:
+                        case MessageTypes.Sticker:
+                        default:
+                          // s-comm: double tap to zoom, long press or
+                          // right-click for a menu.
+                          return SCommViewerImage(
+                            viewer: controller,
+                            event: event,
+                          );
+                      }
+                    },
+                  ),
+                ),
+              ),
+              if (hovered) ...[
+                if (controller.canGoBack)
+                  Align(
+                    alignment: .centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: IconButton(
+                        style: iconButtonStyle,
+                        tooltip: L10n.of(context).previous,
+                        icon: const Icon(Icons.keyboard_arrow_left_outlined),
+                        onPressed: controller.prevImage,
                       ),
                     ),
-                  if (controller.canGoNext)
-                    Align(
-                      alignment: .centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12.0),
-                        child: IconButton(
-                          style: iconButtonStyle,
-                          tooltip: L10n.of(context).next,
-                          icon: const Icon(Icons.keyboard_arrow_right_outlined),
-                          onPressed: controller.nextImage,
-                        ),
+                  ),
+                if (controller.canGoNext)
+                  Align(
+                    alignment: .centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: IconButton(
+                        style: iconButtonStyle,
+                        tooltip: L10n.of(context).next,
+                        icon: const Icon(Icons.keyboard_arrow_right_outlined),
+                        onPressed: controller.nextImage,
                       ),
                     ),
-                ],
+                  ),
               ],
-            ),
+            ],
           ),
         ),
       ),
-    );
+      // s-comm: Android's back button closes the viewer.
+    ).sCommBackCloses();
   }
 }

@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 /// s-comm's own settings, kept out of upstream's AppSettings enum so that
 /// FluffyChat updates don't conflict with them. Stored in the same
@@ -215,4 +216,13 @@ class _SCommSwitchListTileState extends State<SCommSwitchListTile> {
       },
     );
   }
+}
+
+extension SCommFileProgressText on Widget {
+  /// The words under a file being sent ("Uploading"), shown only with
+  /// [SCommSettings.fileSendingText]; the spinner beside them stays.
+  Widget sCommFileProgressText(Event event) =>
+      event.fileSendingStatus == null || SCommSettings.fileSendingText.value
+      ? this
+      : const SizedBox.shrink();
 }

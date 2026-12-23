@@ -213,3 +213,9 @@ class SCommSeenByTap extends StatelessWidget {
     );
   }
 }
+
+extension SCommSeenByTapExtension on Widget {
+  /// See [SCommSeenByTap].
+  Widget sCommSeenByTap(List<User> users) =>
+      SCommSeenByTap(users: users, child: this);
+}

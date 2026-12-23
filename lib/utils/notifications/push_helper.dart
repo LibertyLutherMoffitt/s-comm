@@ -221,12 +221,8 @@ Future<void> _tryPushHelper(
           hideEdit: true,
           removeMarkdown: true,
         );
-  // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture", and on
-  // Android the picture itself.
+  // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
   body = sCommPictureLabel(event) ?? body;
-  final picture = PlatformInfos.isAndroid
-      ? await sCommNotificationPicture(event)
-      : null;
 
   // The person object for the android message style notification
   final avatar = event.room.avatar;
@@ -276,31 +272,29 @@ Future<void> _tryPushHelper(
     number: notification.unreadCount,
     category: AndroidNotificationCategory.message,
     shortcutId: event.room.id,
-    styleInformation: picture != null
-        ? BigPictureStyleInformation(
-            ByteArrayAndroidBitmap(picture),
-            contentTitle: event.room.isDirectChat ? senderName : roomName,
-            summaryText: event.room.isDirectChat
-                ? body
-                : l10n.senderMessage(senderName, body),
-            largeIcon: senderAvatarFile == null
+    styleInformation:
+        // s-comm: on Android, the picture itself.
+        await sCommNotificationPictureStyle(
+          event,
+          title: event.room.isDirectChat ? senderName : roomName,
+          summary: event.room.isDirectChat
+              ? body
+              : l10n.senderMessage(senderName, body),
+          senderAvatar: senderAvatarFile,
+        ) ??
+        messagingStyleInformation ??
+        MessagingStyleInformation(
+          Person(
+            name: ownUser.calcDisplayname(),
+            icon: userAvatarFile == null
                 ? null
-                : ByteArrayAndroidBitmap(senderAvatarFile),
-            hideExpandedLargeIcon: true,
-          )
-        : messagingStyleInformation ??
-              MessagingStyleInformation(
-                Person(
-                  name: ownUser.calcDisplayname(),
-                  icon: userAvatarFile == null
-                      ? null
-                      : ByteArrayAndroidIcon(userAvatarFile),
-                  key: event.room.client.userID,
-                ),
-                conversationTitle: event.room.isDirectChat ? null : roomName,
-                groupConversation: !event.room.isDirectChat,
-                messages: [newMessage],
-              ),
+                : ByteArrayAndroidIcon(userAvatarFile),
+            key: event.room.client.userID,
+          ),
+          conversationTitle: event.room.isDirectChat ? null : roomName,
+          groupConversation: !event.room.isDirectChat,
+          messages: [newMessage],
+        ),
     ticker: event.room.isDirectChat
         ? body
         : l10n.senderMessage(senderName, body),

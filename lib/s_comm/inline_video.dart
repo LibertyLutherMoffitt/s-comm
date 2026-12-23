@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:chewie/chewie.dart';
 import 'package:fluffychat/s_comm/video_source.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
+import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -14,20 +15,21 @@ import 'package:matrix/matrix.dart';
 /// tap it and it plays inside its bubble, with the player's own controls,
 /// including a button for full screen.
 ///
-/// [idle] is the bubble as FluffyChat draws it (thumbnail and play
-/// button); its tap calls the given `play`.
+/// [child] is the bubble as FluffyChat draws it (thumbnail and play
+/// button); a tap on it plays the video here instead of opening the viewer.
+/// Where no player works, FluffyChat's own tap (download) is left as is.
 class SCommInlineVideo extends StatefulWidget {
   final Event event;
   final double width;
   final double height;
-  final Widget Function(VoidCallback play) idle;
+  final Widget child;
 
   const SCommInlineVideo({
     super.key,
     required this.event,
     required this.width,
     required this.height,
-    required this.idle,
+    required this.child,
   });
 
   @override
@@ -130,7 +132,21 @@ class _SCommInlineVideoState extends State<SCommInlineVideo> {
         },
       );
     }
-    final idle = widget.idle(_play);
+    if (!PlatformInfos.supportsVideoPlayer) return widget.child;
+    final idle = Stack(
+      children: [
+        widget.child,
+        Positioned.fill(
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _play,
+            ),
+          ),
+        ),
+      ],
+    );
     if (!_loading) return idle;
     return Stack(
       alignment: Alignment.center,
@@ -148,4 +164,10 @@ class _SCommInlineVideoState extends State<SCommInlineVideo> {
       ],
     );
   }
+}
+
+extension SCommInlineVideoExtension on Widget {
+  /// See [SCommInlineVideo].
+  Widget sCommInlineVideo(Event event, double width, double height) =>
+      SCommInlineVideo(event: event, width: width, height: height, child: this);
 }

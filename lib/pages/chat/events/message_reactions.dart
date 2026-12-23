@@ -8,6 +8,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/reactions_dialog.dart';
+import 'package:fluffychat/s_comm/reactor_stack.dart';
 import 'package:fluffychat/s_comm/reactors_tooltip.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -74,51 +75,40 @@ class MessageReactions extends StatelessWidget {
         alignment: ownMessage ? WrapAlignment.end : WrapAlignment.start,
         children: [
           ...reactionList.map(
-            (r) =>
-                _Reaction(
-                  reactionKey: r.key,
-                  count: r.count,
-                  reactors: r.reactors ?? const [],
-                  reacted: r.reacted,
-                  sending: r.sending,
-                  onTap: () {
-                    if (r.reacted) {
-                      final evt = allReactionEvents.firstWhereOrNull(
-                        (e) =>
-                            e.senderId == e.room.client.userID &&
-                            e.content.tryGetMap('m.relates_to')?['key'] ==
-                                r.key,
-                      );
-                      if (evt != null) {
-                        if (evt.status.isSending) return;
-                        showFutureLoadingDialog(
-                          context: context,
-                          future: evt.status.isSent
-                              ? evt.redactEvent
-                              : evt.cancelSend,
-                        );
-                      }
-                    } else {
-                      event.room.sendReaction(event.eventId, r.key);
-                    }
-                  },
-                  // s-comm: everyone, a tab per emoji (like Discord).
-                  onLongPress: () => showSCommReactionsDialog(
-                    context,
-                    event,
-                    timeline,
-                    initialKey: r.key,
-                  ),
-                ).withSCommReactors(
-                  r.key,
-                  r.reactors,
-                  onShowAll: () => showSCommReactionsDialog(
-                    context,
-                    event,
-                    timeline,
-                    initialKey: r.key,
-                  ),
-                ),
+            (r) => _Reaction(
+              reactionKey: r.key,
+              count: r.count,
+              reactors: r.reactors ?? const [], // s-comm
+              reacted: r.reacted,
+              sending: r.sending,
+              onTap: () {
+                if (r.reacted) {
+                  final evt = allReactionEvents.firstWhereOrNull(
+                    (e) =>
+                        e.senderId == e.room.client.userID &&
+                        e.content.tryGetMap('m.relates_to')?['key'] == r.key,
+                  );
+                  if (evt != null) {
+                    if (evt.status.isSending) return;
+                    showFutureLoadingDialog(
+                      context: context,
+                      future: evt.status.isSent
+                          ? evt.redactEvent
+                          : evt.cancelSend,
+                    );
+                  }
+                } else {
+                  event.room.sendReaction(event.eventId, r.key);
+                }
+              },
+              // s-comm: everyone, a tab per emoji (like Discord).
+              onLongPress: () => showSCommReactionsDialog(
+                context,
+                event,
+                timeline,
+                initialKey: r.key,
+              ),
+            ).withSCommReactors(r.key, r.reactors, event, timeline),
           ),
         ],
       ),
@@ -129,7 +119,7 @@ class MessageReactions extends StatelessWidget {
 class _Reaction extends StatelessWidget {
   final String reactionKey;
   final int count;
-  final List<User> reactors;
+  final List<User> reactors; // s-comm
   final bool? reacted;
   final bool sending;
   final void Function()? onTap;
@@ -193,13 +183,10 @@ class _Reaction extends StatelessWidget {
             if (count > 1 || SCommSettings.reactionAvatars.value)
               Text(count.toString(), style: textStyle),
             if (SCommSettings.reactionAvatars.value && reactors.isNotEmpty)
-              Padding(
-                padding: EdgeInsets.only(left: 2 * scale),
-                child: _ReactorStack(
-                  reactors: reactors,
-                  size: 18 * scale,
-                  ring: theme.colorScheme.secondaryContainer,
-                ),
+              SCommReactorStack(
+                reactors: reactors,
+                size: 18 * scale,
+                ring: theme.colorScheme.secondaryContainer,
               ),
           ],
         ),
@@ -208,83 +195,6 @@ class _Reaction extends StatelessWidget {
     return sending
         ? Tooltip(message: L10n.of(context).sending, child: reaction)
         : reaction;
-  }
-}
-
-/// Up to 5 overlapping pictures of who reacted: 5 people, or 4 and "+N".
-class _ReactorStack extends StatelessWidget {
-  final List<User> reactors;
-  final double size;
-  final Color ring;
-
-  const _ReactorStack({
-    required this.reactors,
-    required this.size,
-    required this.ring,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const maxSlots = 5;
-    final shown = reactors.length <= maxSlots
-        ? reactors
-        : reactors.take(maxSlots - 1).toList();
-    final more = reactors.length - shown.length;
-    final slots = shown.length + (more > 0 ? 1 : 0);
-    final step = size * 0.7;
-    final theme = Theme.of(context);
-    Widget ringed(Widget child) => Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: ring),
-      padding: const EdgeInsets.all(1),
-      child: child,
-    );
-    return SizedBox(
-      width: step * (slots - 1) + size,
-      height: size,
-      child: Stack(
-        children: [
-          for (final (i, user) in shown.indexed)
-            Positioned(
-              left: step * i,
-              child: ringed(
-                Avatar(
-                  mxContent: user.avatarUrl,
-                  name: user.calcDisplayname(),
-                  size: size - 2,
-                  borderRadius: BorderRadius.circular(size),
-                ),
-              ),
-            ),
-          if (more > 0)
-            Positioned(
-              left: step * shown.length,
-              child: ringed(
-                Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: theme.colorScheme.surfaceContainerHighest,
-                  ),
-                  alignment: Alignment.center,
-                  child: FittedBox(
-                    child: Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: Text(
-                        '+$more',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
   }
 }
 

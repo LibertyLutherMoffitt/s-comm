@@ -581,22 +581,17 @@ class Message extends StatelessWidget {
                                                   );
                                                 },
                                               ),
-                                            // s-comm: forwarded messages
-                                            // say so, like Discord.
-                                            SCommForwardedFrame(
-                                              event: displayEvent,
+                                            MessageContent(
+                                              displayEvent,
                                               textColor: textColor,
-                                              child: MessageContent(
-                                                displayEvent,
-                                                textColor: textColor,
-                                                linkColor: linkColor,
-                                                onInfoTab: onInfoTab,
-                                                borderRadius: borderRadius,
-                                                timeline: timeline,
-                                                selected: selected,
-                                                bigEmojis: bigEmojis,
-                                              ),
-                                            ),
+                                              linkColor: linkColor,
+                                              onInfoTab: onInfoTab,
+                                              borderRadius: borderRadius,
+                                              timeline: timeline,
+                                              selected: selected,
+                                              bigEmojis: bigEmojis,
+                                              // s-comm: forwards say so.
+                                            ).sCommForwarded(textColor),
                                           ],
                                         ),
                                       ),
@@ -672,30 +667,27 @@ class Message extends StatelessWidget {
                                   ),
                                 ],
                                 if (event.status == EventStatus.sending) ...[
-                                  // s-comm: a file's progress words only
-                                  // with the setting; the spinner is enough.
-                                  if (event.fileSendingStatus == null ||
-                                      SCommSettings.fileSendingText.value) ...[
-                                    Text(
-                                      switch (event.fileSendingStatus) {
-                                        null => L10n.of(context).sending,
-                                        FileSendingStatus.generatingThumbnail =>
-                                          L10n.of(context).generatingThumbnail,
-                                        FileSendingStatus.encrypting => L10n.of(
-                                          context,
-                                        ).encrypting,
-                                        FileSendingStatus.uploading => L10n.of(
-                                          context,
-                                        ).uploading,
-                                      },
-                                      style: TextStyle(
-                                        color: eventStateTextColor,
-                                        fontSize: 11,
-                                        shadows: wallpaperTextShadow,
-                                      ),
+                                  Text(
+                                    switch (event.fileSendingStatus) {
+                                      null => L10n.of(context).sending,
+                                      FileSendingStatus.generatingThumbnail =>
+                                        L10n.of(context).generatingThumbnail,
+                                      FileSendingStatus.encrypting => L10n.of(
+                                        context,
+                                      ).encrypting,
+                                      FileSendingStatus.uploading => L10n.of(
+                                        context,
+                                      ).uploading,
+                                    },
+                                    style: TextStyle(
+                                      color: eventStateTextColor,
+                                      fontSize: 11,
+                                      shadows: wallpaperTextShadow,
                                     ),
-                                    Text(' ', style: TextStyle(fontSize: 11)),
-                                  ],
+                                    // s-comm: only with the setting; the
+                                    // spinner is enough.
+                                  ).sCommFileProgressText(event),
+                                  Text(' ', style: TextStyle(fontSize: 11)),
                                   SizedBox.square(
                                     dimension: 11,
                                     child: CircularProgressIndicator(

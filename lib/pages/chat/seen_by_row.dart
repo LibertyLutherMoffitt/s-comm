@@ -60,40 +60,37 @@ class SeenByRow extends StatelessWidget {
               left: 8,
               right: 8,
             ),
-            // s-comm: hover for the names, click for everyone.
-            child: SCommSeenByTap(
-              users: seenByUsers,
-              child: Wrap(
-                spacing: 4,
-                children: [
-                  ...(seenByUsers.length > maxAvatars
-                          ? seenByUsers.sublist(0, maxAvatars)
-                          : seenByUsers)
-                      .map(
-                        (user) => Avatar(
-                          mxContent: user.avatarUrl,
-                          name: user.calcDisplayname(),
-                          size: 16,
-                        ),
+            child: Wrap(
+              spacing: 4,
+              children: [
+                ...(seenByUsers.length > maxAvatars
+                        ? seenByUsers.sublist(0, maxAvatars)
+                        : seenByUsers)
+                    .map(
+                      (user) => Avatar(
+                        mxContent: user.avatarUrl,
+                        name: user.calcDisplayname(),
+                        size: 16,
                       ),
-                  if (seenByUsers.length > maxAvatars)
-                    SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: Material(
-                        color: theme.colorScheme.surface,
-                        borderRadius: BorderRadius.circular(32),
-                        child: Center(
-                          child: Text(
-                            '+${seenByUsers.length - maxAvatars}',
-                            style: const TextStyle(fontSize: 9),
-                          ),
+                    ),
+                if (seenByUsers.length > maxAvatars)
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: Material(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(32),
+                      child: Center(
+                        child: Text(
+                          '+${seenByUsers.length - maxAvatars}',
+                          style: const TextStyle(fontSize: 9),
                         ),
                       ),
                     ),
-                ],
-              ),
-            ),
+                  ),
+              ],
+              // s-comm: hover for the names, click for everyone.
+            ).sCommSeenByTap(seenByUsers),
           ),
         );
       },

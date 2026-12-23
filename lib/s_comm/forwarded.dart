@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/pages/chat/events/message_content.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -133,4 +134,10 @@ class SCommForwardedFrame extends StatelessWidget {
       ],
     );
   }
+}
+
+extension SCommForwardedExtension on MessageContent {
+  /// See [SCommForwardedFrame].
+  Widget sCommForwarded(Color textColor) =>
+      SCommForwardedFrame(event: event, textColor: textColor, child: this);
 }

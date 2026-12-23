@@ -20,49 +20,47 @@ class MxcImageViewer extends StatelessWidget {
       backgroundColor: Colors.black.withAlpha(200),
       foregroundColor: Colors.white,
     );
-    // s-comm: Android's back button closes the viewer.
-    return SCommBackCloses(
-      child: GestureDetector(
-        onTap: () => Navigator.of(context).pop(),
-        child: Scaffold(
-          backgroundColor: Colors.black.withAlpha(128),
-          extendBodyBehindAppBar: true,
-          appBar: AppBar(
-            elevation: 0,
-            leading: IconButton(
-              style: iconButtonStyle,
-              icon: const Icon(Icons.close),
-              onPressed: Navigator.of(context).pop,
-              color: Colors.white,
-              tooltip: L10n.of(context).close,
-            ),
-            backgroundColor: Colors.transparent,
+    return GestureDetector(
+      onTap: () => Navigator.of(context).pop(),
+      child: Scaffold(
+        backgroundColor: Colors.black.withAlpha(128),
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          elevation: 0,
+          leading: IconButton(
+            style: iconButtonStyle,
+            icon: const Icon(Icons.close),
+            onPressed: Navigator.of(context).pop,
+            color: Colors.white,
+            tooltip: L10n.of(context).close,
           ),
-          body: InteractiveViewer(
-            minScale: 1.0,
-            maxScale: 10.0,
-            onInteractionEnd: (endDetails) {
-              if (endDetails.velocity.pixelsPerSecond.dy >
-                  MediaQuery.sizeOf(context).height * 1.5) {
-                Navigator.of(context, rootNavigator: false).pop();
-              }
-            },
-            child: Center(
-              child: GestureDetector(
-                // Ignore taps to not go back here:
-                onTap: () {},
-                child: MxcImage(
-                  key: ValueKey(mxContent.toString()),
-                  uri: mxContent,
-                  fit: BoxFit.contain,
-                  isThumbnail: false,
-                  animated: true,
-                ),
+          backgroundColor: Colors.transparent,
+        ),
+        body: InteractiveViewer(
+          minScale: 1.0,
+          maxScale: 10.0,
+          onInteractionEnd: (endDetails) {
+            if (endDetails.velocity.pixelsPerSecond.dy >
+                MediaQuery.sizeOf(context).height * 1.5) {
+              Navigator.of(context, rootNavigator: false).pop();
+            }
+          },
+          child: Center(
+            child: GestureDetector(
+              // Ignore taps to not go back here:
+              onTap: () {},
+              child: MxcImage(
+                key: ValueKey(mxContent.toString()),
+                uri: mxContent,
+                fit: BoxFit.contain,
+                isThumbnail: false,
+                animated: true,
               ),
             ),
           ),
         ),
       ),
-    );
+      // s-comm: Android's back button closes the viewer.
+    ).sCommBackCloses();
   }
 }

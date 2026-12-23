@@ -234,3 +234,8 @@ class _SCommViewerImageState extends State<SCommViewerImage>
 }
 
 enum _ImageAction { download, share, forward, zoom }
+
+extension SCommBackClosesExtension on Widget {
+  /// See [SCommBackCloses].
+  Widget sCommBackCloses() => SCommBackCloses(child: this);
+}
