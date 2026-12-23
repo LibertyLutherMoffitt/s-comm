@@ -2,15 +2,19 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Swaps FluffyChat's name for ours in a translated string, so we don't
-/// have to edit upstream's translations.
-String brand(String text) =>
-    text.replaceAll('FluffyChat', AppSettings.applicationName.value);
+/// Swaps FluffyChat's name and website for ours in a translated string, so we
+/// don't have to edit upstream's translations. The website becomes our
+/// releases page, as the strings that mention it say to install the app there.
+String brand(String text) => text
+    .replaceAll('https://fluffychat.im', AppConfig.changelogUrl)
+    .replaceAll('fluffychat.im', AppConfig.changelogUrl)
+    .replaceAll('FluffyChat', AppSettings.applicationName.value);
 
 /// The ws42 watermelon picture behind Element Web's login on ws42.top.
 const sCommLoginBackground = DecorationImage(

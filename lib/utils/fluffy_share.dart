@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/branding.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,9 +45,13 @@ abstract class FluffyShare {
     final ownProfile = await client.fetchOwnProfile();
     if (!context.mounted) return;
     await FluffyShare.share(
-      l10n.inviteText(
-        ownProfile.displayName ?? client.userID!,
-        'https://matrix.to/#/${client.userID}?client=im.fluffychat',
+      // s-comm: our name and download page, and no client hint, as matrix.to
+      // doesn't know s-comm.
+      brand(
+        l10n.inviteText(
+          ownProfile.displayName ?? client.userID!,
+          'https://matrix.to/#/${client.userID}',
+        ),
       ),
       context,
     );
