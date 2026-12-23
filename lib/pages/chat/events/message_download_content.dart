@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/pages/chat/events/file_send_status_indicator.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/file_description.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
@@ -109,6 +110,8 @@ class MessageDownloadContent extends StatelessWidget {
               ),
               options: const LinkifyOptions(humanize: false),
               linkStyle: TextStyle(
+                // s-comm: Latin letters, as runes hide capitals.
+                fontFamily: SCommLook.exactFont,
                 color: linkColor,
                 fontSize: AppConfig.messageFontSize,
                 decoration: TextDecoration.underline,

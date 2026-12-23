@@ -136,7 +136,12 @@ abstract class FluffyThemes {
           foregroundColor: colorScheme.onSecondaryContainer,
           elevation: 0,
           padding: const EdgeInsets.all(16),
-          textStyle: const TextStyle(fontSize: 16),
+          // s-comm: this style doesn't inherit the theme's font.
+          textStyle: TextStyle(
+            fontSize: 16,
+            fontFamily: SCommLook.fontFamily,
+            fontFamilyFallback: SCommLook.fontFamilyFallback,
+          ),
         ),
       ),
     );

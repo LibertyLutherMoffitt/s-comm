@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/fluffy_share.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
@@ -192,7 +193,11 @@ class PublicRoomDialog extends StatelessWidget {
                                             TextSpan(text: roomLink),
                                           ],
                                           style: theme.textTheme.bodyMedium
-                                              ?.copyWith(fontSize: 10),
+                                              ?.copyWith(
+                                                fontSize:
+                                                    10, // s-comm: Latin letters, as runes hide capitals.
+                                                fontFamily: SCommLook.exactFont,
+                                              ),
                                         ),
                                         maxLines: 1,
                                         textAlign: TextAlign.center,
@@ -233,6 +238,8 @@ class PublicRoomDialog extends StatelessWidget {
                               color: theme.colorScheme.onSurface,
                             ),
                             linkStyle: TextStyle(
+                              // s-comm: Latin letters, as runes hide capitals.
+                              fontFamily: SCommLook.exactFont,
                               color: theme.colorScheme.primary,
                               decoration: TextDecoration.underline,
                               decorationColor: theme.colorScheme.primary,

@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
+import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -183,18 +184,28 @@ abstract class SCommLook {
   static SCommFont get font =>
       _enum(SCommFont.values, SCommSettings.font.value, SCommFont.system);
 
-  static String? get textFontFamily => switch (font) {
+  /// The font to draw with: the chosen one, unless peeking behind the runes.
+  static SCommFont get _shownFont =>
+      font == SCommFont.runic && SCommPeek.active ? SCommFont.system : font;
+
+  /// Whether text shows as runes right now.
+  static bool get showsRunes => _shownFont == SCommFont.runic;
+
+  static String? get textFontFamily => switch (_shownFont) {
     SCommFont.system => SCommSystemFont.family,
     SCommFont.jetBrainsMono => SCommFonts.jetBrainsMono,
     SCommFont.runic => SCommFonts.runic,
   };
 
-  /// For keys, passwords and the way back out of the runes: runes have no
-  /// upper and lower case, so these stay in Latin letters. Null with any
-  /// other font.
-  static TextStyle? get exactText => font == SCommFont.runic
-      ? const TextStyle(fontFamily: SCommFonts.jetBrainsMono)
-      : null;
+  /// For links, addresses, code, keys, passwords and the way back out of the
+  /// runes: runes have no upper and lower case, so these stay in Latin
+  /// letters. Null with any other font. Doesn't depend on peeking, so these
+  /// don't change while the rest does.
+  static String? get exactFont =>
+      font == SCommFont.runic ? SCommFonts.jetBrainsMono : null;
+
+  static TextStyle? get exactText =>
+      exactFont == null ? null : TextStyle(fontFamily: exactFont);
 
   /// Colour emoji first where we bring them, then the text font.
   static String? get fontFamily =>
@@ -364,6 +375,7 @@ abstract class SCommLook {
     LookPreset preset, {
     required Future<void> Function(Color? color) setPrimaryColor,
   }) async {
+    SCommPeek.reset();
     await SCommSettings.themePreset.setItem(preset.id);
     await setPrimaryColor(preset.primary);
     await SCommSettings.backgroundColor.setItem(
@@ -422,4 +434,32 @@ class _HexagonBorder extends OutlinedBorder {
   @override
   _HexagonBorder copyWith({BorderSide? side}) =>
       _HexagonBorder(side: side ?? this.side);
+}
+
+extension SCommLatinLetters on Widget {
+  /// For dialogs that ask to confirm something: Latin letters in the system
+  /// font instead of runes.
+  Widget withLatinLetters() => Builder(
+    builder: (context) {
+      if (!SCommLook.showsRunes) return this;
+      final theme = Theme.of(context);
+      final system =
+          SCommSystemFont.family ??
+          Typography.material2021(
+            platform: theme.platform,
+          ).white.bodyMedium?.fontFamily;
+      final emoji = SCommFonts.emojiLoaded;
+      final family = emoji ? SCommFonts.emojiFamily : system;
+      final fallback = [if (emoji && system != null) system];
+      return Theme(
+        data: theme.copyWith(
+          textTheme: theme.textTheme.apply(
+            fontFamily: family,
+            fontFamilyFallback: fallback,
+          ),
+        ),
+        child: this,
+      );
+    },
+  );
 }

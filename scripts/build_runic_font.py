@@ -30,6 +30,32 @@ RUNES = {
 }
 
 
+# V and Y are the F and U runes with a dot, too small to see in running text.
+# As (first point of the dot, new centre or None to stay, scale).
+DOTS = {"ᚡ": (0, (440, 100), 1.9), "ᚤ": (16, None, 1.7)}
+# Room after each rune, in thousandths of the font size.
+SPACING = 30
+
+
+def enlarge_dots(font: TTFont, glyphs: dict[int, str]) -> None:
+    for rune, (start, centre, scale) in DOTS.items():
+        glyph = font["glyf"][glyphs[ord(rune)]]
+        dot = range(start, start + 12)
+        assert dot[-1] in glyph.endPtsOfContours
+        xs, ys = zip(*(glyph.coordinates[i] for i in dot))
+        old = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        new = centre or old
+        for i in dot:
+            x, y = glyph.coordinates[i]
+            glyph.coordinates[i] = (
+                round(new[0] + (x - old[0]) * scale),
+                round(new[1] + (y - old[1]) * scale),
+            )
+        # The hinting program was made for the old outline.
+        glyph.removeHinting()
+        glyph.recalcBounds(font["glyf"])
+
+
 def rune_for(char: str) -> str | None:
     lower = "i" if char == "İ" else char.lower()
     return RUNES.get(lower) or RUNES.get(unicodedata.normalize("NFD", lower)[0])
@@ -65,6 +91,10 @@ def main(source: str, output: str) -> None:
         f"feature ccmp {{ sub {t} {h} by {thorn}; }} ccmp;",
         tables=["GSUB"],
     )
+    enlarge_dots(font, glyphs)
+    for name in {*remap.values(), thorn}:
+        width, bearing = font["hmtx"][name]
+        font["hmtx"][name] = width + SPACING, bearing
     # Its own name, so it is never mistaken for the original.
     for record in font["name"].names:
         text = record.toUnicode()

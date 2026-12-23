@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/fluffy_share.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
@@ -142,6 +143,8 @@ class UserDialog extends StatelessWidget {
                                     ],
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       fontSize: 10,
+                                      // s-comm: Latin letters, as runes hide capitals.
+                                      fontFamily: SCommLook.exactFont,
                                     ),
                                   ),
                                   maxLines: 1,
@@ -181,6 +184,8 @@ class UserDialog extends StatelessWidget {
                         options: const LinkifyOptions(humanize: false),
                         style: TextStyle(color: theme.colorScheme.onSurface),
                         linkStyle: TextStyle(
+                          // s-comm: Latin letters, as runes hide capitals.
+                          fontFamily: SCommLook.exactFont,
                           color: theme.colorScheme.primary,
                           decoration: TextDecoration.underline,
                           decorationColor: theme.colorScheme.primary,

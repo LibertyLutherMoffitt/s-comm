@@ -6,6 +6,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/look/color_picker.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
@@ -134,7 +135,10 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
             SCommFont.runic => 'Runic',
           },
           SCommSettings.font,
-          () => setState(() {}),
+          () {
+            SCommPeek.reset();
+            setState(() {});
+          },
           // The runes come with a preset, the other fonts don't.
           partOfPreset: SCommLook.font == SCommFont.runic,
           labelStyle: SCommLook.exactText,

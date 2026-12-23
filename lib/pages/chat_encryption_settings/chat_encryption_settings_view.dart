@@ -135,6 +135,8 @@ class ChatEncryptionSettingsView extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: .ellipsis,
                                       style: TextStyle(
+                                        // s-comm: Latin letters, as runes hide capitals.
+                                        fontFamily: SCommLook.exactFont,
                                         fontStyle: FontStyle.italic,
                                       ),
                                     ),

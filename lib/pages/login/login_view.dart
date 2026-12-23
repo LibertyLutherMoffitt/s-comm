@@ -33,7 +33,11 @@ class LoginView extends StatelessWidget {
         leading: controller.loading ? null : const Center(child: BackButton()),
         automaticallyImplyLeading: !controller.loading,
         titleSpacing: !controller.loading ? 0 : null,
-        title: Text(title),
+        // s-comm: Latin letters, as runes hide capitals.
+        title: Text(
+          title,
+          style: homeserver == null ? null : SCommLook.exactText,
+        ),
       ),
       body: Builder(
         builder: (context) {
@@ -59,6 +63,8 @@ class LoginView extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 24.0),
                   child: TextField(
                     readOnly: controller.loading,
+                    // s-comm: Latin letters, as runes hide capitals.
+                    style: SCommLook.exactText,
                     autocorrect: false,
                     autofocus: true,
                     onChanged: controller.checkWellKnownWithCoolDown,

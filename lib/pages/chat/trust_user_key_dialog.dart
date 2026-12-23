@@ -140,7 +140,7 @@ Future<bool> showTrustUserInRoomDialog(BuildContext context, Room room) async {
           child: Text(l10n.cancel),
         ),
       ],
-    ),
+    ).withLatinLetters(),
   );
 
   if (action == null) return false;

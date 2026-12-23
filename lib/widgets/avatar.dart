@@ -121,7 +121,7 @@ class Avatar extends StatelessWidget {
                         fallbackLetters,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontFamily: SCommLook.font == SCommFont.runic
+                          fontFamily: SCommLook.showsRunes
                               ? SCommFonts.runic
                               : 'RobotoMono',
                           color:
