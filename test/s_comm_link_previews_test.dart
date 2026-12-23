@@ -2,10 +2,21 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:convert';
+
 import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('reads a picture\'s size', (tester) async {
+    // A 3x2 PNG.
+    final png = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR4nGP8zwAFTDAGAwATKQED8NgHhAAAAABJRU5ErkJggg==',
+    );
+    final size = await tester.runAsync(() => sCommPictureSize(png));
+    expect(size, (3, 2));
+  });
+
   test('links worth a preview', () {
     expect(
       SCommLinkPreviews.linksIn(

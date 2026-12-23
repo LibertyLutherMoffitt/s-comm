@@ -6,7 +6,6 @@ import 'dart:typed_data';
 
 import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
-import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -85,15 +84,9 @@ class _Card extends StatelessWidget {
               'www.youtube.com',
               'youtube.com',
             }.contains(uri.host));
-    final width = preview['og:image:width'];
-    final height = preview['og:image:height'];
-    final wide =
-        isVideo ||
-        width is! int ||
-        height is! int ||
-        height == 0 ||
-        width / height >= 1.3;
-    final image = _PreviewImage.from(preview, room);
+    final hintWidth = preview['og:image:width'];
+    final hintHeight = preview['og:image:height'];
+    final picture = _PreviewPicture.of(preview, room);
 
     final text = Column(
       mainAxisSize: MainAxisSize.min,
@@ -128,7 +121,7 @@ class _Card extends StatelessWidget {
       ],
     );
 
-    return ConstrainedBox(
+    Widget card(Widget child) => ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 400),
       child: Material(
         color: textColor.withAlpha(18),
@@ -143,136 +136,163 @@ class _Card extends StatelessWidget {
               border: Border(left: BorderSide(color: linkColor, width: 3)),
             ),
             padding: const EdgeInsets.all(10),
-            child: image == null
-                ? text
-                : wide
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 8,
-                    children: [
-                      text,
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: AspectRatio(
-                          aspectRatio:
-                              width is int && height is int && height > 0
-                              ? (width / height).clamp(1.0, 2.0)
-                              : 16 / 9,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              image,
-                              if (isVideo)
-                                const Center(
-                                  child: CircleAvatar(
-                                    radius: 24,
-                                    backgroundColor: Colors.black54,
-                                    child: Icon(
-                                      Icons.play_arrow,
-                                      color: Colors.white,
-                                      size: 32,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 10,
-                    children: [
-                      Expanded(child: text),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: SizedBox(width: 72, height: 72, child: image),
-                      ),
-                    ],
-                  ),
+            child: child,
           ),
         ),
       ),
     );
+
+    if (picture == null) return card(text);
+
+    return FutureBuilder<_Loaded?>(
+      future: picture.load(),
+      builder: (context, snapshot) {
+        final loaded = snapshot.data;
+        final done = snapshot.connectionState == ConnectionState.done;
+        if (done && loaded == null) return card(text);
+        // The picture's real size, else what the sender said, else 16:9.
+        final w = loaded?.width ?? (hintWidth is int ? hintWidth : null);
+        final h = loaded?.height ?? (hintHeight is int ? hintHeight : null);
+        final known = w != null && h != null && w > 0 && h > 0;
+        // A logo or icon goes small beside the text; a real picture (a
+        // comic, a photo, a video's frame) goes big under it.
+        final small = !isVideo && known && (w < 300 || h < 150);
+        final image = loaded == null
+            ? Container(color: Colors.black12)
+            : Image.memory(
+                loaded.bytes,
+                fit: small ? BoxFit.cover : BoxFit.contain,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => Container(color: Colors.black12),
+              );
+        if (small) {
+          return card(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 10,
+              children: [
+                Expanded(child: text),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(width: 72, height: 72, child: image),
+                ),
+              ],
+            ),
+          );
+        }
+        // Show the whole picture: its own shape, as tall as 420 px (a long
+        // comic is scaled down to fit rather than cropped).
+        final aspect = known ? w / h : 16 / 9;
+        return card(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              text,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: AspectRatio(
+                  aspectRatio: aspect.clamp(0.25, 4.0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        image,
+                        if (isVideo)
+                          const Center(
+                            child: CircleAvatar(
+                              radius: 24,
+                              backgroundColor: Colors.black54,
+                              child: Icon(
+                                Icons.play_arrow,
+                                color: Colors.white,
+                                size: 32,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 
-/// A preview's picture: from the homeserver as it is, or downloaded and
-/// decrypted (`beeper:image:encryption`).
-class _PreviewImage extends StatelessWidget {
+class _Loaded {
+  final Uint8List bytes;
+  final int width;
+  final int height;
+
+  const _Loaded(this.bytes, this.width, this.height);
+}
+
+/// A preview's picture, from the homeserver: as it is, or downloaded and
+/// decrypted (`beeper:image:encryption`). Its size is read from the
+/// picture itself, so a comic shows in its own shape even when the sender
+/// didn't say how big it is.
+class _PreviewPicture {
   final Uri? plain;
   final Map<String, Object?>? encrypted;
   final Room room;
 
-  const _PreviewImage({this.plain, this.encrypted, required this.room});
+  const _PreviewPicture({this.plain, this.encrypted, required this.room});
 
-  static Widget? from(Map<String, Object?> preview, Room room) {
+  static _PreviewPicture? of(Map<String, Object?> preview, Room room) {
     final enc = preview['beeper:image:encryption'];
     if (enc is Map<String, Object?> && enc['url'] is String) {
-      return _PreviewImage(encrypted: enc, room: room);
+      return _PreviewPicture(encrypted: enc, room: room);
     }
     final url = preview['og:image'];
     if (url is String && url.startsWith('mxc://')) {
-      return _PreviewImage(plain: Uri.parse(url), room: room);
+      return _PreviewPicture(plain: Uri.parse(url), room: room);
     }
     return null;
   }
 
-  static final Map<String, Future<Uint8List?>> _cache = {};
+  static final Map<String, Future<_Loaded?>> _cache = {};
 
-  Future<Uint8List?> _decrypted(Map<String, Object?> enc) =>
-      _cache[enc['url'] as String] ??= () async {
-        try {
-          final client = room.client;
-          final mxc = Uri.parse(enc['url'] as String);
-          final uri = await mxc.getDownloadUri(client);
-          final response = await client.httpClient.get(
-            uri,
-            headers: {'authorization': 'Bearer ${client.accessToken}'},
-          );
-          if (response.statusCode >= 400) return null;
+  Future<_Loaded?> load() {
+    final url = plain?.toString() ?? encrypted!['url'] as String;
+    return _cache[url] ??= () async {
+      try {
+        final client = room.client;
+        final mxc = Uri.parse(url);
+        final uri = await mxc.getDownloadUri(client);
+        final response = await client.httpClient.get(
+          uri,
+          headers: {'authorization': 'Bearer ${client.accessToken}'},
+        );
+        if (response.statusCode >= 400) return null;
+        Uint8List? bytes = response.bodyBytes;
+        final enc = encrypted;
+        if (enc != null) {
           final key = enc['key'];
           final hashes = enc['hashes'];
           if (key is! Map || hashes is! Map) return null;
-          return await client.nativeImplementations.decryptFile(
+          bytes = await client.nativeImplementations.decryptFile(
             EncryptedFile(
-              data: response.bodyBytes,
+              data: bytes,
               k: key['k'] as String,
               iv: enc['iv'] as String,
               sha256: hashes['sha256'] as String,
             ),
           );
-        } catch (e) {
-          Logs().w('s-comm: link preview picture', e);
-          return null;
         }
-      }();
-
-  @override
-  Widget build(BuildContext context) {
-    final plain = this.plain;
-    if (plain != null) {
-      return MxcImage(
-        uri: plain,
-        fit: BoxFit.cover,
-        isThumbnail: false,
-        animated: false,
-      );
-    }
-    final placeholder = Container(color: Colors.black12);
-    return FutureBuilder<Uint8List?>(
-      future: _decrypted(encrypted!),
-      builder: (context, snapshot) {
-        final bytes = snapshot.data;
-        if (bytes == null) return placeholder;
-        return Image.memory(
-          bytes,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => placeholder,
-        );
-      },
-    );
+        if (bytes == null) return null;
+        final size = await sCommPictureSize(bytes);
+        if (size == null) return null;
+        return _Loaded(bytes, size.$1, size.$2);
+      } catch (e) {
+        Logs().w('s-comm: link preview picture', e);
+        return null;
+      }
+    }();
   }
 }

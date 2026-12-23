@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:flutter/foundation.dart';
@@ -228,12 +229,13 @@ abstract class SCommLinkPreviews {
       if (bytes != null && type != null && type.startsWith('image/')) {
         preview['og:image:type'] = type;
         preview['matrix:image:size'] = bytes.length;
-        if (page.imageWidth != null) {
-          preview['og:image:width'] = page.imageWidth;
-        }
-        if (page.imageHeight != null) {
-          preview['og:image:height'] = page.imageHeight;
-        }
+        // The picture's own size (pages often don't say), so other
+        // clients can show it in its own shape.
+        final size = await sCommPictureSize(bytes);
+        final width = size?.$1 ?? page.imageWidth;
+        final height = size?.$2 ?? page.imageHeight;
+        if (width != null) preview['og:image:width'] = width;
+        if (height != null) preview['og:image:height'] = height;
         if (room.encrypted) {
           final encrypted = await encryptFile(bytes);
           final mxc = await client.uploadContent(
@@ -557,4 +559,18 @@ class _Page {
 
 extension<T> on T {
   R let<R>(R Function(T) f) => f(this);
+}
+
+/// A picture's width and height, read without decoding the whole picture.
+Future<(int, int)?> sCommPictureSize(Uint8List bytes) async {
+  try {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    final descriptor = await ui.ImageDescriptor.encoded(buffer);
+    final size = (descriptor.width, descriptor.height);
+    descriptor.dispose();
+    buffer.dispose();
+    return size;
+  } catch (_) {
+    return null;
+  }
 }
