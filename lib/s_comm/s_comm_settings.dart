@@ -145,6 +145,13 @@ abstract class SCommSettings {
     false,
   );
 
+  /// Whether the send dialog's Compress switch starts on. Off sends
+  /// pictures as they are, like Element.
+  static const compressPictures = SCommSetting<bool>(
+    '$_p.chat.compress_pictures',
+    false,
+  );
+
   /// Spell checking in the message field (web and desktop), like iamb's.
   static const spellCheck = SCommSetting<bool>('$_p.spell.enabled', true);
 

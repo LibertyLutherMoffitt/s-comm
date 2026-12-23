@@ -91,6 +91,15 @@ class SettingsChatView extends StatelessWidget {
                     'Words like "Generating thumbnail" under a file you send. '
                     'Off: just the small spinner.',
               ),
+              // s-comm: whether pictures are shrunk before sending.
+              const SCommSwitchListTile(
+                setting: SCommSettings.compressPictures,
+                title: 'Compress pictures by default',
+                subtitle:
+                    'Shrinks pictures to 1600 px before sending. Off: '
+                    'pictures go as they are. You can still switch it in '
+                    'the send dialog.',
+              ),
               SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).doubleTapToReact,
                 subtitle: L10n.of(context).doubleTapToReactDescription,
