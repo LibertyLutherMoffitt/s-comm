@@ -5,12 +5,14 @@
 import 'dart:convert';
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/game_cards/game_api.dart';
 import 'package:fluffychat/s_comm/game_cards/game_card.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -238,10 +240,10 @@ void main() {
 
     setUp(() {
       asked.clear();
-      SCommGameCard.fetch = (url) async {
-        asked.add(url);
+      GameApi.testClient = MockClient((request) async {
+        asked.add(request.url);
         return answer();
-      };
+      });
     });
 
     Future<void> show(WidgetTester tester, String text) => tester.pumpWidget(

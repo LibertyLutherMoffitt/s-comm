@@ -4,13 +4,15 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/s_comm/game_cards/game_api.dart';
+import 'package:fluffychat/s_comm/game_cards/game_board.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
+import 'package:fluffychat/s_comm/game_cards/game_play_sheet.dart';
+import 'package:fluffychat/s_comm/game_cards/game_seats.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
-import 'package:fluffychat/utils/custom_http_client.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -62,11 +64,6 @@ class SCommGameCard extends StatefulWidget {
   final GameLink link;
 
   const SCommGameCard(this.link, {super.key});
-
-  static final _client = CustomHttpClient.createHTTPClient();
-
-  @visibleForTesting
-  static Future<http.Response> Function(Uri url) fetch = _client.get;
 
   @override
   State<SCommGameCard> createState() => _SCommGameCardState();
@@ -129,9 +126,9 @@ class _SCommGameCardState extends State<SCommGameCard> {
     _loading = true;
     String? problem;
     try {
-      final response = await SCommGameCard.fetch(
-        url,
-      ).timeout(const Duration(seconds: 20));
+      final response = await GameApi.client
+          .get(url)
+          .timeout(const Duration(seconds: 20));
       if (!mounted) return;
       // The site says so in JSON. Any other 404 means it doesn't have this
       // kind of board (yet), not that the game is gone.
@@ -175,14 +172,28 @@ class _SCommGameCardState extends State<SCommGameCard> {
   static Duration _slower(Duration wait) =>
       wait * 2 > _slowest ? _slowest : wait * 2;
 
+  Future<void> _open() async {
+    if (!widget.link.kind.playsInApp) {
+      return UrlLauncher(context, widget.link.page.toString()).launchUrl();
+    }
+    await GamePlaySheet.open(context, widget.link);
+    if (!mounted) return;
+    // Show the moves made there.
+    _wait = _fastest;
+    await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final game = _game;
+    final seat = GameSeats.of(widget.link)?.index;
     final problem = _problem;
     final status = widget.link.state == null
         ? 'Open it to see the board'
+        : seat != null && seat == game?.turn
+        ? 'Your turn'
         : game?.status ?? (problem == null ? 'Loading…' : null);
 
     return Material(
@@ -213,10 +224,13 @@ class _SCommGameCardState extends State<SCommGameCard> {
               ],
             ),
             if (game != null) ...[
-              _Players(game),
+              GamePlayers(game, you: seat),
               // Shrinks to fit narrow bubbles.
               Center(
-                child: FittedBox(fit: BoxFit.scaleDown, child: _Board(game)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: GameBoardPreview(game),
+                ),
               ),
             ],
             Row(
@@ -246,10 +260,7 @@ class _SCommGameCardState extends State<SCommGameCard> {
                   ),
                 ),
                 FilledButton(
-                  onPressed: () => UrlLauncher(
-                    context,
-                    widget.link.page.toString(),
-                  ).launchUrl(),
+                  onPressed: _open,
                   child: Text(game?.finished ?? false ? 'Open' : 'Play'),
                 ),
               ],
@@ -259,184 +270,4 @@ class _SCommGameCardState extends State<SCommGameCard> {
       ),
     );
   }
-}
-
-/// A player's colour, in a shade that reads on the card.
-Color _playerColor(int player, ColorScheme colors) => HSLColor.fromAHSL(
-  1,
-  const [
-    190.0,
-    0.0,
-    85.0,
-    40.0,
-    265.0,
-    25.0,
-    155.0,
-    330.0,
-    215.0,
-    290.0,
-  ][player % 10],
-  0.75,
-  colors.brightness == Brightness.dark ? 0.65 : 0.38,
-).toColor();
-
-class _Players extends StatelessWidget {
-  final GameSnapshot game;
-
-  const _Players(this.game);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Wrap(
-      spacing: 12,
-      runSpacing: 4,
-      children: [
-        for (final (i, player) in game.players.indexed)
-          Text.rich(
-            TextSpan(
-              children: [
-                if (player.mark.isNotEmpty)
-                  TextSpan(
-                    text: '${player.mark} ',
-                    style: TextStyle(color: _playerColor(i, colors)),
-                  ),
-                TextSpan(text: player.name),
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.onSurface,
-              fontWeight: i == game.turn ? FontWeight.bold : null,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _Board extends StatelessWidget {
-  final GameSnapshot game;
-
-  const _Board(this.game);
-
-  static const _width = 276.0;
-  static const _gap = 12.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final columns = game.grids.fold(0, (sum, grid) => sum + grid.columns);
-    final cell = min(
-      32.0,
-      (_width - _gap * (game.grids.length - 1)) / columns,
-    ).floorToDouble();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: _gap,
-      children: [
-        for (final grid in game.grids)
-          Column(
-            children: [
-              CustomPaint(
-                size: Size(grid.columns * cell, grid.rows * cell),
-                painter: _GridPainter(
-                  grid,
-                  colors,
-                  theme.textTheme.bodyMedium?.fontFamily,
-                ),
-              ),
-              if (grid.label case final label?)
-                Text(
-                  label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
-class _GridPainter extends CustomPainter {
-  final GameGrid grid;
-  final ColorScheme colors;
-
-  final String? fontFamily;
-
-  const _GridPainter(this.grid, this.colors, this.fontFamily);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final side = size.width / grid.columns;
-    final line = Paint()
-      ..color = colors.outlineVariant
-      ..style = PaintingStyle.stroke;
-    for (var row = 0; row < grid.rows; row++) {
-      for (var column = 0; column < grid.columns; column++) {
-        final square = Rect.fromLTWH(column * side, row * side, side, side);
-        final cell = grid.cells[(column, row)];
-        if (cell?.fill case final fill?) {
-          canvas.drawRect(square, Paint()..color = Color(fill));
-        }
-        canvas.drawRect(square, line);
-        if (cell == null) continue;
-        if (cell.piece) {
-          canvas.drawCircle(
-            square.center,
-            side * 0.36,
-            Paint()..color = _playerColor(cell.player ?? 0, colors),
-          );
-        }
-        if (cell.mark.isNotEmpty) _mark(canvas, square, cell);
-      }
-    }
-  }
-
-  void _mark(Canvas canvas, Rect square, GameCell cell) {
-    final player = cell.player;
-    final color = cell.piece
-        ? colors.surface
-        : player == null
-        ? colors.onSurface
-        : _playerColor(player, colors);
-    final text = TextPainter(
-      text: TextSpan(
-        text: cell.mark,
-        style: TextStyle(
-          fontFamily: fontFamily,
-          color: cell.faint ? color.withAlpha(140) : color,
-          fontSize:
-              square.height *
-              (cell.piece
-                  ? 0.5
-                  : cell.faint
-                  ? 0.45
-                  : 0.7),
-          fontWeight: cell.faint ? null : FontWeight.bold,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    // Long marks shrink to fit their square.
-    final scale = min(1.0, (square.width - 2) / max(1.0, text.width));
-    canvas
-      ..save()
-      ..translate(square.center.dx, square.center.dy)
-      ..scale(scale);
-    text.paint(canvas, Offset(-text.width / 2, -text.height / 2));
-    canvas.restore();
-    text.dispose();
-  }
-
-  @override
-  bool shouldRepaint(_GridPainter old) =>
-      old.grid != grid || old.colors != colors || old.fontFamily != fontFamily;
 }

@@ -4,6 +4,8 @@
 
 import 'dart:math';
 
+import 'package:fluffychat/s_comm/game_cards/quantum_ttt.dart';
+
 /// One square of a board.
 class GameCell {
   /// The mark to write in it, such as X.
@@ -37,12 +39,41 @@ class GameGrid {
   final Map<(int column, int row), GameCell> cells;
   final String? label;
 
+  /// The squares whoever's turn it is may play.
+  final Set<(int column, int row)> playable;
+
+  /// What the site calls the top left square, on a board without edges.
+  final (int column, int row) origin;
+
   const GameGrid({
     required this.columns,
     required this.rows,
     required this.cells,
     this.label,
+    this.playable = const {},
+    this.origin = (0, 0),
   });
+
+  /// All of an endless board that has marks or can be played, to play on.
+  factory GameGrid.whole(
+    Map<(int, int), GameCell> cells,
+    Set<(int, int)> playable,
+  ) {
+    final used = {...cells.keys, ...playable};
+    if (used.isEmpty) return const GameGrid(columns: 3, rows: 3, cells: {});
+    final left = used.map((at) => at.$1).reduce(min);
+    final top = used.map((at) => at.$2).reduce(min);
+    return GameGrid(
+      columns: used.map((at) => at.$1).reduce(max) - left + 1,
+      rows: used.map((at) => at.$2).reduce(max) - top + 1,
+      cells: {
+        for (final MapEntry(key: (x, y), value: cell) in cells.entries)
+          (x - left, y - top): cell,
+      },
+      playable: {for (final (x, y) in playable) (x - left, y - top)},
+      origin: (left, top),
+    );
+  }
 
   /// The part of an endless board with marks on it and one square around
   /// them, at most [size] squares each way. When there's more, the latest
@@ -83,6 +114,13 @@ class GameSnapshot {
   final List<GamePlayer> players;
   final List<GameGrid> grids;
 
+  /// The boards to play on, where they're more than a card has room for.
+  final List<GameGrid>? _wholeGrids;
+  List<GameGrid> get wholeGrids => _wholeGrids ?? grids;
+
+  /// Whether someone can still take a seat.
+  final bool canJoin;
+
   /// Who has to act, as an index into [players]. Null when nobody does.
   final int? turn;
 
@@ -96,21 +134,27 @@ class GameSnapshot {
     required this.status,
     this.turn,
     this.finished = false,
-  });
+    this.canJoin = false,
+    List<GameGrid>? wholeGrids,
+  }) : _wholeGrids = wholeGrids;
 
   factory GameSnapshot._of({
     required List<GamePlayer> players,
     required List<GameGrid> grids,
     required int turn,
     int? seats,
+    int? maxSeats,
+    List<GameGrid>? wholeGrids,
     String? result,
   }) {
+    final canJoin = players.length < (maxSeats ?? seats ?? 0);
     if (result != null) {
       return GameSnapshot(
         players: players,
         grids: grids,
         status: result,
         finished: true,
+        wholeGrids: wholeGrids,
       );
     }
     if (seats != null && players.length < seats) {
@@ -118,6 +162,8 @@ class GameSnapshot {
         players: players,
         grids: grids,
         status: 'Waiting for players (${players.length} of $seats)',
+        canJoin: canJoin,
+        wholeGrids: wholeGrids,
       );
     }
     return GameSnapshot(
@@ -125,6 +171,8 @@ class GameSnapshot {
       grids: grids,
       turn: turn,
       status: "${players[turn].name}'s turn",
+      canJoin: canJoin,
+      wholeGrids: wholeGrids,
     );
   }
 }
@@ -171,7 +219,17 @@ GameSnapshot parseTtt3d(GameJson json) {
     players: players,
     grids: [
       for (final (i, label) in const ['Bottom', 'Middle', 'Top'].indexed)
-        GameGrid(columns: 3, rows: 3, cells: layers[i], label: label),
+        GameGrid(
+          columns: 3,
+          rows: 3,
+          cells: layers[i],
+          label: label,
+          playable: {
+            for (var square = 0; square < 9; square++)
+              if (!layers[i].containsKey((square % 3, square ~/ 3)))
+                (square % 3, square ~/ 3),
+          },
+        ),
     ],
     turn: json['current_turn'] as int,
     seats: 2,
@@ -182,23 +240,29 @@ GameSnapshot parseTtt3d(GameJson json) {
 /// Squares are "x,y".
 GameSnapshot parseInfiniteTtt(GameJson json) {
   final players = _symbolPlayers(json);
+  final cells = {
+    for (final MapEntry(:key, :value) in (json['state'] as GameJson).entries)
+      _pair(key): _symbolCell(players, value),
+  };
   return GameSnapshot._of(
     players: players,
-    grids: [
-      GameGrid.crop({
-        for (final MapEntry(:key, :value)
-            in (json['state'] as GameJson).entries)
-          _pair(key): _symbolCell(players, value),
+    grids: [GameGrid.crop(cells)],
+    wholeGrids: [
+      GameGrid.whole(cells, {
+        for (final at
+            in (json['valid_moves'] as List? ?? const []).cast<List>())
+          (at.first as int, at.last as int),
       }),
     ],
     turn: json['current_turn'] as int,
     // Two are enough to start, even when there's room for more.
     seats: 2,
+    maxSeats: json['max_players'] as int?,
     result: _symbolResult(players, json['winner']),
   );
 }
 
-const _quantumMarks = ['X', 'O', '△', '□', '◇', '✦', '☆', '♠', '♥', '♦'];
+const quantumMarks = ['X', 'O', '△', '□', '◇', '✦', '☆', '♠', '♥', '♦'];
 
 /// Squares are "row,column". A quantum square holds the marks of everyone
 /// who may turn out to own it.
@@ -206,7 +270,7 @@ GameSnapshot parseQuantumTtt(GameJson json) {
   final players = [
     for (final (i, player)
         in (json['players'] as List).cast<GameJson>().indexed)
-      GamePlayer(player['name'] as String, _quantumMarks[i]),
+      GamePlayer(player['name'] as String, quantumMarks[i]),
   ];
   // Empty until the first move.
   final state = json['game_state'] as GameJson?;
@@ -218,9 +282,9 @@ GameSnapshot parseQuantumTtt(GameJson json) {
     final owner = value['player'] as int?;
     final maybe = (value['players'] as List? ?? const []).cast<int>().toSet();
     cells[(column, row)] = owner != null
-        ? GameCell(mark: _quantumMarks[owner], player: owner)
+        ? GameCell(mark: quantumMarks[owner], player: owner)
         : GameCell(
-            mark: maybe.map((player) => _quantumMarks[player]).join(),
+            mark: maybe.map((player) => quantumMarks[player]).join(),
             player: maybe.length == 1 ? maybe.single : null,
             faint: true,
           );
@@ -229,6 +293,11 @@ GameSnapshot parseQuantumTtt(GameJson json) {
   return GameSnapshot._of(
     players: players,
     grids: [GameGrid.crop(cells)],
+    wholeGrids: [
+      GameGrid.whole(cells, {
+        for (final (row, column) in quantumOpenSquares(state)) (column, row),
+      }),
+    ],
     turn: state?['currentPlayerIdx'] as int? ?? 0,
     seats: json['max_players'] as int,
     result: winner != null

@@ -38,6 +38,10 @@ enum GameKind {
   final String? statePath;
   final GameSnapshot Function(Map<String, Object?> json)? parse;
 
+  /// Whether s-comm can play it itself. The other games open in the browser:
+  /// their moves need signing in to the site.
+  bool get playsInApp => const {ttt3d, ttti, qttt}.contains(this);
+
   const GameKind(this.title, this.pagePath, [this.statePath, this.parse]);
 }
 
@@ -60,6 +64,12 @@ class GameLink {
         ? null
         : Uri.parse('$_site${path.replaceFirst('{id}', id)}');
   }
+
+  /// Where to send a move and the like.
+  Uri action(String name) => Uri.parse('$_site/api/${kind.name}/$id/$name/');
+
+  static Uri create(GameKind kind) =>
+      Uri.parse('$_site/api/${kind.name}/create/');
 
   static const _uuid =
       '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
