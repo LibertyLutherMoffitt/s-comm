@@ -136,7 +136,12 @@ abstract class FluffyThemes {
           foregroundColor: colorScheme.onSecondaryContainer,
           elevation: 0,
           padding: const EdgeInsets.all(16),
-          textStyle: const TextStyle(fontSize: 16),
+          // s-comm: this style doesn't inherit the theme's font.
+          textStyle: TextStyle(
+            fontSize: 16,
+            fontFamily: SCommLook.fontFamily,
+            fontFamilyFallback: SCommLook.fontFamilyFallback,
+          ),
         ),
       ),
     );
@@ -157,9 +162,12 @@ extension BubbleColorTheme on ThemeData {
       ? colorScheme.onPrimary
       : colorScheme.onPrimaryContainer;
 
-  Color get secondaryBubbleColor => HSLColor.fromColor(
-    brightness == Brightness.light
-        ? colorScheme.tertiary
-        : colorScheme.tertiaryContainer,
-  ).withSaturation(0.5).toColor();
+  // s-comm: no hue to saturate with white text.
+  Color get secondaryBubbleColor => SCommLook.whiteText(brightness)
+      ? colorScheme.tertiaryContainer
+      : HSLColor.fromColor(
+          brightness == Brightness.light
+              ? colorScheme.tertiary
+              : colorScheme.tertiaryContainer,
+        ).withSaturation(0.5).toColor();
 }

@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/sso_beside_password.dart';
 import 'package:fluffychat/widgets/layouts/login_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +33,11 @@ class LoginView extends StatelessWidget {
         leading: controller.loading ? null : const Center(child: BackButton()),
         automaticallyImplyLeading: !controller.loading,
         titleSpacing: !controller.loading ? 0 : null,
-        title: Text(title),
+        // s-comm: Latin letters, as runes hide capitals.
+        title: Text(
+          title,
+          style: homeserver == null ? null : SCommLook.exactText,
+        ),
       ),
       body: Builder(
         builder: (context) {
@@ -58,6 +63,8 @@ class LoginView extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 24.0),
                   child: TextField(
                     readOnly: controller.loading,
+                    // s-comm: Latin letters, as runes hide capitals.
+                    style: SCommLook.exactText,
                     autocorrect: false,
                     autofocus: true,
                     onChanged: controller.checkWellKnownWithCoolDown,
@@ -86,6 +93,8 @@ class LoginView extends StatelessWidget {
                         : [AutofillHints.password],
                     controller: controller.passwordController,
                     textInputAction: TextInputAction.go,
+                    // s-comm: runes can't show upper and lower case.
+                    style: controller.showPassword ? SCommLook.exactText : null,
                     obscureText: !controller.showPassword,
                     onSubmitted: (_) => controller.login(),
                     decoration: InputDecoration(

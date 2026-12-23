@@ -104,6 +104,15 @@ path = [
 SPDX-FileCopyrightText = "2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)"
 SPDX-License-Identifier = "OFL-1.1"
 
+# Noto Sans Runic with Latin letters mapped to runes, made by
+# scripts/build_runic_font.py.
+[[annotations]]
+path = [
+    "assets/fonts/SCommRunic-Regular.ttf"
+]
+SPDX-FileCopyrightText = "2022 The Noto Project Authors (https://github.com/notofonts/runic)"
+SPDX-License-Identifier = "OFL-1.1"
+
 # s-comm's logo, rendered over FluffyChat's icon files by
 # assets/s-comm/logo/build_icons.py
 [[annotations]]

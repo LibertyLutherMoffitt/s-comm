@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -56,6 +57,8 @@ class EventInfoDialog extends StatelessWidget {
             title: Text(L10n.of(context).sender),
             subtitle: Text(
               '${event.senderFromMemoryOrFallback.calcDisplayname()} [${event.senderId}]',
+              // s-comm: Latin letters, as runes hide capitals.
+              style: SCommLook.exactText,
             ),
           ),
           ListTile(
