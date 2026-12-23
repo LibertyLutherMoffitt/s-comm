@@ -1,0 +1,277 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:convert';
+
+import 'package:fluffychat/s_comm/game_cards/game_card.dart';
+import 'package:fluffychat/s_comm/game_cards/game_link.dart';
+import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+
+const _id = '01234567-89ab-cdef-0123-456789abcdef';
+const _two = [
+  {'id': 'a', 'name': 'Alice', 'symbol': 'X'},
+  {'id': 'b', 'name': 'Bob', 'symbol': 'O'},
+];
+
+Map<String, Object?> _ttt3d({
+  List<Object?> players = _two,
+  Map<String, Object?> state = const {'0,1,2': 'X'},
+  int turn = 1,
+  String winner = '',
+}) => {
+  'state': state,
+  'players': players,
+  'current_turn': turn,
+  'winner': winner,
+  'my_index': -1,
+};
+
+Map<String, Object?> _acquire({
+  String phase = 'place',
+  Map<String, Object?>? merger,
+  String winner = '',
+}) => {
+  'phase': phase,
+  'current_player': 'Alice',
+  'winner': winner,
+  'turn_order': ['Alice', 'Bob', 'Carol'],
+  'board': {'A1': 'lone', 'I12': 'Sus Spaces'},
+  'merger_state': merger,
+};
+
+void main() {
+  group('links', () {
+    test('of every kind are recognised', () {
+      for (final (path, kind, id) in [
+        ('/ttt/3d/$_id/', GameKind.ttt3d, _id),
+        ('/ttt3d/$_id/', GameKind.ttt3d, _id),
+        ('/ttt/infinite/$_id', GameKind.ttti, _id),
+        ('/ttt/quantum/$_id/', GameKind.qttt, _id),
+        ('/acquire/42/', GameKind.acquire, '42'),
+        ('/hnef/7/', GameKind.hnef, '7'),
+        ('/mmm/0123456789/', GameKind.mmm, '0123456789'),
+      ]) {
+        final link = GameLink.parseUrl('https://rhysfuller.com$path');
+        expect((link?.kind, link?.id), (kind, id), reason: path);
+      }
+    });
+
+    test('elsewhere are left alone', () {
+      for (final url in [
+        'https://rhysfuller.com/',
+        'https://rhysfuller.com/acquire/',
+        'https://rhysfuller.com/acquire/42/extra/',
+        'https://rhysfuller.com/acquire/api/games/42/',
+        'https://rhysfuller.com.example.org/acquire/42/',
+        'https://rhysfuller.com@example.org/acquire/42/',
+        'https://example.org/?u=https://rhysfuller.com/acquire/42/',
+      ]) {
+        expect(GameLink.findAll(url), isEmpty, reason: url);
+      }
+    });
+
+    test('are found once each in a message', () {
+      const text =
+          'join (https://rhysfuller.com/acquire/42/), or '
+          'http://www.rhysfuller.com/hnef/7 and '
+          'https://rhysfuller.com/acquire/42/?x=1.';
+      expect(GameLink.findAll(text), const [
+        GameLink(GameKind.acquire, '42'),
+        GameLink(GameKind.hnef, '7'),
+      ]);
+      expect(
+        GameLink.findAll(text).first.page.toString(),
+        'https://rhysfuller.com/acquire/42/',
+      );
+      expect(GameLink.isOnlyLink(text), isFalse);
+      expect(
+        GameLink.isOnlyLink(' https://rhysfuller.com/acquire/42/ '),
+        isTrue,
+      );
+    });
+  });
+
+  group('boards', () {
+    test('3D Tic-Tac-Toe', () {
+      final game = parseTtt3d(_ttt3d());
+      expect((game.status, game.turn), ("Bob's turn", 1));
+      expect(game.grids.first.cells[(2, 1)]?.mark, 'X');
+      expect(
+        parseTtt3d(_ttt3d(players: _two.sublist(0, 1))).status,
+        'Waiting for players (1 of 2)',
+      );
+      expect(parseTtt3d(_ttt3d(winner: 'O')).status, 'Bob won');
+      expect(parseTtt3d(_ttt3d(winner: 'draw')).status, 'Draw');
+      expect(parseTtt3d(_ttt3d(winner: 'draw')).finished, isTrue);
+    });
+
+    test('an endless board is cropped around the latest mark', () {
+      final small = parseInfiniteTtt(_ttt3d(state: {'0,0': 'X', '1,-2': 'O'}));
+      final grid = small.grids.single;
+      expect((grid.columns, grid.rows), (4, 5));
+      expect(grid.cells[(1, 3)]?.mark, 'X');
+      expect(grid.cells[(2, 1)]?.mark, 'O');
+
+      final long = GameGrid.crop({
+        for (var x = 0; x < 40; x++) (x, 0): const GameCell(mark: 'X'),
+      });
+      expect((long.columns, long.rows), (11, 3));
+      expect(long.cells.keys.last, (9, 1));
+    });
+
+    test('Quantum Tic-Tac-Toe', () {
+      Map<String, Object?> json(Object? state, [int? winner]) => {
+        'phase': winner == null ? 'playing' : 'finished',
+        'max_players': 2,
+        'players': [
+          {'name': 'Alice'},
+          {'name': 'Bob'},
+        ],
+        'game_state': state,
+        'winner': winner,
+      };
+      expect(parseQuantumTtt(json(null)).status, "Alice's turn");
+      final state = {
+        'currentPlayerIdx': 1,
+        'grid': {
+          '0,0': {'type': 'solid', 'player': 0},
+          '0,1': {
+            'type': 'quantum',
+            'players': [0, 1],
+          },
+        },
+      };
+      final game = parseQuantumTtt(json(state));
+      expect(game.status, "Bob's turn");
+      expect(game.grids.single.cells[(1, 1)]?.mark, 'X');
+      expect(game.grids.single.cells[(2, 1)]?.mark, 'XO');
+      expect(game.grids.single.cells[(2, 1)]?.faint, isTrue);
+      expect(parseQuantumTtt(json(state, 0)).status, 'Alice won');
+    });
+
+    test('Acquire waits for the shareholder deciding in a merger', () {
+      final game = parseAcquire(_acquire());
+      expect(game.status, "Alice's turn");
+      expect(game.grids.single.cells.keys, [(0, 0), (11, 8)]);
+      expect(
+        parseAcquire(
+          _acquire(
+            phase: 'merger_resolve',
+            merger: {
+              'shareholder_order': ['Alice', 'Bob', 'Carol'],
+              'current_sh_idx': 2,
+            },
+          ),
+        ).status,
+        "Carol's turn",
+      );
+      expect(parseAcquire(_acquire(winner: 'Bob')).status, 'Bob won');
+    });
+  });
+
+  group('cards', () {
+    final asked = <Uri>[];
+    late http.Response Function() answer;
+
+    setUp(() {
+      asked.clear();
+      SCommGameCard.fetch = (url) async {
+        asked.add(url);
+        return answer();
+      };
+    });
+
+    Future<void> show(WidgetTester tester, String text) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SCommGameCards(text: text, child: const Text('the message')),
+        ),
+      ),
+    );
+
+    testWidgets('follow the game until it ends', (tester) async {
+      var json = _ttt3d();
+      answer = () => http.Response(jsonEncode(json), 200);
+      await show(tester, 'https://rhysfuller.com/ttt/3d/$_id/');
+      await tester.pump();
+      expect(find.text('the message'), findsNothing);
+      expect(find.text("Bob's turn"), findsOneWidget);
+      expect(find.text('Play'), findsOneWidget);
+      expect(
+        asked.single.toString(),
+        'https://rhysfuller.com/api/ttt3d/$_id/state/',
+      );
+
+      json = _ttt3d(winner: 'O');
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pump();
+      expect(find.text('Bob won'), findsOneWidget);
+      expect(find.text('Open'), findsOneWidget);
+      await tester.pump(const Duration(hours: 1));
+      expect(asked, hasLength(2));
+    });
+
+    testWidgets('ask less often while nobody moves, and stop off screen', (
+      tester,
+    ) async {
+      answer = () => http.Response(jsonEncode(_acquire()), 200);
+      await show(tester, 'https://rhysfuller.com/acquire/42/');
+      await tester.pump(const Duration(seconds: 10));
+      expect(asked, hasLength(2));
+      await tester.pump(const Duration(seconds: 10));
+      expect(asked, hasLength(2));
+      await tester.pump(const Duration(seconds: 10));
+      expect(asked, hasLength(3));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(hours: 1));
+      expect(asked, hasLength(3));
+    });
+
+    testWidgets('keep the message around a link, and never ask about games '
+        'that need signing in', (tester) async {
+      await show(tester, 'your move https://rhysfuller.com/hnef/7/');
+      await tester.pump(const Duration(hours: 1));
+      expect(find.text('the message'), findsOneWidget);
+      expect(find.text('Open it to see the board'), findsOneWidget);
+      expect(find.text('Play'), findsOneWidget);
+      expect(asked, isEmpty);
+    });
+
+    testWidgets('still offer Play when the site is down or answers nonsense', (
+      tester,
+    ) async {
+      for (final (id, response) in [
+        (1, http.Response('', 502)),
+        (2, http.Response('{"players": 3}', 200)),
+      ]) {
+        answer = () => response;
+        await show(tester, 'https://rhysfuller.com/acquire/$id/');
+        await tester.pump();
+        expect(find.text("Couldn't load the board"), findsOneWidget);
+        expect(find.text('Play'), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('other messages are untouched', (tester) async {
+      await show(tester, 'see https://rhysfuller.com/games/');
+      expect(find.text('the message'), findsOneWidget);
+      expect(find.byType(SCommGameCard), findsNothing);
+    });
+
+    testWidgets('fit a narrow bubble', (tester) async {
+      tester.view.physicalSize = const Size(230, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      answer = () => http.Response(jsonEncode(_acquire()), 200);
+      await show(tester, 'https://rhysfuller.com/acquire/43/');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+}

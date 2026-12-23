@@ -9,6 +9,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
@@ -71,6 +72,14 @@ class SettingsChatView extends StatelessWidget {
               SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).showThumbnailsInTimeline,
                 setting: AppSettings.showThumbnailsInTimeline,
+              ),
+              const SCommSwitchListTile(
+                setting: SCommSettings.gameCards,
+                title: 'Game cards',
+                subtitle:
+                    'Show the board for rhysfuller.com game links. Your '
+                    'device asks the site for it, so the site sees your IP '
+                    'address.',
               ),
               SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).doubleTapToReact,

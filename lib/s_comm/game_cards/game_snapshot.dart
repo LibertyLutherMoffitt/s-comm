@@ -1,0 +1,287 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:math';
+
+/// One square of a board.
+class GameCell {
+  /// The mark to write in it, such as X.
+  final String mark;
+
+  /// Whose mark it is, as an index into the players: decides its colour.
+  final int? player;
+
+  /// Fills the square with this colour (0xAARRGGBB).
+  final int? fill;
+
+  /// Not settled yet (a quantum mark), so drawn faintly.
+  final bool faint;
+
+  const GameCell({this.mark = '', this.player, this.fill, this.faint = false});
+}
+
+/// A rectangular board. Squares nobody has played aren't in [cells].
+class GameGrid {
+  final int columns;
+  final int rows;
+  final Map<(int column, int row), GameCell> cells;
+  final String? label;
+
+  const GameGrid({
+    required this.columns,
+    required this.rows,
+    required this.cells,
+    this.label,
+  });
+
+  /// The part of an endless board with marks on it and one square around
+  /// them, at most [size] squares each way. When there's more, the latest
+  /// mark (the last in [cells]) stays in view.
+  factory GameGrid.crop(Map<(int, int), GameCell> cells, {int size = 11}) {
+    if (cells.isEmpty) return const GameGrid(columns: 3, rows: 3, cells: {});
+    (int, int) range(Iterable<int> used, int latest) {
+      final from = used.reduce(min) - 1;
+      final length = used.reduce(max) + 2 - from;
+      if (length <= size) return (from, length);
+      return ((latest - size ~/ 2).clamp(from, from + length - size), size);
+    }
+
+    final latest = cells.keys.last;
+    final (left, columns) = range(cells.keys.map((at) => at.$1), latest.$1);
+    final (top, rows) = range(cells.keys.map((at) => at.$2), latest.$2);
+    return GameGrid(
+      columns: columns,
+      rows: rows,
+      cells: {
+        for (final MapEntry(key: (x, y), value: cell) in cells.entries)
+          if (x >= left && x < left + columns && y >= top && y < top + rows)
+            (x - left, y - top): cell,
+      },
+    );
+  }
+}
+
+class GamePlayer {
+  final String name;
+  final String mark;
+
+  const GamePlayer(this.name, [this.mark = '']);
+}
+
+/// A game as it stood when the site was last asked.
+class GameSnapshot {
+  final List<GamePlayer> players;
+  final List<GameGrid> grids;
+
+  /// Who has to act, as an index into [players]. Null when nobody does.
+  final int? turn;
+
+  /// "Alice's turn", "Bob won", "Waiting for players (1 of 2)".
+  final String status;
+  final bool finished;
+
+  const GameSnapshot({
+    required this.players,
+    required this.grids,
+    required this.status,
+    this.turn,
+    this.finished = false,
+  });
+
+  factory GameSnapshot._of({
+    required List<GamePlayer> players,
+    required List<GameGrid> grids,
+    required int turn,
+    int? seats,
+    String? result,
+  }) {
+    if (result != null) {
+      return GameSnapshot(
+        players: players,
+        grids: grids,
+        status: result,
+        finished: true,
+      );
+    }
+    if (seats != null && players.length < seats) {
+      return GameSnapshot(
+        players: players,
+        grids: grids,
+        status: 'Waiting for players (${players.length} of $seats)',
+      );
+    }
+    return GameSnapshot(
+      players: players,
+      grids: grids,
+      turn: turn,
+      status: "${players[turn].name}'s turn",
+    );
+  }
+}
+
+// The parsers below read the site's public JSON. Anything they don't expect
+// throws, and the card then says it couldn't load the board.
+
+typedef GameJson = Map<String, Object?>;
+
+(int, int) _pair(String key) {
+  final [a, b] = key.split(',').map(int.parse).toList();
+  return (a, b);
+}
+
+/// Players of the Tic-Tac-Toe games that let everyone choose a symbol. The
+/// answer also holds each player's id, which is left alone.
+List<GamePlayer> _symbolPlayers(GameJson json) => [
+  for (final player in (json['players'] as List).cast<GameJson>())
+    GamePlayer(player['name'] as String, player['symbol'] as String),
+];
+
+GameCell _symbolCell(List<GamePlayer> players, Object? symbol) {
+  final player = players.indexWhere((player) => player.mark == symbol);
+  return GameCell(mark: symbol as String, player: player < 0 ? null : player);
+}
+
+String? _symbolResult(List<GamePlayer> players, Object? winner) {
+  if (winner == null || winner == '') return null;
+  for (final player in players) {
+    if (player.mark == winner) return '${player.name} won';
+  }
+  return winner == 'draw' ? 'Draw' : '$winner won';
+}
+
+/// Squares are "layer,row,column".
+GameSnapshot parseTtt3d(GameJson json) {
+  final players = _symbolPlayers(json);
+  final layers = List.generate(3, (_) => <(int, int), GameCell>{});
+  for (final MapEntry(:key, :value) in (json['state'] as GameJson).entries) {
+    final [layer, row, column] = key.split(',').map(int.parse).toList();
+    layers[layer][(column, row)] = _symbolCell(players, value);
+  }
+  return GameSnapshot._of(
+    players: players,
+    grids: [
+      for (final (i, label) in const ['Bottom', 'Middle', 'Top'].indexed)
+        GameGrid(columns: 3, rows: 3, cells: layers[i], label: label),
+    ],
+    turn: json['current_turn'] as int,
+    seats: 2,
+    result: _symbolResult(players, json['winner']),
+  );
+}
+
+/// Squares are "x,y".
+GameSnapshot parseInfiniteTtt(GameJson json) {
+  final players = _symbolPlayers(json);
+  return GameSnapshot._of(
+    players: players,
+    grids: [
+      GameGrid.crop({
+        for (final MapEntry(:key, :value)
+            in (json['state'] as GameJson).entries)
+          _pair(key): _symbolCell(players, value),
+      }),
+    ],
+    turn: json['current_turn'] as int,
+    // Two are enough to start, even when there's room for more.
+    seats: 2,
+    result: _symbolResult(players, json['winner']),
+  );
+}
+
+const _quantumMarks = ['X', 'O', '△', '□', '◇', '✦', '☆', '♠', '♥', '♦'];
+
+/// Squares are "row,column". A quantum square holds the marks of everyone
+/// who may turn out to own it.
+GameSnapshot parseQuantumTtt(GameJson json) {
+  final players = [
+    for (final (i, player)
+        in (json['players'] as List).cast<GameJson>().indexed)
+      GamePlayer(player['name'] as String, _quantumMarks[i]),
+  ];
+  // Empty until the first move.
+  final state = json['game_state'] as GameJson?;
+  final cells = <(int, int), GameCell>{};
+  for (final MapEntry(:key, :value)
+      in (state?['grid'] as GameJson? ?? const {}).entries) {
+    if (value is! GameJson) continue;
+    final (row, column) = _pair(key);
+    final owner = value['player'] as int?;
+    final maybe = (value['players'] as List? ?? const []).cast<int>().toSet();
+    cells[(column, row)] = owner != null
+        ? GameCell(mark: _quantumMarks[owner], player: owner)
+        : GameCell(
+            mark: maybe.map((player) => _quantumMarks[player]).join(),
+            player: maybe.length == 1 ? maybe.single : null,
+            faint: true,
+          );
+  }
+  final winner = json['winner'] as int?;
+  return GameSnapshot._of(
+    players: players,
+    grids: [GameGrid.crop(cells)],
+    turn: state?['currentPlayerIdx'] as int? ?? 0,
+    seats: json['max_players'] as int,
+    result: winner != null
+        ? '${players[winner].name} won'
+        : json['phase'] == 'finished'
+        ? 'Game over'
+        : null,
+  );
+}
+
+/// The colours of the site's own board. The second half are the names old
+/// games were saved with.
+const _chainColors = {
+  'Fuller Fields': 0xFFF5C518,
+  'Moffitt Manors': 0xFFDC2626,
+  'La Quinoa': 0xFF8B5E3C,
+  'Hammer Halls': 0xFF64B5F6,
+  'Taiwanese Towers': 0xFFCC3366,
+  'Elegance Suites': 0xFF7C3AED,
+  'Sus Spaces': 0xFF4A9E6A,
+  'Worldwide': 0xFF0EA5E9,
+  'Sackson': 0xFFA855F7,
+  'Festival': 0xFF22C55E,
+  'Imperial': 0xFF3B82F6,
+  'American': 0xFFEF4444,
+  'Continental': 0xFFF97316,
+  'Tower': 0xFFEAB308,
+};
+const _loneTile = 0xFF8A8F98;
+
+/// Tiles are named A1 to I12, row first, and map to their chain or "lone".
+GameSnapshot parseAcquire(GameJson json) {
+  final names = (json['turn_order'] as List).cast<String>();
+  // In a merger the shareholders decide in turn, not the player who placed
+  // the tile.
+  var actor = json['current_player'] as String;
+  final merger = json['merger_state'] as GameJson?;
+  if (json['phase'] == 'merger_resolve' && merger != null) {
+    final order = (merger['shareholder_order'] as List).cast<String>();
+    final next = merger['current_sh_idx'] as int;
+    if (next < order.length) actor = order[next];
+  }
+  final winner = json['winner'] as String? ?? '';
+  return GameSnapshot._of(
+    players: names.map(GamePlayer.new).toList(),
+    grids: [
+      GameGrid(
+        columns: 12,
+        rows: 9,
+        cells: {
+          for (final MapEntry(key: tile, value: chain)
+              in (json['board'] as GameJson).entries)
+            (int.parse(tile.substring(1)) - 1, tile.codeUnitAt(0) - 65):
+                GameCell(fill: _chainColors[chain] ?? _loneTile),
+        },
+      ),
+    ],
+    turn: names.indexOf(actor),
+    result: winner.isNotEmpty
+        ? '$winner won'
+        : json['phase'] == 'end'
+        ? 'Game over'
+        : null,
+  );
+}

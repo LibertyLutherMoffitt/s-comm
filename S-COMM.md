@@ -189,6 +189,21 @@ codebase.
   Android's background budget. Fall back to the normal notification if the script
   fails.
 
+### 6c. Game cards
+
+- A rhysfuller.com game link shows as a card with the board, whose turn it is and a
+  Play button (`lib/s_comm/game_cards/`). The message stays a plain link, so
+  FluffyChat and Element users see that.
+- **Live boards:** 3D, Infinite and Quantum Tic-Tac-Toe and Acquire, whose state the
+  site shows to anyone. A card on screen asks again every 10 seconds, slowing to
+  every 2 minutes while nobody moves.
+- **No board yet:** Hnefatafl, Senet, Power Grid, Valhalla, Strait, Diplomacy and
+  Ravenletters, whose state the site only gives signed-in players, and MMM. Their
+  cards have the name and a Play button. A board needs a public read-only endpoint
+  on the site, like Acquire's.
+- A switch in the chat settings turns cards off, since loading one shows the site
+  your IP address.
+
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 
 [Muninn](https://github.com/libertyLutherMoffitt/muninn) is encrypted chat over
