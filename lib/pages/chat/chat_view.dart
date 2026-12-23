@@ -14,6 +14,7 @@ import 'package:fluffychat/pages/chat/chat_app_bar_title.dart';
 import 'package:fluffychat/pages/chat/chat_event_list.dart';
 import 'package:fluffychat/pages/chat/pinned_events.dart';
 import 'package:fluffychat/pages/chat/reply_display.dart';
+import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -119,6 +120,8 @@ class ChatView extends StatelessWidget {
                 titleSpacing: FluffyThemes.isColumnMode(context) ? 24 : 0,
                 title: ChatAppBarTitle(controller),
                 actions: [
+                  // s-comm: a look behind the runes.
+                  if (!controller.selectMode) const SCommPeekButton(),
                   if (controller.selectMode) ...[
                     if (controller.canEditSelectedEvents)
                       IconButton(

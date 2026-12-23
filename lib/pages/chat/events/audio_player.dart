@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:async/async.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_description.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
@@ -527,6 +528,8 @@ class AudioPlayerState extends State<AudioPlayerWidget> {
                         ),
                         options: const LinkifyOptions(humanize: false),
                         linkStyle: TextStyle(
+                          // s-comm: Latin letters, as runes hide capitals.
+                          fontFamily: SCommLook.exactFont,
                           color: widget.linkColor,
                           fontSize: widget.fontSize,
                           decoration: TextDecoration.underline,

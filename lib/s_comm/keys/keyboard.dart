@@ -15,6 +15,8 @@ import 'package:fluffychat/s_comm/keys/history.dart';
 import 'package:fluffychat/s_comm/keys/room_list.dart';
 import 'package:fluffychat/s_comm/keys/room_switcher.dart';
 import 'package:fluffychat/s_comm/keys/vim_macros.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
@@ -49,16 +51,22 @@ class SCommKeyboard extends StatefulWidget {
 
 class _SCommKeyboardState extends State<SCommKeyboard> {
   late final _VimEngine _vim = _VimEngine(this);
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     SCommHistory.start();
+    HardwareKeyboard.instance.addHandler(SCommPeek.onKey);
+    _lifecycle = AppLifecycleListener(onInactive: SCommPeek.release);
   }
 
   @override
   void dispose() {
     SCommHistory.stop();
+    HardwareKeyboard.instance.removeHandler(SCommPeek.onKey);
+    _lifecycle.dispose();
+    SCommPeek.release();
     super.dispose();
   }
 
@@ -873,6 +881,7 @@ Everywhere
   Alt+R  Alt+E      reply / edit (selected, else newest message)
   Alt+S             send your draft later
   Alt+=  Alt+1..9   react / quick reaction 1..9
+  F2 (hold)         Latin letters instead of runes
 
 Vim mode: the message field
   Esc               normal mode on your draft
@@ -986,7 +995,7 @@ class _CommandLineState extends State<_CommandLine> {
               autofocus: true,
               autocorrect: false,
               enableSuggestions: false,
-              style: const TextStyle(fontFamily: 'monospace'),
+              style: TextStyle(fontFamily: SCommLook.exactFont ?? 'monospace'),
               onSubmitted: (text) => Navigator.of(context).pop(text),
               onChanged: (text) {
                 if (text.isEmpty) Navigator.of(context).pop();

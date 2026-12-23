@@ -2503,8 +2503,8 @@
     },
     "encryptedMessage": "Kryptert melding",
     "unencryptedMessage": "Ukryptert melding",
-    "messageCanOnlyBeReadByUser": "Din melding er ende-til-ende kryptert og kan bare leses av denne brukeren:",
-    "messageCanOnlyBeReadByUsers": "Din melding er ende-til-ende kryptert og kan bare leses av disse brukerne:",
+    "messageCanOnlyBeReadByUser": "Meldingen din er ende-til-ende-kryptert. Det er første gang denne enheten sender til krypteringsnøkkelen til denne brukeren:",
+    "messageCanOnlyBeReadByUsers": "Meldingen din er ende-til-ende-kryptert. Det er første gang denne enheten sender til krypteringsnøklene til disse brukerne:",
     "publicKey": "Offentlig nøkkel: {key}",
     "@publicKey": {
         "type": "String",

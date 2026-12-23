@@ -10,6 +10,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/events/poll.dart';
 import 'package:fluffychat/pages/chat/events/video_player.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -189,6 +190,8 @@ class MessageContent extends StatelessWidget {
                 room: event.room,
                 fontSize: AppConfig.messageFontSize * (bigEmotes ? 5 : 1),
                 linkStyle: TextStyle(
+                  // s-comm: Latin letters, as runes hide capitals.
+                  fontFamily: SCommLook.exactFont,
                   color: linkColor,
                   fontSize: AppConfig.messageFontSize,
                   decoration: TextDecoration.underline,

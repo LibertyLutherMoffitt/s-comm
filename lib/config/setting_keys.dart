@@ -68,14 +68,19 @@ enum AppSettings<T> {
   ),
   logoUrl<String>(
     'chat.fluffy.logo_url',
-    'https://fluffychat.im/assets/favicon.png',
+    // s-comm: our icon.
+    'https://raw.githubusercontent.com/LibertyLutherMoffitt/s-comm/s-comm/assets/s-comm/logo/png/s-comm-icon-1024.png',
   ),
   privacyPolicy<String>(
     'chat.fluffy.privacy_policy_url',
     // s-comm: our own policy.
     'https://github.com/LibertyLutherMoffitt/s-comm/blob/s-comm/PRIVACY.md',
   ),
-  tos<String>('chat.fluffy.tos_url', 'https://fluffychat.im/tos'),
+  tos<String>(
+    'chat.fluffy.tos_url',
+    // s-comm: we have no separate terms, so the privacy policy.
+    'https://github.com/LibertyLutherMoffitt/s-comm/blob/s-comm/PRIVACY.md',
+  ),
   sendTimelineEventTimeout<int>('chat.fluffy.send_timeline_event_timeout', 15),
   webNotificationSound<bool>('chat.fluffy.web_notification_sound', true),
   chatFilter<String>('chat.fluffy.chat_filter', 'allChats'),

@@ -8,6 +8,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/chat_list.dart';
 import 'package:fluffychat/pages/chat_list/client_chooser_button.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/sync_status_localization.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -136,6 +137,8 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
                             label: Text(
                               controller.searchServer ??
                                   Matrix.of(context).client.homeserver!.host,
+                              // s-comm: Latin letters, as runes hide capitals.
+                              style: SCommLook.exactText,
                               maxLines: 2,
                             ),
                           )

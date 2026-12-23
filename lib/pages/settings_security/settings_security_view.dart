@@ -8,6 +8,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/chat_backup.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/beautify_string_extension.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/app_lock.dart';
@@ -189,7 +190,10 @@ class SettingsSecurityView extends StatelessWidget {
                       leading: const Icon(Icons.verified_user_outlined),
                       subtitle: SelectableText(
                         publicMasterKey.beautified,
-                        style: const TextStyle(fontFamily: 'RobotoMono'),
+                        // s-comm: runes can't show upper and lower case.
+                        style:
+                            SCommLook.exactText ??
+                            const TextStyle(fontFamily: 'RobotoMono'),
                       ),
                     ),
                   ListTile(
@@ -197,7 +201,10 @@ class SettingsSecurityView extends StatelessWidget {
                     leading: const Icon(Icons.mobile_friendly_outlined),
                     subtitle: SelectableText(
                       Matrix.of(context).client.fingerprintKey.beautified,
-                      style: const TextStyle(fontFamily: 'RobotoMono'),
+                      // s-comm: runes can't show upper and lower case.
+                      style:
+                          SCommLook.exactText ??
+                          const TextStyle(fontFamily: 'RobotoMono'),
                     ),
                   ),
                   if (capabilities?.mChangePassword?.enabled != false ||
