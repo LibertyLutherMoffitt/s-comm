@@ -61,13 +61,33 @@ class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
   final _link = LayerLink();
   Timer? _timer;
 
+  /// -1: the card starts at the reaction's left edge, 1: ends at its
+  /// right edge, 0: centred on it.
+  double _side = 0;
+
+  void _show() {
+    final box = context.findRenderObject() as RenderBox?;
+    final width = MediaQuery.sizeOf(context).width;
+    if (box != null && box.hasSize) {
+      final left = box.localToGlobal(Offset.zero).dx;
+      final right = left + box.size.width;
+      const half = 140.0; // about half the card's width
+      _side = left < half
+          ? -1
+          : right > width - half
+          ? 1
+          : 0;
+    }
+    _portal.show();
+  }
+
   void _hoverChild(bool inside) {
     _timer?.cancel();
     _timer = Timer(
       inside
           ? const Duration(milliseconds: 250)
           : const Duration(milliseconds: 200),
-      inside ? _portal.show : _portal.hide,
+      inside ? _show : _portal.hide,
     );
   }
 
@@ -95,16 +115,20 @@ class _SCommReactorsTooltipState extends State<SCommReactorsTooltip> {
     if (widget.reactors.isEmpty) return widget.child;
     return CompositedTransformTarget(
       link: _link,
+      // The window's own overlay, so the card is drawn over the chat list
+      // column too instead of being cut off at the chat's edge.
       child: OverlayPortal(
         controller: _portal,
+        overlayLocation: OverlayChildLocation.rootOverlay,
         overlayChildBuilder: (context) => Positioned(
           left: 0,
           top: 0,
           child: CompositedTransformFollower(
             link: _link,
             showWhenUnlinked: false,
-            targetAnchor: Alignment.topCenter,
-            followerAnchor: Alignment.bottomCenter,
+            // Near a window edge the card grows away from it.
+            targetAnchor: Alignment(_side, -1),
+            followerAnchor: Alignment(_side, 1),
             offset: const Offset(0, -6),
             child: MouseRegion(
               onEnter: (_) => _hoverCard(true),
