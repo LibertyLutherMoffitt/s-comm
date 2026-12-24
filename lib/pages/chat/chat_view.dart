@@ -14,6 +14,8 @@ import 'package:fluffychat/pages/chat/chat_app_bar_title.dart';
 import 'package:fluffychat/pages/chat/chat_event_list.dart';
 import 'package:fluffychat/pages/chat/pinned_events.dart';
 import 'package:fluffychat/pages/chat/reply_display.dart';
+import 'package:fluffychat/s_comm/go_secure/banner.dart';
+import 'package:fluffychat/s_comm/go_secure/ceremony.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
@@ -520,6 +522,12 @@ class ChatView extends StatelessWidget {
                                             : Column(
                                                 mainAxisSize: .min,
                                                 children: [
+                                                  // s-comm: who can read this.
+                                                  GoSecureBanner(
+                                                    room: controller.room,
+                                                    composer: controller
+                                                        .sendController,
+                                                  ),
                                                   ReplyDisplay(controller),
                                                   ChatInputRow(controller),
                                                   ChatEmojiPicker(controller),
@@ -529,6 +537,10 @@ class ChatView extends StatelessWidget {
                               ),
                             ),
                           ),
+                        ),
+                        // s-comm: a bubble starting or ending.
+                        Positioned.fill(
+                          child: GoSecureCeremony(room: controller.room),
                         ),
                         if (controller.dragging)
                           Container(

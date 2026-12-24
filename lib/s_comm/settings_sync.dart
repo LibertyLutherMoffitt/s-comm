@@ -31,6 +31,8 @@ const _primaryColorKey = 'primary_color';
 /// - Sign-in: homeserver, OIDC and client records.
 /// - Lock screen message text: a phone and a desktop are seen by different
 ///   people, so each device keeps its own (off by default).
+/// - How Go Secure messages are revealed: on a phone on the train and a
+///   desktop at home, different people look over your shoulder.
 /// - Translation: the server, and whether it may see text from encrypted
 ///   rooms. Each device signs in to it separately.
 /// - Habits that depend on the device: Enter to send, double tap to react,
@@ -63,6 +65,8 @@ final Map<String, Object> sCommSyncedSettings = {
   for (final s in <SCommSetting<Object>>[
     SCommSettings.vimMode,
     SCommSettings.vimMacros,
+    SCommSettings.goSecureStyle,
+    SCommSettings.goSecureAnimations,
     SCommSettings.themePreset,
     SCommSettings.backgroundColor,
     SCommSettings.accentColor,

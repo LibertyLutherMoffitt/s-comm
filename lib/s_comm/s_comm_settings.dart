@@ -86,6 +86,20 @@ abstract class SCommSettings {
   static const vimMode = SCommSetting<bool>('$_p.vim.enabled', false);
   static const vimMacros = SCommSetting<String>('$_p.vim.macros', '');
 
+  // Go Secure
+  static const goSecureReveal = SCommSetting<String>(
+    '$_p.go_secure.reveal',
+    'hold',
+  );
+  static const goSecureStyle = SCommSetting<String>(
+    '$_p.go_secure.style',
+    'machine',
+  );
+  static const goSecureAnimations = SCommSetting<bool>(
+    '$_p.go_secure.animations',
+    true,
+  );
+
   // Translation. The target is a TranslationLanguage code. The server speaks
   // LibreTranslate's API; empty for none. The default one wants a sign-in,
   // which doesn't work on the web yet (see S-COMM.md).

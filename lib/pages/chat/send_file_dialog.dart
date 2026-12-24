@@ -15,6 +15,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/image_edit_geometry.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/s_comm/enter_to_confirm.dart';
+import 'package:fluffychat/s_comm/go_secure/banner.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
@@ -280,6 +281,8 @@ class SendFileDialogState extends State<SendFileDialog> {
                 mainAxisSize: .min,
                 children: [
                   const SizedBox(height: 12),
+                  // s-comm: only text is sealed.
+                  GoSecureFileWarning(room: widget.room),
                   if (uniqueFileType == 'image')
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16.0),

@@ -5,6 +5,8 @@
 import 'package:async/async.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
+import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/translation/batch_translation.dart';
 import 'package:fluffychat/s_comm/translation/message_translation.dart';
@@ -28,16 +30,25 @@ const _translatableTypes = {
 /// s-comm's translate actions on the chat screen, kept out of chat.dart so
 /// upstream merges stay easy.
 extension ChatTranslationActions on ChatController {
-  bool get _onDeviceOnly => Translators.onDeviceOnly(encrypted: room.encrypted);
+  /// Whether the text may be meant for a Go Secure bubble only.
+  bool get _goSecure =>
+      goSecureKeepsDraft(room, editEvent: editEvent, timeline: timeline);
+
+  bool get _onDeviceOnly =>
+      Translators.onDeviceOnly(encrypted: room.encrypted, goSecure: _goSecure);
 
   /// The selected messages that have text to translate. Images, files and so
-  /// on in the selection are ignored.
+  /// on in the selection are ignored, and so are Go Secure messages: their
+  /// text is only shown while it's revealed, and has to go when it burns.
   List<Event> get _translatableSelection => selectedEvents
       .where(
         (event) =>
             event.type == EventTypes.Message &&
             !event.redacted &&
-            _translatableTypes.contains(event.messageType),
+            _translatableTypes.contains(event.messageType) &&
+            !GoSecure.isSignal(event) &&
+            !(timeline != null &&
+                GoSecure.isSignal(event.getDisplayEvent(timeline!))),
       )
       .toList();
 
@@ -187,7 +198,7 @@ extension ChatTranslationActions on ChatController {
   }
 
   bool get _serverSkipped =>
-      Translators.serverSkipped(onDeviceOnly: _onDeviceOnly);
+      Translators.serverSkipped(encrypted: room.encrypted, goSecure: _goSecure);
 
   /// Asks whether the server may be used in encrypted rooms from now on.
   Future<bool> _allowServer() async {
