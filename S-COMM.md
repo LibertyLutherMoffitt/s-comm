@@ -38,6 +38,15 @@ shared between your s-comm apps through account data
 (`top.ws42.scomm.settings`; device-only settings listed in
 lib/s_comm/settings_sync.dart).
 
+**Scheduled messages: done** (`lib/s_comm/scheduled_send.dart`). Right-click or
+long-press the send button, or Alt+S. They stay on the device that wrote them and
+it sends them, so the server isn't involved: Android sets an exact alarm that
+starts s-comm in the background; on web and desktop s-comm has to be open, or
+they go out when it is next opened. Text only (also replies and threads).
+`USE_EXACT_ALARM` is restricted on Google Play, should we ever ship there.
+In a Go Secure bubble they are sealed when sent, and only ever go to people who
+were in the bubble they were written in: if it's gone, they wait for you.
+
 Also done: Go Secure (item 8, lib/s_comm/go_secure/).
 
 On branch `ux-batch-2026-12` (2026-12-23, not merged yet): right-click

@@ -12,6 +12,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/desktop_tray.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
+import 'package:fluffychat/s_comm/scheduled_send.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
@@ -108,6 +109,8 @@ void main(List<String> args) => runZonedGuarded(() async {
     // In the background fetch mode we do not want to waste ressources with
     // starting the Flutter engine but process incoming push notifications.
     BackgroundPush.clientOnly(clients);
+    // s-comm: an alarm for a scheduled message starts the app this way too.
+    SCommScheduledSend.start(clients);
     // To start the flutter engine afterwards we add an custom observer.
     WidgetsBinding.instance.addObserver(AppStarter(clients, store));
     Logs().i(
@@ -159,6 +162,8 @@ Future<void> startGui(List<Client> clients, SharedPreferences store) async {
   final firstClient = clients.firstOrNull;
   await firstClient?.roomsLoading;
   await firstClient?.accountDataLoading;
+
+  SCommScheduledSend.start(clients); // s-comm: messages to send later
 
   runApp(
     FluffyChatApp(

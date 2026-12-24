@@ -22,6 +22,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" />
     <!-- s-comm: installs its own updates from GitHub (lib/s_comm/updater.dart). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- s-comm: sends scheduled messages on time (lib/s_comm/scheduled_send.dart).
+         Android 13+ grants USE_EXACT_ALARM on its own; older ones know the other. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- To make app compatible with tablets -->
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
@@ -150,6 +155,16 @@
              android:foregroundServiceType="camera|microphone|mediaProjection|shortService"
              android:exported="false">
         </service>
+
+        <!-- s-comm: the alarm for scheduled messages, set again after a restart
+             or an update. -->
+        <receiver android:name=".SCommScheduledSendReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- From flutter_local_notifications package for notification actions -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
