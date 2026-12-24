@@ -13,6 +13,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
+import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/client_manager.dart';
@@ -138,6 +139,8 @@ Future<void> _tryPushHelper(
 
   final clientName = notification.clientName;
   final store = await AppSettings.init();
+  // s-comm: this isolate can outlive changes made to the settings in the app.
+  if (isBackgroundMessage) await store.reload();
 
   final client = clientName == null
       ? (clients?.first ??
@@ -211,18 +214,33 @@ Future<void> _tryPushHelper(
 
   final matrixLocals = MatrixLocals(l10n);
 
-  // Calculate the body
-  var body = event.type == EventTypes.Encrypted
-      ? brand(l10n.newMessageInFluffyChat)
-      : event.calcLocalizedBody(
-          matrixLocals,
-          plaintextBody: true,
-          hideReply: true,
-          hideEdit: true,
-          removeMarkdown: true,
-        );
-  // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
-  body = sCommPictureLabel(event) ?? body;
+  final roomName = event.room.getLocalizedDisplayname(matrixLocals);
+
+  // s-comm: the user's notification hooks can change or hide the text.
+  final originalBody =
+      // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
+      sCommPictureLabel(event) ??
+      // Calculate the body
+      (event.type == EventTypes.Encrypted
+          ? brand(l10n.newMessageInFluffyChat)
+          : event.calcLocalizedBody(
+              matrixLocals,
+              plaintextBody: true,
+              hideReply: true,
+              hideEdit: true,
+              removeMarkdown: true,
+            ));
+  final hooked = applyNotificationHooks(event, (
+    title: roomName,
+    sender: event.senderFromMemoryOrFallback.calcDisplayname(),
+    body: originalBody,
+  ));
+  if (hooked == null) {
+    Logs().i('Push helper: hidden by a notification hook.');
+    return;
+  }
+  final (:title, sender: hookedSender, :body) = hooked;
+  final titleChanged = title != roomName;
 
   // The person object for the android message style notification
   final avatar = event.room.avatar;
@@ -242,7 +260,8 @@ Future<void> _tryPushHelper(
 
   final id = '${client.clientName}_${notification.roomId}'.hashCode;
 
-  final senderName = event.senderFromMemoryOrFallback.calcDisplayname();
+  // s-comm: Android always shows a name with the message.
+  final senderName = hookedSender.isEmpty ? title : hookedSender;
   // Show notification
 
   final newMessage = Message(
@@ -264,25 +283,28 @@ Future<void> _tryPushHelper(
       : null;
   messagingStyleInformation?.messages?.add(newMessage);
 
-  final roomName = event.room.getLocalizedDisplayname(MatrixLocals(l10n));
-
   final androidPlatformChannelSpecifics = AndroidNotificationDetails(
     AppConfig.pushNotificationsChannelId,
     l10n.incomingMessages,
     number: notification.unreadCount,
     category: AndroidNotificationCategory.message,
-    shortcutId: event.room.id,
+    // s-comm: Android shows the shortcut's name instead of our title.
+    shortcutId: titleChanged ? null : event.room.id,
     styleInformation:
-        // s-comm: on Android, the picture itself.
-        await sCommNotificationPictureStyle(
-          event,
-          title: event.room.isDirectChat ? senderName : roomName,
-          summary: event.room.isDirectChat
-              ? body
-              : l10n.senderMessage(senderName, body),
-          senderAvatar: senderAvatarFile,
-        ) ??
-        messagingStyleInformation ??
+        // s-comm: on Android, the picture itself, unless a hook changed the
+        // text: it may be there to keep what was sent off the screen.
+        (body != originalBody
+            ? null
+            : await sCommNotificationPictureStyle(
+                event,
+                title: event.room.isDirectChat && !titleChanged
+                    ? senderName
+                    : title,
+                summary: event.room.isDirectChat || hookedSender.isEmpty
+                    ? body
+                    : l10n.senderMessage(senderName, body),
+                senderAvatar: senderAvatarFile,
+              )) ??
         MessagingStyleInformation(
           Person(
             name: ownUser.calcDisplayname(),
@@ -291,9 +313,11 @@ Future<void> _tryPushHelper(
                 : ByteArrayAndroidIcon(userAvatarFile),
             key: event.room.client.userID,
           ),
-          conversationTitle: event.room.isDirectChat ? null : roomName,
+          conversationTitle: event.room.isDirectChat && !titleChanged
+              ? null
+              : title,
           groupConversation: !event.room.isDirectChat,
-          messages: [newMessage],
+          messages: messagingStyleInformation?.messages ?? [newMessage],
         ),
     ticker: event.room.isDirectChat
         ? body
@@ -355,9 +379,9 @@ Future<void> _tryPushHelper(
     iOS: iOSPlatformChannelSpecifics,
   );
 
-  final title = event.room.getLocalizedDisplayname(MatrixLocals(l10n));
-
-  if (PlatformInfos.isAndroid && messagingStyleInformation == null) {
+  if (PlatformInfos.isAndroid &&
+      messagingStyleInformation == null &&
+      !titleChanged) {
     await _setShortcut(event, l10n, title, roomAvatarFile);
   }
 

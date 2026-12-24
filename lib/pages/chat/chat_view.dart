@@ -18,6 +18,7 @@ import 'package:fluffychat/s_comm/go_secure/banner.dart';
 import 'package:fluffychat/s_comm/go_secure/ceremony.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
+import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -400,17 +401,35 @@ class ChatView extends StatelessWidget {
                                   maxWidth: SCommLook.timelineMaxWidth,
                                 ),
                                 child: controller.room.isExtinct
-                                    ? ElevatedButton.icon(
-                                        icon: const Icon(Icons.chevron_right),
-                                        label: Text(
-                                          L10n.of(context).enterNewChat,
-                                        ),
-                                        onPressed: controller.goToNewRoomAction,
+                                    ? Column(
+                                        mainAxisSize: .min,
+                                        children: [
+                                          // s-comm: see below.
+                                          ScheduledMessagesBar(
+                                            controller.room,
+                                            alone: true,
+                                          ),
+                                          ElevatedButton.icon(
+                                            icon: const Icon(
+                                              Icons.chevron_right,
+                                            ),
+                                            label: Text(
+                                              L10n.of(context).enterNewChat,
+                                            ),
+                                            onPressed:
+                                                controller.goToNewRoomAction,
+                                          ),
+                                        ],
                                       )
                                     : !controller.room.canSendDefaultMessages &&
                                           controller.room.membership !=
                                               Membership.invite
-                                    ? const SizedBox.shrink()
+                                    // s-comm: messages scheduled before that
+                                    // are refused, and still to be dealt with.
+                                    ? ScheduledMessagesBar(
+                                        controller.room,
+                                        alone: true,
+                                      )
                                     : Material(
                                         clipBehavior: Clip.hardEdge,
                                         color:
@@ -522,6 +541,10 @@ class ChatView extends StatelessWidget {
                                             : Column(
                                                 mainAxisSize: .min,
                                                 children: [
+                                                  // s-comm: messages to send later.
+                                                  ScheduledMessagesBar(
+                                                    controller.room,
+                                                  ),
                                                   // s-comm: who can read this.
                                                   GoSecureBanner(
                                                     room: controller.room,

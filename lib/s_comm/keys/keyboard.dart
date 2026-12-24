@@ -31,8 +31,9 @@ import 'package:matrix/matrix.dart';
 ///
 /// Always on: Ctrl+K jumps to a room, Alt+Up/Down switch rooms and with
 /// Shift spaces, Alt+Left/Right go back and forward, and in a
-/// chat Alt+R replies, Alt+E edits, Alt+= reacts and Alt+1…9 send a quick
-/// reaction, to the selected message or else the newest one.
+/// chat Alt+S sends the draft later, Alt+R replies, Alt+E edits, Alt+= reacts
+/// and Alt+1…9 send a quick reaction, to the selected message or else the
+/// newest one.
 ///
 /// With vim mode on (Settings > Chat), Escape in the message field switches
 /// to normal mode on the draft ([SCommComposerVim]); k on its first line or
@@ -170,6 +171,10 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
         }
         if (key == LogicalKeyboardKey.keyE) {
           SCommChat.edit(chat);
+          return KeyEventResult.handled;
+        }
+        if (key == LogicalKeyboardKey.keyS) {
+          chat.scheduleSend();
           return KeyEventResult.handled;
         }
         if (key == LogicalKeyboardKey.equal) {
@@ -883,6 +888,7 @@ Everywhere
   Alt+Shift+Up/Down previous / next space
   Alt+Left / Right  back / forward
   Alt+R  Alt+E      reply / edit (selected, else newest message)
+  Alt+S             send your draft later
   Alt+=  Alt+1..9   react / quick reaction 1..9
   F2 (hold)         Latin letters instead of runes
   Ctrl+.            spelling suggestions (without vim mode)
