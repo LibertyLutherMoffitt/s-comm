@@ -445,15 +445,15 @@ About dialog says which FluffyChat version the build is based on.
 is 1000000 plus the version (0.1.0 is 1000100), above every dev build, and it refuses
 a tag that is FluffyChat's own, in case one comes along with an upstream merge.
 
-**Releases on every merge: done** (`.github/workflows/release.yaml`). A merge to
-`s-comm` that changes the app is tested, built and released as the next patch version,
-which every app then offers. `scripts/next-release.sh` picks the version; changes to
+**Releases on every merge: done, but off** (`.github/workflows/release.yaml`). When on,
+a merge to `s-comm` that changes the app is tested, built and released as the next patch
+version, which every app then offers. `scripts/next-release.sh` picks the version; changes to
 only docs, tests, workflows or Nix don't release.
 
-- **A minor or major version:** Actions > Release > Run workflow. Pushing a tag like
+- **By hand (patch, minor or major):** Actions > Release > Run workflow. Pushing a tag like
   `v0.3.0` works too.
-- **Turn it off:** set the repository variable `AUTO_RELEASE` to `off` (Settings >
-  Secrets and variables > Actions > Variables). Releasing by hand still works.
+- **Turn it on:** set the repository variable `AUTO_RELEASE` to `true` (Settings >
+  Secrets and variables > Actions > Variables). Anything else is off.
 - **Merges during a release** wait, and come out together in the next one. That also
   goes for a tag pushed or a run started by hand meanwhile: if a later merge pushes it
   out of the queue (it shows as cancelled), run it again.

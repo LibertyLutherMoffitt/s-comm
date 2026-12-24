@@ -3,11 +3,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Builds s-comm for Android (signed APK), Linux, Windows and web.
-# Runs by hand, for a dev build, and from the release workflow, which every
-# merge to s-comm starts.
+# Runs on every push to s-comm (unless that releases it anyway), by hand, and
+# from the release workflow.
 name: Build
 
 on:
+  push:
+    branches: [ s-comm ]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -26,6 +28,9 @@ concurrency:
 
 jobs:
   version:
+    # With AUTO_RELEASE on, the release workflow builds each push. It calls
+    # this one with a tag, and its event is a push too.
+    if: inputs.tag || github.event_name != 'push' || vars.AUTO_RELEASE != 'true'
     runs-on: ubuntu-26.04
     outputs:
       build_args: ${{ steps.version.outputs.build_args }}

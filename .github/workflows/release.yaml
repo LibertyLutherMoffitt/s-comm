@@ -5,8 +5,8 @@
 # Releases s-comm: tests and builds every platform, publishes a GitHub release
 # with the files, which the apps then update to, and moves `stable` to it.
 #
-# - A merge to s-comm that changes the app releases the next patch version.
-#   Set the repository variable AUTO_RELEASE to `off` to stop that.
+# - With the repository variable AUTO_RELEASE set to `true`, a merge to s-comm
+#   that changes the app releases the next patch version. Off otherwise.
 # - Run by hand (Actions > Release > Run workflow), it releases s-comm as the
 #   next patch, minor or major version.
 # - Pushing a tag like v0.3.0 releases that.
@@ -41,7 +41,7 @@ jobs:
     if: >-
       github.ref_type == 'tag' ||
       (github.ref == 'refs/heads/s-comm' &&
-      (github.event_name == 'workflow_dispatch' || vars.AUTO_RELEASE != 'off'))
+      (github.event_name == 'workflow_dispatch' || vars.AUTO_RELEASE == 'true'))
     runs-on: ubuntu-26.04
     outputs:
       tag: ${{ steps.version.outputs.tag }}
