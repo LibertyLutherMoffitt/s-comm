@@ -82,6 +82,7 @@ class _AcquireSheetState extends State<AcquireSheet> {
             children: [
               if (signIn != null)
                 SiteSignInPrompt(
+                  what: 'Acquire',
                   possible: signIn.possible,
                   onSignedIn: _session.follow,
                 )

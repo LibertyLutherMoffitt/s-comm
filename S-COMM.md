@@ -219,13 +219,24 @@ codebase.
   - Quantum Tic-Tac-Toe has no rules on the server. `quantum_ttt.dart` copies the ones
     in the site's `qttt_game.html`, so a change there has to be made here too.
   - Acquire uses your rhysfuller.com account. You sign in once in the browser (OAuth
-    with PKCE, `site_account.dart`) and get a token with the site's `play` scope, which
-    only opens Acquire. The web version can't sign in, so it opens the browser.
+    with PKCE, `site_account.dart`) and get a token with the site's `play` and `feed`
+    scopes, which only open Acquire and your Feed (6d). The web version can't sign in, so it opens the browser.
 - **Still played in the browser:** the other games. The ones with accounts need the site
   to let the `play` scope into their API, and a board here. MMM needs no account, but its
   battle rules only exist in the site's JavaScript.
 - A switch in the chat settings turns cards off, since loading one shows the site
   your IP address.
+
+### 6d. Feed articles
+
+- "Share an article" in the composer's + menu lists your rhysfuller.com Feed, with a
+  search, and sends the article you pick (`lib/s_comm/feed_share/`). It uses the same
+  sign-in as Acquire, so the web version doesn't have it.
+- The message is the title, linked to the site's own share page
+  (`/feed/share/<id>/`), which works without an account. The card under it is an
+  ordinary sender-made link preview, so there is nothing special to receive.
+- From the site: the Feed's share button opens the phone's share sheet, with s-comm in
+  it. Links shared into s-comm from any app get a preview too.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 

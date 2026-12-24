@@ -21,6 +21,7 @@ import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/feed_share/feed_share_sheet.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
@@ -378,7 +379,15 @@ class ChatController extends State<ChatPageWithRoom>
     if (!mounted || !proceed) return;
     for (final item in shareItems) {
       if (item is FileShareItem) continue;
-      if (item is TextShareItem) room.sendTextEvent(item.value);
+      if (item is TextShareItem) {
+        // s-comm: links shared from other apps get a preview too.
+        SCommLinkPreviews.send(
+          room,
+          item.value,
+          withPreviews: !item.value.startsWith('/'),
+          plain: () => room.sendTextEvent(item.value),
+        );
+      }
       if (item is ContentShareItem) room.sendEvent(item.value.copy());
     }
     final files = shareItems
@@ -1668,6 +1677,9 @@ class ChatController extends State<ChatPageWithRoom>
       case AddPopupMenuActions.game: // s-comm
         StartGameSheet.start(context, room, threadRootEventId: activeThreadId);
         return;
+      case AddPopupMenuActions.article: // s-comm
+        FeedShareSheet.open(context, room, threadRootEventId: activeThreadId);
+        return;
       case AddPopupMenuActions.photoCamera:
         openCameraAction();
         return;
@@ -1904,6 +1916,7 @@ enum AddPopupMenuActions {
   file,
   poll,
   game,
+  article,
   photoCamera,
   videoCamera,
   location,
