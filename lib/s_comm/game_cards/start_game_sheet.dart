@@ -10,6 +10,8 @@ import 'package:fluffychat/s_comm/game_cards/game_play_sheet.dart';
 import 'package:fluffychat/s_comm/game_cards/game_session.dart';
 import 'package:fluffychat/s_comm/game_cards/site_account.dart';
 import 'package:fluffychat/s_comm/game_cards/site_sign_in.dart';
+import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -28,6 +30,7 @@ class StartGameSheet extends StatefulWidget {
     EventId? threadRootEventId,
   }) async {
     if (!await showTrustUserInRoomDialog(context, room)) return;
+    if (!context.mounted || !await goSecureReady(context, room)) return;
     if (!context.mounted) return;
     final name = GameNameField.suggest(room.client);
     final link = await showAdaptiveBottomSheet<GameLink>(
@@ -35,12 +38,15 @@ class StartGameSheet extends StatefulWidget {
       builder: (context) => StartGameSheet(suggestedName: name),
     );
     if (link == null) return;
-    // ignore: unawaited_futures
-    room.sendTextEvent(
+    // Sealed if a Go Secure bubble is on.
+    Future<void> send() => GoSecure.of(room.client).sendText(
+      room,
       link.page.toString(),
       threadRootEventId: threadRootEventId,
     );
-    if (!context.mounted) return;
+    if (!context.mounted) return send();
+    // ignore: unawaited_futures
+    sendOrExplain(context, send);
     await GamePlaySheet.open(context, link);
   }
 

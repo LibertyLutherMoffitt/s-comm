@@ -1,6 +1,6 @@
 # s-comm privacy policy
 
-Last updated: 21 December 2026
+Last updated: 22 December 2026
 
 s-comm is a Matrix chat app. This page says what data leaves your device when
 you use it, and where it goes.
@@ -17,6 +17,10 @@ Your account, messages, files and contacts are stored on the Matrix
 homeserver you sign in to, such as ws42.top. That server's own privacy policy
 covers what it keeps. In encrypted chats, the server only stores the
 encrypted messages and can't read them.
+
+With Go Secure on, text is also encrypted with a key that only the devices of
+the people you named have. The server, and everyone else in the chat, can
+still see who writes and when, and who is mentioned.
 
 s-comm keeps your look and chat settings (theme, colours, message style,
 typing and read receipt choices, favourite emojis, vim mode and macros) in
@@ -43,6 +47,27 @@ Release builds for Android, Windows and Linux (outside Nix) ask GitHub once
 in a while whether a newer s-comm release exists. GitHub sees your IP address
 when this happens.
 
+## Translation
+
+Nothing is translated until you ask for it. On Android, your phone's own
+translation service is asked first if it has the languages, and the text stays
+on your phone. Its language detection is used too.
+
+Otherwise s-comm can use a translation server, by default
+rhysfuller.com/translate (none in the web version). When you open the
+translate window in an unencrypted chat, s-comm contacts that server, which
+sees your IP address. It gets the text you translate only after you sign in
+there with a rhysfuller.com account. It can read that text, but doesn't store
+or log it. The sign-in stays on your device until you sign out in Settings >
+Chat, remove the server, log out of your last chat account, or end it in your
+rhysfuller.com account.
+
+Text from encrypted chats goes to the server only if you turn that on in
+Settings > Chat. There you can also pick another server, or none.
+
+If nothing can translate a message, s-comm can hand it to a translator app on
+your phone, if you agree. That app may send it online.
+
 ## Other services you choose to use
 
 Links you open, maps you open from a shared location (OpenStreetMap), and
@@ -60,7 +85,7 @@ until you sign out in the game's menu.
 
 ## On your device
 
-Your session, encryption keys, settings and cached messages are stored on
+Your session, encryption keys (also those of Go Secure), settings and cached messages are stored on
 your device. App logs stay on your device unless you share them yourself.
 
 ## Questions

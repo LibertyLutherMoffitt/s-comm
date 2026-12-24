@@ -23,6 +23,8 @@ import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
+import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
@@ -376,10 +378,24 @@ class ChatController extends State<ChatPageWithRoom>
     }
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
+    // s-comm: files aren't sealed anyway, but text may be meant for a bubble.
+    if (shareItems.any((item) => item is! FileShareItem) &&
+        (!await confirmOutsideBubble(context, room) || !mounted)) {
+      return;
+    }
     for (final item in shareItems) {
       if (item is FileShareItem) continue;
-      if (item is TextShareItem) room.sendTextEvent(item.value);
-      if (item is ContentShareItem) room.sendEvent(item.value.copy());
+      // s-comm: through Go Secure, which seals text if a bubble is on.
+      final goSecure = GoSecure.of(room.client);
+      if (item is TextShareItem) {
+        sendOrExplain(context, () => goSecure.sendText(room, item.value));
+      }
+      if (item is ContentShareItem) {
+        sendOrExplain(
+          context,
+          () => goSecure.sendForwarded(room, item.value.copy()),
+        );
+      }
     }
     final files = shareItems
         .whereType<FileShareItem>()
@@ -824,6 +840,8 @@ class ChatController extends State<ChatPageWithRoom>
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
     if (sendController.text.trim().isEmpty) return;
+    // s-comm: somebody may have gone insecure while this was being typed.
+    if (!await confirmOutsideBubble(context, room) || !mounted) return;
     _storeInputTimeoutTimer?.cancel();
     final prefs = Matrix.of(context).store;
     prefs.remove('draft_$roomId');
@@ -864,7 +882,7 @@ class ChatController extends State<ChatPageWithRoom>
         okLabel: l10n.sendAsText,
         cancelLabel: l10n.cancel,
       );
-      if (dialogResult == OkCancelResult.cancel) return;
+      if (dialogResult == OkCancelResult.cancel || !mounted) return;
       parseCommands = false;
     }
 
@@ -874,26 +892,49 @@ class ChatController extends State<ChatPageWithRoom>
       room.setTyping(false);
     }
 
-    // s-comm: link previews made by the sender (SCommLinkPreviews).
+    // s-comm: through Go Secure, which seals it if a bubble is on, and else
+    // with link previews made by the sender (SCommLinkPreviews).
     final text = sendController.text;
-    final inReplyTo = replyEvent;
-    final editEventId = editEvent?.eventId;
-    final threadRootEventId = activeThreadId;
-    SCommLinkPreviews.send(
-      room,
-      text,
-      withPreviews:
-          editEventId == null && parseCommands && !text.startsWith('/'),
-      plain: () => room.sendTextEvent(
+    final sentRoom = room;
+    final sentReply = replyEvent;
+    final sentEdit = editEvent;
+    final sentEditedFrom = sentEdit == null
+        ? null
+        : goSecureEditedFrom(sentEdit, timeline);
+    final threadId = activeThreadId;
+    final threadLastId = threadId == null ? null : threadLastEventId;
+    // ignore: unawaited_futures
+    sendOrExplain(
+      context,
+      () => SCommLinkPreviews.send(
+        sentRoom,
         text,
-        inReplyTo: inReplyTo,
-        editEventId: editEventId,
-        parseCommands: parseCommands,
-        threadRootEventId: threadRootEventId,
+        withPreviews:
+            sentEdit == null &&
+            parseCommands &&
+            !text.startsWith('/') &&
+            !goSecureKeepsDraft(sentRoom),
+        deliver: (previews) => GoSecure.of(sentRoom.client).sendText(
+          sentRoom,
+          text,
+          inReplyTo: sentReply,
+          editEventId: sentEdit?.eventId,
+          editedFrom: sentEditedFrom,
+          parseCommands: parseCommands,
+          threadRootEventId: threadId,
+          threadLastEventId: previews.isEmpty ? null : threadLastId,
+          linkPreviews: previews,
+        ),
       ),
-      inReplyTo: inReplyTo,
-      threadRootEventId: threadRootEventId,
-      threadLastEventId: threadRootEventId == null ? null : threadLastEventId,
+      onRefused: () {
+        if (!mounted || sendController.text.isNotEmpty) return;
+        setState(() {
+          sendController.text = text;
+          _inputTextIsEmpty = false;
+          replyEvent = sentReply;
+          editEvent = sentEdit;
+        });
+      },
     );
     sendController.value = TextEditingValue(
       text: pendingText,
@@ -908,7 +949,7 @@ class ChatController extends State<ChatPageWithRoom>
       pendingText = '';
     });
     // s-comm: a new message takes you down to it.
-    if (editEventId == null) sCommScrollToNewest();
+    if (sentEdit == null) sCommScrollToNewest();
   }
 
   /// s-comm: scrolls all the way down, if not there already.
@@ -1544,12 +1585,22 @@ class ChatController extends State<ChatPageWithRoom>
     setState(() {
       pendingText = sendController.text;
       editEvent = event;
-      sendController.text = event
-          .getDisplayEvent(timeline)
-          .calcLocalizedBody(MatrixLocals(L10n.of(context)), hideReply: true);
+      sendController.text = _editableText(event, timeline);
       if (clearSelection) selectedEvents.clear();
     });
     inputFocus.requestFocus();
+  }
+
+  // s-comm: a Go Secure message is edited as text, not as letters.
+  String _editableText(Event event, Timeline timeline) {
+    final displayEvent = event.getDisplayEvent(timeline);
+    return goSecureEditText(
+      displayEvent,
+      displayEvent.calcLocalizedBody(
+        MatrixLocals(L10n.of(context)),
+        hideReply: true,
+      ),
+    );
   }
 
   void editSelectedEventAction() {
@@ -1737,8 +1788,14 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void onInputBarChanged(String text) {
-    // s-comm: start on link previews while the message is written.
-    SCommLinkPreviews.prefetch(room, text);
+    // s-comm: start on link previews while the message is written, unless it
+    // may be for a Go Secure bubble: that would tell others about the link.
+    SCommLinkPreviews.prefetch(
+      room,
+      text,
+      allowed: () =>
+          !goSecureKeepsDraft(room, editEvent: editEvent, timeline: timeline),
+    );
     // s-comm: finished :shortcodes: turn into emoji once typing pauses.
     _shortcodeTimer?.cancel();
     _shortcodeTimer = Timer(const Duration(milliseconds: 600), () {
@@ -1826,9 +1883,7 @@ class ChatController extends State<ChatPageWithRoom>
   void cancelEdit() => _cancelEditWithConfirmation();
 
   Future<void> _cancelEditWithConfirmation() async {
-    final originalText = editEvent!
-        .getDisplayEvent(timeline!)
-        .calcLocalizedBody(MatrixLocals(L10n.of(context)), hideReply: true);
+    final originalText = _editableText(editEvent!, timeline!);
 
     if (sendController.text != originalText) {
       final result = await showOkCancelAlertDialog(

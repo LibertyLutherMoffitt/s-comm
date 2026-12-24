@@ -38,6 +38,8 @@ shared between your s-comm apps through account data
 (`top.ws42.scomm.settings`; device-only settings listed in
 lib/s_comm/settings_sync.dart).
 
+Also done: Go Secure (item 8, lib/s_comm/go_secure/).
+
 On branch `ux-batch-2026-12` (2026-12-23, not merged yet): right-click
 without select mode, Escape scrolls to the newest message and closes
 Ctrl+K, Android back closes the image viewer, double-tap zoom and an image
@@ -48,7 +50,7 @@ spell checking with iamb's `z=`, sender-made link previews (MSC4095), the
 key-check dialog off by default, quieter file sending, read markers in
 DMs, and a whole-width chat setting.
 
-Still open: auto-translation, notification hooks, Muninn, Go Secure.
+Still open: auto-translating whole rooms, notification hooks, Muninn.
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
 commented hooks (`// s-comm:`), so merging FluffyChat stays easy.
@@ -149,15 +151,54 @@ codebase.
   - Impeller can't be switched off in release builds; both the engine-switch
     environment variable and `--enable-impeller=false` are ignored.
 
-### 5. Auto-translation (like Microsoft Teams), medium
+### 5. Translation (like Microsoft Teams), done; auto-translate still open
 
-- Goal: make practicing Norwegian (Bokmål) and Esperanto easier.
-- UI: a translate button on each message, plus an "auto-translate this room" setting.
-- **Encrypted rooms:** message text must not leave our control. Use one of:
-  - a translator we host, e.g. LibreTranslate on our own machine;
-  - an LLM we control;
-  - translation on the phone itself.
-- Check that the chosen engine actually handles Esperanto well.
+Makes practicing Norwegian (Bokmål) and Esperanto easier. It translates between Norwegian
+Bokmål, Latin, Esperanto, German and English, only when asked: received messages (one or
+several) and your own draft before sending.
+
+**Where the code is:** `lib/s_comm/translation/`, with small hooks in `chat_view.dart`,
+`chat_input_row.dart`, `events/message.dart`, `settings_chat_view.dart` and `matrix.dart`
+(sign-out), and strings in `lib/l10n/` (en, nb, de, eo, la). Tests: `test/s_comm_translation_*_test.dart`.
+
+**Engines** (`TranslationEngine`; `TranslationService` uses the first ready one and falls
+back to the next):
+
+1. **The phone:** Android 12+'s `TranslationManager`, through `TranslatorChannel.kt`. The
+   text stays on the phone. A system service from the phone maker does the work, and many
+   phones have none. The user downloads languages in the phone's settings; asking for one
+   that isn't there is refused.
+2. **A server:** [LibreTranslate](https://github.com/LibreTranslate/LibreTranslate)'s API, on
+   every platform. It has no Latin, and goes through English for pairs without it.
+   - The default is `https://rhysfuller.com/translate`, for anyone with an account there
+     (docs/translate.md in that repo). Clear the address in Settings → Chat to use none.
+   - It answers 401 and says where to sign in. The app opens the browser once per device
+     (OAuth code with PKCE) and then renews its access by itself. The server gets no text
+     before that. Settings → Chat has a sign-out, and logging out of the last Matrix
+     account signs out here too.
+   - None by default on the web: the site has to allow the web app's `auth.html` address
+     first.
+
+"Translate with" in Settings → Chat turns the order around.
+
+**Encrypted rooms don't use the server** unless the user allows it ("Use the server in
+encrypted rooms", off by default), because it can read the text. That covers language
+detection too, which otherwise asks the phone (`TextClassifier`, Android 10+) and then the
+server.
+
+**Go Secure never uses the server**, whatever that setting says: not while a bubble is on, not
+when its key is lost or somebody else just ended it, and not while a sealed message is being
+edited. Go Secure messages themselves can't be translated.
+
+When a pair isn't ready, the dialog says why and offers what helps: a download, the sign-in,
+or allowing the server. If no engine has the pair, a received message can go to the phone's
+translator app (`ACTION_TRANSLATE`), with a warning in encrypted rooms.
+
+**Seen on a Pixel 9 (Android 17):** its service offers Norwegian (as `no`), German and
+English, but not Latin or Esperanto. Detection got all five languages right.
+
+**Later:** auto-translate a whole room; an LLM engine, the likeliest way to get Latin; and
+Translate in the desktop right-click menu.
 
 ### 6. Calls: always use Element Call, medium (mostly done already)
 
@@ -262,28 +303,44 @@ Feasibility: **medium-hard, but realistic**, because Muninn is built to be embed
 - Pin a Muninn protocol version (Muninn is at v0.10 and still changing).
 - Bluetooth is generally allowed in airplane mode on commercial flights.
 
-### 8. "Go Secure" (a joke; lowest priority, possible Friday project)
+### 8. "Go Secure" (done)
 
-Purely for trolling friends.
+Started as a joke about Enigma. It looks like Enigma, but the encryption is real.
 
 - **Trigger:** a plain message, *not* a slash command. That's funnier, because everyone
   sees the dramatic announcement:
 
   > Go secure @alice @bob
 
-- **What happens:** behind that message, s-comm quietly shares a random Enigma machine
-  setting with the s-comm users who were mentioned.
-- **From then on:** messages go out as Enigma-scrambled uppercase text. Element and
-  FluffyChat friends just see gibberish. s-comm shows gibberish too until you
-  **hold to reveal**.
-- **Off switch:** `Go insecure`.
-- **Open decision:** Enigma only does A–Z, so spaces, punctuation and emoji need
-  handling: pass them through, or encode them too.
-- **Not a security feature.** Enigma was broken in WWII. If the room has Matrix
-  encryption on, the gibberish is still properly encrypted underneath, so this never
-  weakens anything.
-- **Side effect:** non-s-comm users, including our Apple friends on FluffyChat, see
-  gibberish forever. That's either the joke or a reason to stop.
+  In a direct chat, `Go secure` is enough.
+- **What happens:** s-comm makes a random key and sends it, Olm-encrypted, to the
+  devices of everyone mentioned, plus your own. That is the bubble.
+- **From then on:** text sent by anyone in the bubble goes out as groups of five
+  letters. Element and FluffyChat friends see those letters. s-comm shows them too,
+  until you **hold to reveal** (or tap, or always; see Settings > Chat).
+- **Off switch:** `Go insecure`, from anyone in the bubble, on any client. It ends the
+  bubble for everyone in it and burns the keys, so its messages can't be read again.
+- **No slips:** after somebody else (or your other device) ends a bubble, nothing
+  you write goes out until you confirm it, also after a restart; notification
+  replies wait as a draft. Until then, and in a bubble, what you write isn't sent to
+  the translation server, and no link previews are made for it. An edit of a sealed message stays sealed with the same
+  key, and is refused once that key is burned.
+- **Cipher:** AES-256-GCM with a new nonce for each message, bound to the room, bubble
+  and sender, padded so the length says little, and written as base 26. Unlike Enigma
+  that covers spaces, punctuation and emoji, and changed messages don't open. We also
+  tried a real Enigma I: without a plugboard, one guessed word broke it in 41 ms.
+- **Message format:** `60 = KVZ QRT =` (letters, key group, start position), like a
+  wartime signal, then the letters. The content also has
+  `top.ws42.scomm.go_secure: {"signal": <bubble id>}`.
+- **What it doesn't hide:** who writes, when, who is mentioned, and roughly how long
+  a message is. Files, captions, reactions, stickers, polls and locations are sent as
+  usual, and the app says so.
+- **What it can't promise:** burning removes the keys from s-comm devices that get the
+  news. It can't undo screenshots or a modified app, and a device that stays offline
+  keeps its key until it's back. There is no ratchet: whoever gets hold of a bubble's
+  key before it's burned can read the whole bubble. New devices don't get old keys.
+- **Matrix encryption** still applies underneath, and does the heavy lifting. In rooms
+  without it, Go Secure is the only protection.
 - **A serious variant worth keeping:** a "blur messages in this room until I hold to
   reveal" display mode, which protects against someone glancing at your screen.
   Matrix's standard spoiler tag also lets other clients hide spoiler text.
@@ -296,7 +353,7 @@ Purely for trolling friends.
 4. Themes and the graphical overhaul, including the system font and avatar quality.
 5. Translation.
 6. Muninn: Android first, then desktop.
-7. Go Secure, unless it jumps the queue as a fun Friday project.
+7. Go Secure. (Done.)
 
 (Element Call is mostly already there; see item 6 above.)
 
@@ -671,4 +728,5 @@ redirect.**
 
 - How is `matrix_username` set on rhysfuller.com? (Decides account linking.)
 - Enigma mode: how to handle non-letters?
-- Which translation engine (self-hosted LibreTranslate, an LLM, or on-device)?
+- Translation: Android's on-device engine first (decided). Which language pairs do our
+  phones actually have? (So far only a Pixel 9 is known.)

@@ -69,11 +69,17 @@ abstract class SCommLinkPreviews {
   static Timer? _prefetchTimer;
 
   /// Starts making the previews once typing pauses, so sending needn't wait
-  /// for them (and half-typed links aren't fetched).
-  static void prefetch(Room room, String text) {
+  /// for them (and half-typed links aren't fetched). Nothing is fetched
+  /// unless [allowed] once typing has paused.
+  static void prefetch(
+    Room room,
+    String text, {
+    required bool Function() allowed,
+  }) {
     _prefetchTimer?.cancel();
     if (!enabled || linksIn(text).isEmpty) return;
     _prefetchTimer = Timer(const Duration(milliseconds: 800), () {
+      if (!allowed()) return;
       for (final link in linksIn(text)) {
         _preview(room, link);
       }
@@ -82,47 +88,33 @@ abstract class SCommLinkPreviews {
 
   static final Map<String, Future<void>> _queues = {};
 
-  /// Sends a text message: with previews when [text] has links and
-  /// [withPreviews] (not for edits or commands), else with [plain], which
-  /// is FluffyChat's own sending. Messages in a room go out in order, so
-  /// one waiting for its preview doesn't fall behind a later one.
-  static void send(
+  /// Sends a text message through [deliver], with its previews when [text]
+  /// has links and [withPreviews] (not for edits, commands or Go Secure).
+  /// Messages in a room go out in order, so one waiting for its preview
+  /// doesn't fall behind a later one. Fails if [deliver] does.
+  static Future<void> send(
     Room room,
     String text, {
     required bool withPreviews,
-    required Future<void> Function() plain,
-    Event? inReplyTo,
-    EventId? threadRootEventId,
-    EventId? threadLastEventId,
+    required Future<void> Function(List<Map<String, Object?>> previews) deliver,
   }) {
     final previews = withPreviews ? previewsFor(room, text) : null;
     final queued = _queues[room.id];
     if (previews == null && queued == null) {
-      unawaited(plain());
-      return;
+      return deliver(const []);
     }
-    Future<void> sendIt() async {
-      final found =
-          await (previews ?? Future.value(const <Map<String, Object?>>[]));
-      if (found.isEmpty) return plain();
-      await sendText(
-        room,
-        text,
-        previews: found,
-        inReplyTo: inReplyTo,
-        threadRootEventId: threadRootEventId,
-        threadLastEventId: threadLastEventId,
-      );
-    }
+    final sending = (queued ?? Future<void>.value()).then(
+      (_) async => deliver(await (previews ?? Future.value(const []))),
+    );
 
     late final Future<void> next;
-    next = (queued ?? Future.value())
-        .then((_) => sendIt())
+    next = sending
         .catchError((Object e) => Logs().w('s-comm: sending failed', e))
         .whenComplete(() {
           if (identical(_queues[room.id], next)) _queues.remove(room.id);
         });
     _queues[room.id] = next;
+    return sending;
   }
 
   /// The previews for the links in [text], made or still being made. Null
