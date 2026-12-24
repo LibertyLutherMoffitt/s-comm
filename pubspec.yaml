@@ -64,6 +64,7 @@ dependencies:
   livekit_client: ^2.13.2
   local_auth: ^3.0.3
   lottie: ^3.8.2
+  lua_dardo_plus: 0.3.1
   managed_configurations: ^1.2.0
   material_ui: 1.14.0
   matrix: ^20.0.0

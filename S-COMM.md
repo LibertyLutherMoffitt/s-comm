@@ -50,7 +50,9 @@ spell checking with iamb's `z=`, sender-made link previews (MSC4095), the
 key-check dialog off by default, quieter file sending, read markers in
 DMs, and a whole-width chat setting.
 
-Still open: auto-translating whole rooms, notification hooks, Muninn.
+Done since: notification hooks (see [6b](#6b-notification-hooks-custom-transforms)).
+
+Still open: auto-translating whole rooms, Muninn.
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
 commented hooks (`// s-comm:`), so merging FluffyChat stays easy.
@@ -236,10 +238,28 @@ Translate in the desktop right-click menu.
 - Feasible because s-comm builds its notifications itself after fetching and
   decrypting the event (see Push notifications), so the hook runs on the device and
   message text never leaves it.
-- Open decision: script language and sandboxing (an embedded interpreter such as Lua
-  or JS, or a small template language), plus a time limit so a slow script can't break
-  Android's background budget. Fall back to the normal notification if the script
-  fails.
+- **Done (2026-12-23)**, in `lib/s_comm/notification_hooks/`, set up in Settings →
+  Notifications → Notification hooks. Decisions:
+  - **Language:** Lua 5.3, run by `lua_dardo_plus`. It's pure Dart, so it works the
+    same on every platform and in Android's background isolate. Its string patterns
+    aren't Lua's, so we have our own (`lua_pattern.dart`). It has no `goto`.
+  - **What a hook can do:** change `notification.title`, `sender` and `body`, return a
+    text to show instead, or return `false` to hide the notification.
+  - **Pictures:** Android notifications show the picture itself only while no hook
+    changed the text, so a hook that hides what was sent hides the picture too.
+  - **Several hooks** run in order, each on the result of the one before.
+  - **Sandbox:** no files, network, modules or `load`. A script is stopped after
+    500,000 steps or half a second, whichever comes first.
+  - **A hook that fails is skipped**, and the notification is shown without it.
+  - **Synced** with the other s-comm settings, so homeserver admins can read them.
+    Account data isn't end-to-end encrypted, so whoever runs the server could also
+    add or change a hook. Each device therefore only runs scripts that were written
+    or allowed on it. What's allowed is stored on the device, by the script's exact
+    text. The server can still remove, reorder or switch your allowed hooks.
+- Hooks don't touch incoming call screens on phones, or the generic notification shown
+  when a push can't be loaded at all.
+- `lua_dardo_plus` is pinned to an exact version, because the sandbox extends one of its
+  internal classes. Check `test/s_comm_notification_hooks_test.dart` when updating it.
 
 ### 6c. Game cards
 
