@@ -243,6 +243,15 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
       SCommChat.cancel(chat);
       return KeyEventResult.handled;
     }
+    // Escape that would do nothing else, also in the message field: back
+    // down to the newest message.
+    if (isDown &&
+        key == LogicalKeyboardKey.escape &&
+        chat != null &&
+        (!_isTyping || chat.inputFocus.hasPrimaryFocus) &&
+        SCommChat.scrollToNewestIfIdle(chat)) {
+      return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
   }
 
@@ -882,6 +891,7 @@ Everywhere
   Alt+S             send your draft later
   Alt+=  Alt+1..9   react / quick reaction 1..9
   F2 (hold)         Latin letters instead of runes
+  Ctrl+.            spelling suggestions (without vim mode)
 
 Vim mode: the message field
   Esc               normal mode on your draft
@@ -897,6 +907,8 @@ Vim mode: the message field
   v V               select, then d c y or ~
   Enter             send
   k on line 1, Esc   up to the messages
+  z=  then 1..9     spelling suggestions for the word, pick one
+  za                add the word to your dictionary
 
 Vim mode: the messages
   j k  Up Down      next / previous message (counts work: 5k)

@@ -11,6 +11,8 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/go_secure/phrases.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -37,6 +39,10 @@ class ScheduledMessage {
   final String? threadRoot;
   final String? threadLast;
 
+  /// The people in the Go Secure bubble it was written in: nobody else may
+  /// read it. Null if there was none.
+  final Set<String>? bubble;
+
   /// When to try again, once an attempt has failed.
   final DateTime? retryAt;
   final int attempts;
@@ -44,6 +50,9 @@ class ScheduledMessage {
   /// The server refused it, or this account is no longer in the room, so it
   /// waits for the user instead.
   final bool refused;
+
+  /// It was [refused] because that [bubble] is gone, or its key.
+  final bool bubbleGone;
 
   const ScheduledMessage({
     required this.id,
@@ -55,9 +64,11 @@ class ScheduledMessage {
     this.replyTo,
     this.threadRoot,
     this.threadLast,
+    this.bubble,
     this.retryAt,
     this.attempts = 0,
     this.refused = false,
+    this.bubbleGone = false,
   });
 
   DateTime get due => retryAt ?? sendAt;
@@ -74,24 +85,47 @@ class ScheduledMessage {
         replyTo: replyTo,
         threadRoot: threadRoot,
         threadLast: threadLast,
+        bubble: bubble,
       );
 
-  ScheduledMessage failed({required bool refused, required DateTime now}) =>
-      ScheduledMessage(
-        id: id,
-        clientName: clientName,
-        roomId: roomId,
-        roomName: roomName,
-        text: text,
-        sendAt: sendAt,
-        replyTo: replyTo,
-        threadRoot: threadRoot,
-        threadLast: threadLast,
-        // 1, 2, 4, 8 and then every 15 minutes.
-        retryAt: now.add(Duration(minutes: min(1 << min(attempts, 4), 15))),
-        attempts: attempts + 1,
-        refused: refused,
-      );
+  /// The same message, for whoever can read the chat by the time it's sent.
+  ScheduledMessage withoutBubble() => ScheduledMessage(
+    id: id,
+    clientName: clientName,
+    roomId: roomId,
+    roomName: roomName,
+    text: text,
+    sendAt: sendAt,
+    replyTo: replyTo,
+    threadRoot: threadRoot,
+    threadLast: threadLast,
+    retryAt: retryAt,
+    attempts: attempts,
+    refused: refused,
+    bubbleGone: bubbleGone,
+  );
+
+  ScheduledMessage failed({
+    required bool refused,
+    required DateTime now,
+    bool bubbleGone = false,
+  }) => ScheduledMessage(
+    id: id,
+    clientName: clientName,
+    roomId: roomId,
+    roomName: roomName,
+    text: text,
+    sendAt: sendAt,
+    replyTo: replyTo,
+    threadRoot: threadRoot,
+    threadLast: threadLast,
+    bubble: bubble,
+    // 1, 2, 4, 8 and then every 15 minutes.
+    retryAt: now.add(Duration(minutes: min(1 << min(attempts, 4), 15))),
+    attempts: attempts + 1,
+    refused: refused,
+    bubbleGone: bubbleGone,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -106,6 +140,8 @@ class ScheduledMessage {
     'retry_at': ?retryAt?.millisecondsSinceEpoch,
     'attempts': attempts,
     'refused': refused,
+    'bubble': ?bubble?.toList(),
+    'bubble_gone': bubbleGone,
   };
 
   factory ScheduledMessage.fromJson(Map<String, Object?> json) {
@@ -125,6 +161,8 @@ class ScheduledMessage {
           : DateTime.fromMillisecondsSinceEpoch(retryAt),
       attempts: json['attempts'] as int? ?? 0,
       refused: json['refused'] as bool? ?? false,
+      bubble: (json['bubble'] as List?)?.cast<String>().toSet(),
+      bubbleGone: json['bubble_gone'] as bool? ?? false,
     );
   }
 }
@@ -161,9 +199,20 @@ abstract class SCommScheduledSend {
   /// Commands that only write a message. Others act on the room or account,
   /// which nobody should have happen hours later.
   static final _command = RegExp(r'^/(\w+)');
-  static bool canSchedule(String text) {
+  static bool canSchedule(String text) => whyNot(text) == null;
+
+  /// Why [text] can't be sent later, or null if it can.
+  static String? whyNot(String text) {
     final command = _command.firstMatch(text)?[1]?.toLowerCase();
-    return command == null || command == 'me' || command == 'plain';
+    if (command != null && command != 'me' && command != 'plain') {
+      return 'Of the / commands, only /me and /plain can be sent later';
+    }
+    // These too would do something hours later.
+    if (GoSecurePhrases.isEnd(text) ||
+        GoSecurePhrases.parseStart(text) != null) {
+      return 'Going secure or insecure only works right away';
+    }
+    return null;
   }
 
   static void start(List<Client> clients) {
@@ -312,13 +361,19 @@ abstract class SCommScheduledSend {
     changes.value++;
     var sent = false;
     var refused = false;
+    var bubbleGone = false;
     try {
       // The same transaction ID makes it safe to try again after a timeout,
       // even if this attempt still arrives.
       sent = await _send(message).timeout(const Duration(minutes: 2));
     } catch (e, s) {
       Logs().w('Unable to send a scheduled message', e, s);
+      bubbleGone =
+          e is GoSecureException &&
+          (e.problem == GoSecureProblem.bubbleEnded ||
+              e.problem == GoSecureProblem.keyLost);
       refused =
+          e is GoSecureException ||
           e is _NotInRoom ||
           e is EventTooLarge ||
           (e is MatrixException && e.error == MatrixError.M_FORBIDDEN);
@@ -328,7 +383,13 @@ abstract class SCommScheduledSend {
     if (sent) {
       await remove(message.id);
     } else if (_get(message.id) != null) {
-      await save(message.failed(refused: refused, now: DateTime.now()));
+      await save(
+        message.failed(
+          refused: refused,
+          bubbleGone: bubbleGone,
+          now: DateTime.now(),
+        ),
+      );
       if (refused) await _notifyRefused(message);
     }
   }
@@ -414,14 +475,37 @@ abstract class SCommScheduledSend {
     final threadRoot = message.threadRoot;
     final threadLast = message.threadLast;
     final command = _command.firstMatch(message.text)?[1]?.toLowerCase();
+    final text = command == null
+        ? message.text
+        : message.text.substring(command.length + 1).trimLeft();
+    final inReplyTo = replyTo == null
+        ? null
+        : await room.getEventById(EventId(replyTo));
+
+    // Sealed if a Go Secure bubble is on. If it was written in one, only for
+    // the people who were in that.
+    final sealed = await GoSecure.of(client).seal(
+      room,
+      text,
+      emote: command == 'me',
+      inReplyTo: inReplyTo,
+      onlyFor: message.bubble,
+    );
+    if (sealed != null) {
+      final eventId = await room.sendEvent(
+        sealed,
+        txid: message.id,
+        inReplyTo: inReplyTo,
+        threadRootEventId: threadRoot == null ? null : EventId(threadRoot),
+        threadLastEventId: threadLast == null ? null : EventId(threadLast),
+        displayPendingEvent: false,
+      );
+      return eventId != null;
+    }
     final eventId = await room.sendTextEvent(
-      command == null
-          ? message.text
-          : message.text.substring(command.length + 1).trimLeft(),
+      text,
       txid: message.id,
-      inReplyTo: replyTo == null
-          ? null
-          : await room.getEventById(EventId(replyTo)),
+      inReplyTo: inReplyTo,
       msgtype: command == 'me' ? MessageTypes.Emote : MessageTypes.Text,
       parseMarkdown: command != 'plain',
       parseCommands: false,

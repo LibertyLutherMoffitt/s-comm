@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/await_echo.dart';
 import 'package:fluffychat/widgets/permission_slider_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -240,7 +241,7 @@ Future<void> showMemberActionsPopupMenu({
       }
       await showFutureLoadingDialog(
         context: context,
-        future: () => user.setPower(power),
+        future: () => user.sCommSetPower(power), // s-comm
       );
       return;
     case _MemberActions.approve:
@@ -339,12 +340,12 @@ Future<void> showMemberActionsPopupMenu({
       }
       await showFutureLoadingDialog(
         context: context,
-        future: () => user.setPower(100),
+        future: () => user.sCommSetPower(100), // s-comm
       );
     case _MemberActions.makeModerator:
       await showFutureLoadingDialog(
         context: context,
-        future: () => user.setPower(50),
+        future: () => user.sCommSetPower(50), // s-comm
       );
     case _MemberActions.removeAdmin:
     case _MemberActions.removeModerator:
@@ -356,7 +357,7 @@ Future<void> showMemberActionsPopupMenu({
           0;
       await showFutureLoadingDialog(
         context: context,
-        future: () => user.setPower(defaultUserLevel),
+        future: () => user.sCommSetPower(defaultUserLevel), // s-comm
       );
   }
 }

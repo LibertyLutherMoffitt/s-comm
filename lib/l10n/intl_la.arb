@@ -139,5 +139,296 @@
     "@mirror": {
         "type": "String",
         "placeholders": {}
+    },
+    "translate": "Vertere",
+    "@translate": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateDraft": "Adumbrationem vertere",
+    "@translateDraft": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateFrom": "Ex",
+    "@translateFrom": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateInto": "In",
+    "@translateInto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateMessagesInto": "Nuntios vertere in",
+    "@translateMessagesInto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "hideTranslation": "Versionem celare",
+    "@hideTranslation": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translating": "Vertitur…",
+    "@translating": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "openTranslationSettings": "Optiones aperire",
+    "@openTranslationSettings": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "openInTranslatorApp": "In applicatione interpretandi aperire",
+    "@openInTranslatorApp": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "noTranslatorApp": "Nulla applicatio interpretandi in hoc telephono inventa est.",
+    "@noTranslatorApp": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationHandoffEncryptedWarning": "Hic nuntius ex conclavi cryptographico venit. Applicatio tua interpretandi eum ad servitores suos mittere potest. Visne tamen eum ibi aperire?",
+    "@translationHandoffEncryptedWarning": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairReady": "Paratum",
+    "@translationPairReady": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairNeedsDownload": "Prius in optionibus interpretandi telephoni tui demittendum est",
+    "@translationPairNeedsDownload": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairDownloading": "Demittitur…",
+    "@translationPairDownloading": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairUnavailable": "Hoc par linguarum praesto non est",
+    "@translationPairUnavailable": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageNorwegianBokmal": "Norvegica (Bokmål)",
+    "@languageNorwegianBokmal": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageLatin": "Latina",
+    "@languageLatin": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageEsperanto": "Esperanto",
+    "@languageEsperanto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageGerman": "Germanica",
+    "@languageGerman": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageEnglish": "Anglica",
+    "@languageEnglish": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translatedFrom": "Versum ex: {language}",
+    "@translatedFrom": {
+        "type": "String",
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "draftTranslatedInto": "Adumbratio versa in: {language}",
+    "@draftTranslatedInto": {
+        "type": "String",
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationNeedsDownload": "Telephonum tuum prius {source} → {target} demittere debet.",
+    "@translationNeedsDownload": {
+        "type": "String",
+        "placeholders": {
+            "source": {
+                "type": "String"
+            },
+            "target": {
+                "type": "String"
+            }
+        }
+    },
+    "translationUnsupported": "{source} → {target} verti non potest.",
+    "@translationUnsupported": {
+        "type": "String",
+        "placeholders": {
+            "source": {
+                "type": "String"
+            },
+            "target": {
+                "type": "String"
+            }
+        }
+    },
+    "translationFailed": "Versio defecit: {reason}",
+    "@translationFailed": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "translateCountMessages": "{count} nuntios vertere",
+    "@translateCountMessages": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "translateDetectsEachLanguage": "Lingua cuiusque nuntii sponte agnoscitur.",
+    "@translateDetectsEachLanguage": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationLanguageNotRecognized": "Nuntii quorum lingua agnita non est: {count}",
+    "@translationLanguageNotRecognized": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "translationAlreadyInLanguage": "Nuntii iam hac lingua scripti: {count} ({language})",
+    "@translationAlreadyInLanguage": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationPairReadyOnServer": "Paratum, per servitorem tuum interpretandi",
+    "@translationPairReadyOnServer": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServer": "Servitor interpretandi",
+    "@translationServer": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerHint": "Inscriptio servitoris LibreTranslate. Textus quem vertis ad eum mitti potest. Vacuum relinque si nullum vis.",
+    "@translationServerHint": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerNotSet": "Non statutus",
+    "@translationServerNotSet": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerInvalid": "Inscriptionem https:// insere",
+    "@translationServerInvalid": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerUnusable": "Hic servitor adhiberi non potest: {reason}",
+    "@translationServerUnusable": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "translationServerLanguages": "Linguae in hoc servitore: {languages}",
+    "@translationServerLanguages": {
+        "type": "String",
+        "placeholders": {
+            "languages": {
+                "type": "String"
+            }
+        }
+    },
+    "translationServerInEncryptedRooms": "Servitorem in conclavibus cryptographicis adhibere",
+    "@translationServerInEncryptedRooms": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerInEncryptedRoomsBody": "Servitor textum quem vertis legere potest",
+    "@translationServerInEncryptedRoomsBody": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationSignInTo": "Ad vertendum apud {host} inscribere",
+    "@translationSignInTo": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
+    "translationSignOutOf": "Ab {host} exire",
+    "@translationSignOutOf": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
+    "translationSignInOnce": "Hoc navigatrum tuum aperit. Semel tantum in hoc instrumento facere debes.",
+    "@translationSignInOnce": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationSignInFailed": "Inscriptio non successit: {reason}",
+    "@translationSignInFailed": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "signIn": "Inscribere",
+    "@signIn": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationMethod": "Vertere per",
+    "@translationMethod": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationMethodPhone": "Primum hoc telephonum, deinde servitorem",
+    "@translationMethodPhone": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationMethodServer": "Primum servitorem, deinde hoc telephonum",
+    "@translationMethodServer": {
+        "type": "String",
+        "placeholders": {}
     }
 }

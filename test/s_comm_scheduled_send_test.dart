@@ -67,7 +67,13 @@ void main() {
     for (final text in ['hi', '/me waves', '/plain *x*', 'a /leave', '/ x']) {
       expect(SCommScheduledSend.canSchedule(text), isTrue, reason: text);
     }
-    for (final text in ['/leave', '/kick @a:b', '/LOGOUT']) {
+    for (final text in [
+      '/leave',
+      '/kick @a:b',
+      '/LOGOUT',
+      'Go secure @bob',
+      'go insecure!',
+    ]) {
       expect(SCommScheduledSend.canSchedule(text), isFalse, reason: text);
     }
   });
@@ -217,6 +223,7 @@ void main() {
                     context,
                     room,
                     text: 'good morning',
+                    bubble: null,
                   ),
                   child: IconButton(
                     tooltip: 'Send',
@@ -225,6 +232,7 @@ void main() {
                       context,
                       room,
                       text: 'good morning',
+                      bubble: null,
                     ),
                     icon: const Icon(Icons.send_outlined),
                   ),

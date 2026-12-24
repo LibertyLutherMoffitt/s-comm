@@ -129,3 +129,12 @@ path = [
 precedence = "override"
 SPDX-FileCopyrightText = "2026-Present s-comm contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Spell checking word lists, made by assets/s-comm/spell/build_dicts.py
+# from Hunspell dictionaries.
+[[annotations]]
+path = ["assets/s-comm/spell/en.fc.gz"]
+precedence = "override"
+SPDX-FileCopyrightText = "2000-2026 Kevin Atkinson (SCOWL, https://wordlist.aspell.net)"
+SPDX-License-Identifier = "LicenseRef-SCOWL"
+

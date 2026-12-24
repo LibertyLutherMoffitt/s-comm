@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
@@ -41,23 +43,22 @@ String _capitalized(String text) =>
     text.replaceRange(0, 1, text[0].toUpperCase());
 
 /// Asks when to send [text] to [room] and schedules it. Returns whether it
-/// was scheduled.
+/// was scheduled. If it was written in a Go Secure bubble, [bubble] is who may
+/// read it.
 Future<bool> scheduleMessage(
   BuildContext context,
   Room room, {
   required String text,
+  required Set<String>? bubble,
   String? replyTo,
   String? threadRoot,
   String? threadLast,
 }) async {
-  if (!SCommScheduledSend.canSchedule(text)) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Of the / commands, only /me and /plain can be sent later',
-        ),
-      ),
-    );
+  final problem = SCommScheduledSend.whyNot(text);
+  if (problem != null) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(problem)));
     return false;
   }
   final roomName = room.getLocalizedDisplayname(MatrixLocals(L10n.of(context)));
@@ -74,6 +75,7 @@ Future<bool> scheduleMessage(
       replyTo: replyTo,
       threadRoot: threadRoot,
       threadLast: threadLast,
+      bubble: bubble,
     ),
   );
   return true;
@@ -195,6 +197,31 @@ class ScheduledMessagesBar extends StatelessWidget {
   );
 }
 
+/// Whether a message may be sent although the bubble it was written in is gone.
+Future<bool> _confirmWithoutBubble(BuildContext context) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.lock_open_outlined),
+        title: const Text('No longer secure'),
+        content: const Text(
+          'The Go Secure bubble you wrote this in is gone. Whoever can read '
+          'this chat when it is sent will be able to read it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(L10n.of(context).cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Send it anyway'),
+          ),
+        ],
+      ).withLatinLetters(),
+    ) ??
+    false;
+
 enum _Action { sendNow, time, text, delete }
 
 class _ScheduledMessagesSheet extends StatelessWidget {
@@ -206,9 +233,19 @@ class _ScheduledMessagesSheet extends StatelessWidget {
     ScheduledMessage message,
     _Action action,
   ) async {
+    final outside = message.bubbleGone && action != _Action.delete;
+    if (outside) {
+      if (!await _confirmWithoutBubble(context) || !context.mounted) return;
+      message = message.withoutBubble();
+    }
+    Future<void> acknowledge() async {
+      if (outside) await GoSecure.of(room.client).acknowledgeEnd(room.id);
+    }
+
     ScheduledMessage? changed;
     switch (action) {
       case _Action.sendNow:
+        await acknowledge();
         await SCommScheduledSend.sendNow(message);
       case _Action.delete:
         await SCommScheduledSend.remove(message.id);
@@ -226,13 +263,12 @@ class _ScheduledMessagesSheet extends StatelessWidget {
           maxLines: 8,
           validator: (text) => text.trim().isEmpty
               ? 'Write something, or delete the message instead'
-              : SCommScheduledSend.canSchedule(text)
-              ? null
-              : 'Only /me and /plain can be sent later',
+              : SCommScheduledSend.whyNot(text),
         );
         if (text != null) changed = message.changed(text: text);
     }
     if (changed == null) return;
+    await acknowledge();
     // Its time may have come while the dialog was open.
     final waiting = SCommScheduledSend.forRoom(
       room,
@@ -276,7 +312,9 @@ class _ScheduledMessagesSheet extends StatelessWidget {
               ),
               subtitle: message.refused
                   ? Text(
-                      'The server refused it',
+                      message.bubbleGone
+                          ? 'Held back: its Go Secure bubble is gone'
+                          : 'The server refused it',
                       style: TextStyle(color: error),
                     )
                   : Text(

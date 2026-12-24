@@ -15,6 +15,8 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/image_edit_geometry.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/s_comm/enter_to_confirm.dart';
+import 'package:fluffychat/s_comm/go_secure/banner.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -49,7 +51,8 @@ class SendFileDialog extends StatefulWidget {
 }
 
 class SendFileDialogState extends State<SendFileDialog> {
-  bool compress = true;
+  // s-comm: off by default (Settings > Chat), like Element.
+  bool compress = SCommSettings.compressPictures.value;
   bool spoiler = false;
 
   /// Images smaller than 20kb don't need compression.
@@ -96,7 +99,8 @@ class SendFileDialogState extends State<SendFileDialog> {
 
     if (ForegroundServices.platformSupported) {
       await ForegroundServices.startService('send_files');
-    } else {
+    } else if (SCommSettings.fileSendingText.value) {
+      // s-comm: only with the setting; the spinner under the file is enough.
       scaffoldMessenger.showLoadingSnackBar(
         l10n.sendingFilesDoNotExit(widget.files.length),
       );
@@ -137,7 +141,8 @@ class SendFileDialogState extends State<SendFileDialog> {
             maxUploadSize: maxUploadSize,
           );
           scaffoldMessenger.clearSnackBars();
-          if (!ForegroundServices.platformSupported) {
+          if (!ForegroundServices.platformSupported &&
+              SCommSettings.fileSendingText.value) {
             scaffoldMessenger.showLoadingSnackBar(
               l10n.sendingFilesDoNotExit(widget.files.length),
             );
@@ -276,6 +281,8 @@ class SendFileDialogState extends State<SendFileDialog> {
                 mainAxisSize: .min,
                 children: [
                   const SizedBox(height: 12),
+                  // s-comm: only text is sealed.
+                  GoSecureFileWarning(room: widget.room),
                   if (uniqueFileType == 'image')
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16.0),

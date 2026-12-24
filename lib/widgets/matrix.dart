@@ -8,7 +8,9 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
+import 'package:fluffychat/s_comm/translation/translators.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
@@ -282,6 +284,8 @@ class MatrixState extends State<Matrix> {
             ).showSnackBar(SnackBar(content: Text(l10n.oneClientLoggedOut)));
             return;
           }
+          // s-comm: whoever signs in next isn't necessarily the same person.
+          Translators.account.signOut();
           FluffyChatApp.router.go('/');
         });
     onUiaRequest[name] ??= c.onUiaRequest.stream.listen(uiaRequestHandler);
@@ -414,6 +418,8 @@ class MatrixState extends State<Matrix> {
     }
     final foreground = state == AppLifecycleState.resumed;
     for (final client in widget.clients) {
+      // s-comm: a push may have been handled in the background meanwhile.
+      if (foreground) GoSecure.of(client).reload().ignore();
       client.syncPresence = state == AppLifecycleState.resumed
           ? null
           : PresenceType.unavailable;

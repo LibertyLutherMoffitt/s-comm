@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer_view.dart';
+import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/show_scaffold_dialog.dart';
 import 'package:fluffychat/widgets/share_scaffold_dialog.dart';
@@ -102,7 +103,8 @@ class ImageViewerController extends State<ImageViewer> {
     context: context,
     builder: (context) => ShareScaffoldDialog(
       items: [
-        ContentShareItem(currentEvent.content.copy()..remove('m.relates_to')),
+        // s-comm: marked as forwarded (who wrote it, and when).
+        ContentShareItem(SCommForwarded.content(currentEvent)),
       ],
     ),
   );
@@ -112,6 +114,14 @@ class ImageViewerController extends State<ImageViewer> {
 
   /// Save this file with a system call.
   void shareFileAction(BuildContext context) => currentEvent.shareFile(context);
+
+  /// s-comm: whether the open picture is zoomed in, when a swipe pans it
+  /// instead of turning the page.
+  bool sCommZoomed = false;
+
+  void sCommSetZoomed(bool zoomed) {
+    if (zoomed != sCommZoomed) setState(() => sCommZoomed = zoomed);
+  }
 
   static const maxScaleFactor = 1.5;
 
