@@ -33,6 +33,10 @@ const _primaryColorKey = 'primary_color';
 ///   can change account data could add one, so each device asks first.
 /// - Lock screen message text: a phone and a desktop are seen by different
 ///   people, so each device keeps its own (off by default).
+/// - How Go Secure messages are revealed: on a phone on the train and a
+///   desktop at home, different people look over your shoulder.
+/// - Translation: the server, and whether it may see text from encrypted
+///   rooms. Each device signs in to it separately.
 /// - Habits that depend on the device: Enter to send, double tap to react,
 ///   recent emojis, the emoji language, microphone and call volume
 ///   settings, update checks, and which panels and filters are open.
@@ -61,9 +65,12 @@ final Map<String, Object> sCommSyncedSettings = {
   ])
     s.key: s.defaultValue as Object,
   for (final s in <SCommSetting<Object>>[
+    SCommSettings.gameCards,
     SCommSettings.vimMode,
     SCommSettings.vimMacros,
     SCommSettings.notificationHooks,
+    SCommSettings.goSecureStyle,
+    SCommSettings.goSecureAnimations,
     SCommSettings.themePreset,
     SCommSettings.backgroundColor,
     SCommSettings.accentColor,

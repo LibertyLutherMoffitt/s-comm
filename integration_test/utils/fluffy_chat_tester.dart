@@ -118,12 +118,30 @@ extension type FluffyChatTester(WidgetTester tester) {
   }) async {
     final finder = await _ensureVisible(object, index: index);
 
-    _print('⌨️ Enter "$text" into "${object.describe()}"');
-    await tester.enterText(finder, text);
-    FocusManager.instance.primaryFocus?.unfocus();
-    // Otherwise the next enterText into the same field won't reconnect the keyboard:
-    tester.binding.focusedEditable = null;
-    if (pumpAndSettle) await tester.pumpAndSettle();
+    // s-comm: the device's real keyboard is connected as well, and sometimes
+    // the field ends up with its old text. Dialogs then save the old value.
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      _print('⌨️ Enter "$text" into "${object.describe()}"');
+      await tester.enterText(finder, text);
+      FocusManager.instance.primaryFocus?.unfocus();
+      // Otherwise the next enterText into the same field won't reconnect the keyboard:
+      tester.binding.focusedEditable = null;
+      if (!pumpAndSettle) return;
+      await tester.pumpAndSettle();
+
+      final field = find
+          .descendant(
+            of: finder,
+            matching: find.byType(EditableText),
+            matchRoot: true,
+          )
+          .evaluate()
+          .firstOrNull;
+      if (field == null) return;
+      final actual = (field.widget as EditableText).controller.text;
+      if (actual == text) return;
+      _print('⚠️ The field has "$actual" instead (attempt $attempt of 3)');
+    }
   }
 
   Future<void> scrollUntilVisible(

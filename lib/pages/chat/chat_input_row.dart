@@ -8,6 +8,8 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/recording_input_row.dart';
 import 'package:fluffychat/pages/chat/recording_view_model.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -176,6 +178,22 @@ class ChatInputRow extends StatelessWidget {
                             contentPadding: const EdgeInsets.all(0),
                           ),
                         ),
+                        // s-comm: play a rhysfuller.com game in the chat.
+                        if (SCommSettings.gameCards.value)
+                          PopupMenuItem(
+                            value: AddPopupMenuActions.game,
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    theme.colorScheme.onPrimaryContainer,
+                                foregroundColor:
+                                    theme.colorScheme.primaryContainer,
+                                child: const Icon(Icons.casino_outlined),
+                              ),
+                              title: const Text('Start a game'),
+                              contentPadding: const EdgeInsets.all(0),
+                            ),
+                          ),
                         PopupMenuDivider(),
                         if (PlatformInfos.isMobile) ...[
                           PopupMenuItem(
@@ -251,6 +269,24 @@ class ChatInputRow extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  // s-comm: translate the draft.
+                  AnimatedContainer(
+                    duration: FluffyThemes.animationDuration,
+                    curve: FluffyThemes.animationCurve,
+                    width: textMessageOnly && controller.canTranslateDraft
+                        ? 48
+                        : 0,
+                    height: height,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(),
+                    clipBehavior: Clip.hardEdge,
+                    child: IconButton(
+                      tooltip: L10n.of(context).translateDraft,
+                      color: theme.colorScheme.onPrimaryContainer,
+                      icon: const Icon(Icons.translate),
+                      onPressed: controller.translateDraftAction,
                     ),
                   ),
                   Container(

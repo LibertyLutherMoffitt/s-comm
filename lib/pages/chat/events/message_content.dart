@@ -11,6 +11,9 @@ import 'package:fluffychat/pages/chat/events/poll.dart';
 import 'package:fluffychat/pages/chat/events/video_player.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
 import 'package:fluffychat/s_comm/big_emoji.dart';
+import 'package:fluffychat/s_comm/game_cards/game_card.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/go_secure/message.dart';
 import 'package:fluffychat/s_comm/link_preview_cards.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
@@ -176,6 +179,14 @@ class MessageContent extends StatelessWidget {
                 fontSize: fontSize,
               );
             }
+            // s-comm: Go Secure messages.
+            if (GoSecure.isSignal(event)) {
+              return GoSecureMessage(
+                event,
+                textColor: textColor,
+                linkColor: linkColor,
+              );
+            }
             var html = AppSettings.renderHtml.value && event.isRichMessage
                 ? event.formattedText
                 : event
@@ -215,18 +226,27 @@ class MessageContent extends StatelessWidget {
               ),
             );
             // s-comm: link previews the sender put in the message.
-            if (!event.content.containsKey(SCommLinkPreviews.key)) return text;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                text,
-                SCommLinkPreviewCards(
-                  event: event,
-                  textColor: textColor,
-                  linkColor: linkColor,
-                ),
-              ],
+            final message = !event.content.containsKey(SCommLinkPreviews.key)
+                ? text
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      text,
+                      SCommLinkPreviewCards(
+                        event: event,
+                        textColor: textColor,
+                        linkColor: linkColor,
+                      ),
+                    ],
+                  );
+            // s-comm: rhysfuller.com game links get a card with the board.
+            return SCommGameCards(
+              text: event.calcUnlocalizedBody(
+                hideReply: true,
+                plaintextBody: true,
+              ),
+              child: message,
             );
         }
       case PollEventContent.startType:
