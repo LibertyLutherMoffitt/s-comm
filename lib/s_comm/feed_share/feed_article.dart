@@ -6,6 +6,8 @@ import 'dart:convert';
 
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
 import 'package:fluffychat/s_comm/game_cards/site_account.dart';
+import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:html/parser.dart';
 import 'package:matrix/matrix.dart';
@@ -72,9 +74,24 @@ class FeedArticle {
   static const pageSize = 30;
 
   /// Sends the title, linked, with a preview if those are on. Built here since
-  /// a title isn't Markdown and shouldn't mention anyone.
+  /// a title isn't Markdown and shouldn't mention anyone. Sealed, without a
+  /// preview, if a Go Secure bubble is on.
   Future<void> send(Room room, {EventId? threadRootEventId}) async {
-    final previews = await SCommLinkPreviews.previewsFor(room, '$link');
+    final previews = goSecureKeepsDraft(room)
+        ? null
+        : await SCommLinkPreviews.previewsFor(room, '$link');
+    // Go Secure messages are always Markdown. The SDK escapes < and > itself.
+    final literal = title.replaceAllMapped(
+      RegExp(r'[!-%\x27-/:;=?@\[-`{-~]'),
+      (m) => '\\${m[0]}',
+    );
+    final sealed = await GoSecure.of(
+      room.client,
+    ).seal(room, '[$literal]($link)', mentions: false);
+    if (sealed != null) {
+      await room.sendEvent(sealed, threadRootEventId: threadRootEventId);
+      return;
+    }
     await room.sendEvent({
       'msgtype': MessageTypes.Text,
       'body': '$title\n$link',

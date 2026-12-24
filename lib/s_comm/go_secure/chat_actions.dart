@@ -1,0 +1,132 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/go_secure/phrases.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
+String describeGoSecureProblem(GoSecureException e) => switch (e.problem) {
+  GoSecureProblem.nobodyMentioned =>
+    'Say who with, for example: Go secure @alice @bob',
+  GoSecureProblem.unknownPerson => '${e.detail} isn\'t in this chat',
+  GoSecureProblem.noDevices =>
+    '${e.detail} has no device that can receive the key',
+  GoSecureProblem.tooLong => 'Too long to send in one Go Secure message',
+  GoSecureProblem.keyLost =>
+    'Not sent: this device has lost the key. Go insecure first.',
+  GoSecureProblem.bubbleEnded =>
+    'Not sent: somebody went insecure in the meantime',
+  GoSecureProblem.editBurned =>
+    'Not changed: the keys of this message are burned',
+  GoSecureProblem.notEnded => 'Couldn\'t go insecure, the bubble is still on',
+};
+
+/// Asks before sending if somebody ended the bubble while this was being
+/// written, as it may have been meant for the bubble only.
+Future<bool> confirmOutsideBubble(BuildContext context, Room room) async {
+  final goSecure = GoSecure.of(room.client);
+  if (!goSecure.endedByOther(room.id)) return true;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: const Icon(Icons.lock_open_outlined),
+      title: const Text('No longer secure'),
+      content: const Text(
+        'Somebody went insecure in the meantime. Everyone in this chat will '
+        'be able to read your message.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Send anyway'),
+        ),
+      ],
+    ).withLatinLetters(),
+  );
+  if (confirmed != true) return false;
+  await goSecure.acknowledgeEnd(room.id);
+  return true;
+}
+
+/// Before somebody picks something to send: whether anything can be sent. Asks
+/// if the bubble was ended by somebody else, and explains any other problem.
+Future<bool> goSecureReady(BuildContext context, Room room) async {
+  if (!await confirmOutsideBubble(context, room) || !context.mounted) {
+    return false;
+  }
+  var ready = false;
+  await sendOrExplain(context, () async {
+    await GoSecure.of(room.client).readersIn(room.id);
+    ready = true;
+  });
+  return ready;
+}
+
+/// Runs [send], and if Go Secure refused, says why and calls [onRefused],
+/// for example to put the text back in the composer.
+Future<void> sendOrExplain(
+  BuildContext context,
+  Future<void> Function() send, {
+  VoidCallback? onRefused,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await send();
+  } on GoSecureException catch (e) {
+    onRefused?.call();
+    messenger.showSnackBar(SnackBar(content: Text(describeGoSecureProblem(e))));
+  }
+}
+
+Future<void> goInsecure(BuildContext context, Room room) => sendOrExplain(
+  context,
+  () => GoSecure.of(room.client).sendText(room, GoSecurePhrases.end),
+);
+
+/// What goes in the composer to edit [event]: the text for a message this
+/// device can open, otherwise [fallback].
+String goSecureEditText(Event event, String fallback) =>
+    GoSecure.isSignal(event)
+    ? GoSecure.of(event.room.client).open(event)?.text ?? fallback
+    : fallback;
+
+/// Whether what's in the composer may be meant for a bubble only, so it
+/// mustn't leave this device in the clear: see [GoSecure.keepsDraft]. The text
+/// of a sealed message being edited never may.
+bool goSecureKeepsDraft(Room room, {Event? editEvent, Timeline? timeline}) =>
+    GoSecure.of(room.client).keepsDraft(room.id) ||
+    (editEvent != null &&
+        GoSecure.isSignal(goSecureEditedFrom(editEvent, timeline)));
+
+/// The message whose content an edit of [event] starts from.
+Event goSecureEditedFrom(Event event, Timeline? timeline) {
+  final shown = timeline == null ? event : event.getDisplayEvent(timeline);
+  return GoSecure.isSignal(event) ? event : shown;
+}
+
+/// Sends a reply typed into a notification. If it can't go out sealed, or
+/// nobody has confirmed that it may be readable, it waits in the chat's
+/// composer as a draft.
+Future<void> goSecureReply(Room room, String text) async {
+  try {
+    await GoSecure.of(
+      room.client,
+    ).sendText(room, text, parseCommands: false, displayPendingEvent: false);
+  } on GoSecureException catch (e) {
+    Logs().w('[Go Secure] Kept a reply as a draft', e);
+    final store = AppSettings.store;
+    final draft = store.getString('draft_${room.id}');
+    await store.setString(
+      'draft_${room.id}',
+      draft == null || draft.isEmpty ? text : '$draft\n$text',
+    );
+  }
+}

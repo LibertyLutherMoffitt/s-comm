@@ -9,6 +9,8 @@ import 'package:fluffychat/s_comm/feed_share/feed_article.dart';
 import 'package:fluffychat/s_comm/game_cards/game_api.dart';
 import 'package:fluffychat/s_comm/game_cards/site_account.dart';
 import 'package:fluffychat/s_comm/game_cards/site_sign_in.dart';
+import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
@@ -28,6 +30,7 @@ class FeedShareSheet extends StatefulWidget {
     EventId? threadRootEventId,
   }) async {
     if (!await showTrustUserInRoomDialog(context, room)) return;
+    if (!context.mounted || !await goSecureReady(context, room)) return;
     if (!context.mounted) return;
     await showAdaptiveBottomSheet<void>(
       context: context,
@@ -142,7 +145,9 @@ class _FeedShareSheetState extends State<FeedShareSheet> {
       if (!mounted) return;
       setState(() {
         _sending = null;
-        _problem = "Couldn't send the article. Try again.";
+        _problem = e is GoSecureException
+            ? describeGoSecureProblem(e)
+            : "Couldn't send the article. Try again.";
       });
     }
   }

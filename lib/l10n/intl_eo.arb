@@ -2093,5 +2093,296 @@
                 "type": "String"
             }
         }
+    },
+    "translate": "Traduki",
+    "@translate": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateDraft": "Traduki malneton",
+    "@translateDraft": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateFrom": "El",
+    "@translateFrom": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateInto": "Al",
+    "@translateInto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translateMessagesInto": "Traduki mesaĝojn al",
+    "@translateMessagesInto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "hideTranslation": "Kaŝi tradukon",
+    "@hideTranslation": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translating": "Tradukante…",
+    "@translating": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "openTranslationSettings": "Malfermi agordojn",
+    "@openTranslationSettings": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "openInTranslatorApp": "Malfermi en tradukilo",
+    "@openInTranslatorApp": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "noTranslatorApp": "Neniu tradukilo troviĝis en ĉi tiu telefono.",
+    "@noTranslatorApp": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationHandoffEncryptedWarning": "Ĉi tiu mesaĝo venas el ĉifrita ĉambro. Via tradukilo eble sendos ĝin al siaj serviloj. Ĉu tamen malfermi ĝin tie?",
+    "@translationHandoffEncryptedWarning": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairReady": "Preta",
+    "@translationPairReady": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairNeedsDownload": "Necesas elŝuto en la tradukaj agordoj de via telefono",
+    "@translationPairNeedsDownload": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairDownloading": "Elŝutante…",
+    "@translationPairDownloading": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationPairUnavailable": "Ĉi tiu lingvoparo ne disponeblas",
+    "@translationPairUnavailable": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageNorwegianBokmal": "Norvega (bokmål)",
+    "@languageNorwegianBokmal": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageLatin": "Latina",
+    "@languageLatin": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageEsperanto": "Esperanto",
+    "@languageEsperanto": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageGerman": "Germana",
+    "@languageGerman": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "languageEnglish": "Angla",
+    "@languageEnglish": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translatedFrom": "Tradukita el: {language}",
+    "@translatedFrom": {
+        "type": "String",
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "draftTranslatedInto": "Malneto tradukita al: {language}",
+    "@draftTranslatedInto": {
+        "type": "String",
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationNeedsDownload": "Via telefono unue devas elŝuti {source} → {target}.",
+    "@translationNeedsDownload": {
+        "type": "String",
+        "placeholders": {
+            "source": {
+                "type": "String"
+            },
+            "target": {
+                "type": "String"
+            }
+        }
+    },
+    "translationUnsupported": "Ne eblas traduki {source} → {target}.",
+    "@translationUnsupported": {
+        "type": "String",
+        "placeholders": {
+            "source": {
+                "type": "String"
+            },
+            "target": {
+                "type": "String"
+            }
+        }
+    },
+    "translationFailed": "Tradukado malsukcesis: {reason}",
+    "@translationFailed": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "translateCountMessages": "Traduki {count} mesaĝojn",
+    "@translateCountMessages": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "translateDetectsEachLanguage": "La lingvo de ĉiu mesaĝo estas aŭtomate rekonata.",
+    "@translateDetectsEachLanguage": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationLanguageNotRecognized": "Mesaĝoj, kies lingvo ne estis rekonita: {count}",
+    "@translationLanguageNotRecognized": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "translationAlreadyInLanguage": "Mesaĝoj jam en ĉi tiu lingvo: {count} ({language})",
+    "@translationAlreadyInLanguage": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationPairReadyOnServer": "Preta, per via traduka servilo",
+    "@translationPairReadyOnServer": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServer": "Traduka servilo",
+    "@translationServer": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerHint": "Adreso de LibreTranslate-servilo. Teksto, kiun vi tradukas, povas esti sendita al ĝi. Lasu malplena por neniu.",
+    "@translationServerHint": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerNotSet": "Ne agordita",
+    "@translationServerNotSet": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerInvalid": "Enigu adreson kun https://",
+    "@translationServerInvalid": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerUnusable": "Ne eblas uzi ĉi tiun servilon: {reason}",
+    "@translationServerUnusable": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "translationServerLanguages": "Lingvoj en ĉi tiu servilo: {languages}",
+    "@translationServerLanguages": {
+        "type": "String",
+        "placeholders": {
+            "languages": {
+                "type": "String"
+            }
+        }
+    },
+    "translationServerInEncryptedRooms": "Uzi la servilon en ĉifritaj ĉambroj",
+    "@translationServerInEncryptedRooms": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationServerInEncryptedRoomsBody": "La servilo povas legi la tekston, kiun vi tradukas",
+    "@translationServerInEncryptedRoomsBody": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationSignInTo": "Ensalutu ĉe {host} por traduki",
+    "@translationSignInTo": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
+    "translationSignOutOf": "Elsaluti ĉe {host}",
+    "@translationSignOutOf": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
+    "translationSignInOnce": "Ĉi tio malfermas vian retumilon. Vi devas fari tion nur unufoje en ĉi tiu aparato.",
+    "@translationSignInOnce": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationSignInFailed": "Ne eblis ensaluti: {reason}",
+    "@translationSignInFailed": {
+        "type": "String",
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "signIn": "Ensaluti",
+    "@signIn": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationMethod": "Traduki per",
+    "@translationMethod": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationMethodPhone": "Unue ĉi tiu telefono, poste la servilo",
+    "@translationMethodPhone": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "translationMethodServer": "Unue la servilo, poste ĉi tiu telefono",
+    "@translationMethodServer": {
+        "type": "String",
+        "placeholders": {}
     }
 }
