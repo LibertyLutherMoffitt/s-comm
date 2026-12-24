@@ -389,6 +389,19 @@ abstract class AppRoutes {
                 ),
               ],
             ),
+            // s-comm: search in all chats.
+            GoRoute(
+              path: 'search',
+              pageBuilder: (context, state) => defaultPageBuilder(
+                context,
+                state,
+                ChatSearchPage(
+                  roomId: null,
+                  query: ChatSearchPage.queryOf(state.extra),
+                ),
+              ),
+              redirect: loggedOutRedirect,
+            ),
             GoRoute(
               path: ':roomid',
               pageBuilder: (context, state) {
@@ -404,7 +417,8 @@ abstract class AppRoutes {
                   context,
                   state,
                   ChatPage(
-                    key: ValueKey(state.uri),
+                    // s-comm: stays as it is while it's being searched.
+                    key: ValueKey(ChatSearchPage.chatUri(state.uri)),
                     roomId: state.pathParameters['roomid']!,
                     shareItems: shareItems,
                     eventId: state.uri.queryParameters['event'],
@@ -419,7 +433,10 @@ abstract class AppRoutes {
                   pageBuilder: (context, state) => defaultPageBuilder(
                     context,
                     state,
-                    ChatSearchPage(roomId: state.pathParameters['roomid']!),
+                    ChatSearchPage(
+                      roomId: state.pathParameters['roomid'],
+                      query: ChatSearchPage.queryOf(state.extra),
+                    ),
                   ),
                   redirect: loggedOutRedirect,
                 ),

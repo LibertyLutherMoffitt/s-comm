@@ -64,6 +64,18 @@ void main() {
     expect(step(-1), null);
   });
 
+  test('searches are visits, also on the same page', () {
+    final uri = Uri.parse('/rooms/!a:x/search');
+    visits.onPage(uri);
+    visits.onPage(uri, search: 'from:me');
+    visits.onSpace('!s:x');
+    visits.onPage(uri, search: 'cats');
+    expect(visits.step(-1, (_) => true)?.search, 'from:me');
+    expect(visits.step(-1, (_) => true)?.space, null);
+    expect(visits.current?.search, 'from:me');
+    expect(visits.step(-1, (_) => true)?.search, '');
+  });
+
   test('does not repeat a call or a share', () {
     page('/rooms/!a:x?action=call&event=e');
     page('/rooms/!b:x?body=hi');

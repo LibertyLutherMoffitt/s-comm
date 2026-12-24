@@ -100,8 +100,15 @@ class LoadingDialogState<T> extends State<LoadingDialog> {
     widget.future.then(
       (result) {
         if (!mounted) return;
-        if (!Navigator.of(context).canPop()) return;
-        Navigator.of(context).pop<Result<T>>(Result.value(result));
+        // s-comm: not whatever is on top, which can be a menu that was opened
+        // while this dialog appeared.
+        final route = ModalRoute.of(context);
+        if (route == null || !route.isActive || route.isFirst) return;
+        if (route.isCurrent) {
+          Navigator.of(context).pop<Result<T>>(Result.value(result));
+        } else {
+          Navigator.of(context).removeRoute(route, Result<T>.value(result));
+        }
       },
       onError: (e, s) => setState(() {
         exception = e;

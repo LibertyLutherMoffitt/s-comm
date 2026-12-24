@@ -12,14 +12,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 class ChatSearchFilesTab extends StatelessWidget {
-  final Room room;
   final List<Event> events;
   final void Function() onStartSearch;
   final bool endReached, isLoading;
   final DateTime? searchedUntil;
 
   const ChatSearchFilesTab({
-    required this.room,
     required this.events,
     required this.onStartSearch,
     required this.endReached,
