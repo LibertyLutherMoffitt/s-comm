@@ -76,6 +76,9 @@ abstract class SCommSettings {
     false,
   );
 
+  // Chat
+  static const gameCards = SCommSetting<bool>('$_p.chat.game_cards', true);
+
   // Emoji
   static const recentEmojis = SCommSetting<List<String>>(
     '$_p.emoji.recent',

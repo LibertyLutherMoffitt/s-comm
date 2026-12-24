@@ -77,6 +77,14 @@ class SettingsChatView extends StatelessWidget {
                 title: L10n.of(context).showThumbnailsInTimeline,
                 setting: AppSettings.showThumbnailsInTimeline,
               ),
+              const SCommSwitchListTile(
+                setting: SCommSettings.gameCards,
+                title: 'Game cards',
+                subtitle:
+                    'Show the board for rhysfuller.com game links. Your '
+                    'device asks the site for it, so the site sees your IP '
+                    'address.',
+              ),
               // s-comm: link previews made when you send a link.
               const SCommSwitchListTile(
                 setting: SCommSettings.sendLinkPreviews,

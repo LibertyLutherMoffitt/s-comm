@@ -292,6 +292,44 @@ class GoSecure {
     );
   }
 
+  /// Who will be able to read what is sent to the room now, or null if that's
+  /// everybody in it. Fails if nothing can be sent.
+  Future<Set<String>?> readersIn(String roomId) async {
+    await reload();
+    return _sessionForText(roomId)?.members;
+  }
+
+  /// The content of a message with [text] for the bubble in the room, for
+  /// whatever can't go through [sendText]. Null if there's none, and it may
+  /// go out in the clear.
+  ///
+  /// With [onlyFor], it fails rather than letting anybody else read it. With
+  /// [mentions] off, nobody named in [text] is notified.
+  Future<Map<String, dynamic>?> seal(
+    Room room,
+    String text, {
+    bool emote = false,
+    Event? inReplyTo,
+    bool mentions = true,
+    Set<String>? onlyFor,
+  }) async {
+    await reload();
+    final session = _sessionForText(room.id);
+    if (onlyFor != null &&
+        (session == null || !onlyFor.containsAll(session.members))) {
+      throw const GoSecureException(GoSecureProblem.bubbleEnded);
+    }
+    if (session == null) return null;
+    return sealContent(
+      session,
+      room,
+      text,
+      emote: emote,
+      inReplyTo: inReplyTo,
+      mentions: mentions,
+    );
+  }
+
   /// The bubble that new text goes into, or null if it may go out in the
   /// clear.
   GoSecureSession? _sessionForText(String roomId) {
@@ -337,6 +375,7 @@ class GoSecure {
     String text, {
     bool emote = false,
     Event? inReplyTo,
+    bool mentions = true,
   }) {
     if (!GoSecureCipher.fits(text)) {
       throw const GoSecureException(GoSecureProblem.tooLong);
@@ -351,11 +390,12 @@ class GoSecure {
     // Who gets notified has to stay readable for the server, or nobody would
     // be. This is what the SDK does for text in the clear.
     final mentioned = {
-      for (final match in GoSecurePhrases.mentionsIn(text))
-        ?_resolve(room, match),
+      if (mentions)
+        for (final match in GoSecurePhrases.mentionsIn(text))
+          ?_resolve(room, match),
       ?inReplyTo?.senderId,
     }..remove(_client.userID);
-    final mentionsRoom = RegExp(r'@room\b').hasMatch(text);
+    final mentionsRoom = mentions && RegExp(r'@room\b').hasMatch(text);
     return {
       'msgtype': MessageTypes.Text,
       // For everybody else: groups of five wrap well anywhere, and clients

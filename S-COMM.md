@@ -241,6 +241,33 @@ Translate in the desktop right-click menu.
   Android's background budget. Fall back to the normal notification if the script
   fails.
 
+### 6c. Game cards
+
+- A rhysfuller.com game link shows as a card with the board, whose turn it is and a
+  Play button (`lib/s_comm/game_cards/`). The message stays a plain link, so
+  FluffyChat and Element users see that.
+- **Live boards:** 3D, Infinite and Quantum Tic-Tac-Toe, Acquire, Hnefatafl and
+  Senet, whose state the site shows to anyone. A card on screen asks again every 10 seconds, slowing to
+  every 2 minutes while nobody moves.
+- **No board yet:** Power Grid, Valhalla, Strait, Diplomacy and Ravenletters, whose state the site only gives signed-in players, and MMM. Their
+  cards have the name and a Play button. A board needs a public read-only endpoint
+  on the site, like `/api/hnef/<id>/public/`.
+- **Played in the app:** the three Tic-Tac-Toe games and Acquire. Play on a card opens the board
+  over the chat, and "Start a game" in the composer's + menu makes a game and sends its
+  link. People on other apps, or with cards off, play the same game in the browser.
+  - The site has no accounts for Tic-Tac-Toe. A seat is a secret kept on the device
+    that took it (`game_seats.dart`), so a game can't move to another device.
+  - Quantum Tic-Tac-Toe has no rules on the server. `quantum_ttt.dart` copies the ones
+    in the site's `qttt_game.html`, so a change there has to be made here too.
+  - Acquire uses your rhysfuller.com account. You sign in once in the browser (OAuth
+    with PKCE, `site_account.dart`) and get a token with the site's `play` scope, which
+    only opens Acquire. The web version can't sign in, so it opens the browser.
+- **Still played in the browser:** the other games. The ones with accounts need the site
+  to let the `play` scope into their API, and a board here. MMM needs no account, but its
+  battle rules only exist in the site's JavaScript.
+- A switch in the chat settings turns cards off, since loading one shows the site
+  your IP address.
+
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 
 [Muninn](https://github.com/libertyLutherMoffitt/muninn) is encrypted chat over

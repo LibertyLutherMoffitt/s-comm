@@ -56,6 +56,20 @@ Future<bool> confirmOutsideBubble(BuildContext context, Room room) async {
   return true;
 }
 
+/// Before somebody picks something to send: whether anything can be sent. Asks
+/// if the bubble was ended by somebody else, and explains any other problem.
+Future<bool> goSecureReady(BuildContext context, Room room) async {
+  if (!await confirmOutsideBubble(context, room) || !context.mounted) {
+    return false;
+  }
+  var ready = false;
+  await sendOrExplain(context, () async {
+    await GoSecure.of(room.client).readersIn(room.id);
+    ready = true;
+  });
+  return ready;
+}
+
 /// Runs [send], and if Go Secure refused, says why and calls [onRefused],
 /// for example to put the text back in the composer.
 Future<void> sendOrExplain(

@@ -22,6 +22,7 @@ import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
+import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
@@ -1715,6 +1716,9 @@ class ChatController extends State<ChatPageWithRoom>
           builder: (context) => StartPollBottomSheet(room: room),
         );
         return;
+      case AddPopupMenuActions.game: // s-comm
+        StartGameSheet.start(context, room, threadRootEventId: activeThreadId);
+        return;
       case AddPopupMenuActions.photoCamera:
         openCameraAction();
         return;
@@ -1954,6 +1958,7 @@ enum AddPopupMenuActions {
   video,
   file,
   poll,
+  game,
   photoCamera,
   videoCamera,
   location,
