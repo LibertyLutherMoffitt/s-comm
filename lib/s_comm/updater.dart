@@ -6,12 +6,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/linux_bundle.dart';
 import 'package:fluffychat/s_comm/s_comm_updates.dart';
 import 'package:fluffychat/s_comm/s_comm_version.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -26,14 +29,31 @@ class SCommRelease {
   final String downloadUrl;
   final int size;
 
-  const SCommRelease(this.version, this.downloadUrl, this.size);
+  /// The file's SHA-256 in hex, when GitHub says.
+  final String? sha256;
+
+  const SCommRelease(this.version, this.downloadUrl, this.size, [this.sha256]);
+}
+
+/// What the banner says, and its button.
+class _Offer {
+  final String version;
+  final String text;
+
+  /// Null while there's nothing to press: the update is on its way.
+  final String? actionLabel;
+  final Future<void> Function()? onAction;
+
+  const _Offer(this.version, this.text, [this.actionLabel, this.onAction]);
 }
 
 /// Updates s-comm from its GitHub releases on Android, Windows and Linux
-/// (outside Nix). A release build checks every few hours, downloads a newer
-/// release on its own, and then offers to install it:
+/// (outside Nix). A release build checks when it starts and every few hours,
+/// downloads a newer release on its own, and then offers to install it:
 ///
-/// - Android hands the APK to the system installer, which asks to confirm.
+/// - Android installs it over itself (SCommInstaller.kt). From Android 12
+///   that needs no further questions; before, the system asks to confirm.
+///   On mobile data it asks before downloading.
 /// - Windows runs the installer quietly and starts s-comm again.
 /// - Linux swaps the unpacked release into the app's folder straight away,
 ///   so the new version starts next time; Restart starts it now.
@@ -42,208 +62,373 @@ class SCommRelease {
 /// failed download), the banner links to the download instead.
 abstract class SCommUpdater {
   static const _checkEvery = Duration(hours: 6);
+  static const _retryAfter = Duration(minutes: 30);
+
+  /// How often to see whether a check is due: timers stop while a phone
+  /// sleeps, so one of [_checkEvery] would run late.
+  static const _tick = Duration(minutes: 10);
+
+  /// Without this, a connection that goes quiet would block updates until
+  /// the app restarts.
+  static const _stallTimeout = Duration(seconds: 60);
   static const _dismissedKey = 'dismissed_update_version';
-  static const _installedKey = 'top.ws42.scomm.installed_update_version';
   static const _androidChannel = MethodChannel('top.ws42.scomm/updates');
 
   static Timer? _timer;
+  static AppLifecycleListener? _lifecycle;
+  static ScaffoldMessengerState? _messenger;
+  static L10n? _l10n;
+  static DateTime? _nextCheck;
   static bool _busy = false;
+  static Future<File?>? _downloading;
+
+  /// What to offer; null hides the banner. There's only ever one banner, and
+  /// it follows this, so it can't offer a release that a newer one replaced.
+  static final _offer = ValueNotifier<_Offer?>(null);
+
+  /// Our banner waits for a frame, or behind another banner.
+  static bool _bannerQueued = false;
+
+  static var _bundle = SCommLinuxBundle(Platform.resolvedExecutable);
+
+  /// Linux: the version that's in the app's folder but not running yet.
+  static SCommVersion? _waitingForRestart;
+
+  static String? _testVersion;
+  static SCommVersion? get _current =>
+      SCommVersion.tryParse(_testVersion ?? sCommBuildVersion);
+
+  static String? _testPlatform;
+  static bool get _isAndroid => _testPlatform == null
+      ? PlatformInfos.isAndroid
+      : _testPlatform == 'android';
+  static bool get _isWindows => _testPlatform == null
+      ? PlatformInfos.isWindows
+      : _testPlatform == 'windows';
+  static bool get _isLinux =>
+      _testPlatform == null ? PlatformInfos.isLinux : _testPlatform == 'linux';
+  static String? get _assetSuffix => switch (_testPlatform) {
+    null => SCommUpdates.assetSuffixForThisPlatform(),
+    'android' => '.apk',
+    'windows' => '-windows-x64-setup.exe',
+    _ => '-linux-x64.tar.gz',
+  };
+
+  /// Whether this build updates itself: only releases do, where they can.
+  static bool get supported => _current != null && _assetSuffix != null;
 
   static Future<void> start(BuildContext context) async {
-    if (!AppSettings.checkForUpdates.value) return;
-    final assetSuffix = SCommUpdates.assetSuffixForThisPlatform();
-    if (assetSuffix == null) return;
-    final current = SCommVersion.tryParse(sCommBuildVersion);
-    if (current == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final l10n = L10n.of(context);
+    if (!supported) return;
+    _messenger = ScaffoldMessenger.of(context);
+    _l10n = L10n.of(context);
+    if (_timer != null) return;
 
-    if (PlatformInfos.isLinux) unawaited(_removeOldLinuxBundle());
-    Future<void> check() => _check(messenger, l10n, current, assetSuffix);
-    _timer ??= Timer.periodic(_checkEvery, (_) => check());
+    _timer = Timer.periodic(_tick, (_) => _checkIfDue());
+    _lifecycle ??= AppLifecycleListener(onResume: _checkIfDue);
+    if (_isLinux) await _bundle.removeOld();
+    await _checkIfDue();
+  }
+
+  static Future<void> _checkIfDue() async {
+    if (!AppSettings.checkForUpdates.value) return;
+    final next = _nextCheck;
+    if (next != null && DateTime.now().isBefore(next)) return;
+    // Android freezes apps in the background, downloads included.
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (_isAndroid && state != null && state != AppLifecycleState.resumed) {
+      return;
+    }
     await check();
   }
 
-  static Future<void> _check(
-    ScaffoldMessengerState messenger,
-    L10n l10n,
-    SCommVersion current,
-    String assetSuffix,
-  ) async {
-    if (_busy || !AppSettings.checkForUpdates.value) return;
-    final lastCheck = DateTime.tryParse(AppSettings.lastUpdateCheckDate.value);
-    if (lastCheck != null &&
-        DateTime.now().difference(lastCheck) < _checkEvery) {
-      return;
-    }
+  /// Looks for a newer release and offers it. [byUser] also offers one that
+  /// was put off with Later. Says how it went, or null if a check is running.
+  static Future<String?> check({bool byUser = false}) async {
+    final current = _current;
+    final suffix = _assetSuffix;
+    if (_busy || current == null || suffix == null) return null;
     _busy = true;
+    // The audio player clears all banners, waiting ones too, so ask again.
+    _bannerQueued = false;
     try {
-      await AppSettings.lastUpdateCheckDate.setItem(
-        DateTime.now().toIso8601String(),
-      );
-      final release = await latestRelease(assetSuffix);
-      if (release == null || !(release.version > current)) return;
-      final version = release.version.toString();
-      final store = await SharedPreferences.getInstance();
-      final dismissed = store.getString(_dismissedKey) == version;
-      // Linux: already swapped in, and only waits for a restart.
-      if (store.getString(_installedKey) == version) {
-        if (!dismissed) _showRestartBanner(messenger, version);
-        return;
+      final release = await latestRelease(suffix);
+      final now = DateTime.now();
+      _nextCheck = now.add(_checkEvery);
+      await AppSettings.lastUpdateCheckDate.setItem(now.toIso8601String());
+      if (release == null || !(release.version > current)) {
+        await _deleteDownloads();
+        return 's-comm $current is up to date.';
       }
-
-      File? file;
-      try {
-        file = await _download(release, assetSuffix);
-      } catch (e, s) {
-        Logs().w('Unable to download the s-comm update', e, s);
-      }
-
-      if (file != null && PlatformInfos.isLinux) {
-        if (await _installLinux(file)) {
-          await store.setString(_installedKey, version);
-          if (!dismissed) _showRestartBanner(messenger, version);
-          return;
-        }
-        file = null;
-      }
-      if (dismissed) return;
-      if (file == null) {
-        _showDownloadBanner(messenger, l10n, release);
-      } else {
-        _showInstallBanner(messenger, version, file);
-      }
+      await _offerRelease(release, suffix, byUser);
+      return 's-comm ${release.version} is available.';
     } catch (e, s) {
       Logs().w('Unable to check for updates', e, s);
+      _nextCheck = DateTime.now().add(_retryAfter);
+      return 'Unable to check for updates.';
     } finally {
       _busy = false;
     }
   }
 
-  /// The newest release on GitHub, if it has a file for this platform.
-  static Future<SCommRelease?> latestRelease(String assetSuffix) async {
-    final response = await http.get(
-      Uri.parse(AppConfig.latestReleaseApiUrl),
-      headers: {'Accept': 'application/vnd.github+json'},
+  static Future<void> _offerRelease(
+    SCommRelease release,
+    String suffix,
+    bool byUser,
+  ) async {
+    final version = release.version.toString();
+    final store = await SharedPreferences.getInstance();
+    final dismissed = !byUser && store.getString(_dismissedKey) == version;
+
+    if (_isLinux) {
+      // Installs even when put off: it changes nothing until a restart.
+      if (_waitingForRestart != release.version) {
+        final file = await _tryDownload(release, suffix);
+        if (file == null || !await _bundle.install(file)) {
+          if (!dismissed) _show(_downloadOffer(release));
+          return;
+        }
+        _waitingForRestart = release.version;
+        await _deleteDownloads();
+      }
+      if (!dismissed) {
+        _show(
+          _Offer(
+            version,
+            's-comm $version is installed and starts next time.',
+            'Restart now',
+            _restartLinux,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (dismissed) return;
+    if (!await _isDownloaded(release, suffix) && await _isMetered()) {
+      final megabytes = (release.size / 1000000).round();
+      _show(
+        _Offer(
+          version,
+          's-comm $version is available ($megabytes MB).',
+          'Download',
+          () => _downloadAndOffer(release, suffix),
+        ),
+      );
+      return;
+    }
+    await _downloadAndOffer(release, suffix, quietly: !byUser);
+  }
+
+  static Future<void> _downloadAndOffer(
+    SCommRelease release,
+    String suffix, {
+    bool quietly = false,
+  }) async {
+    final version = release.version.toString();
+    if (!quietly) _show(_Offer(version, 'Downloading s-comm $version…'));
+    final file = await _tryDownload(release, suffix);
+    _show(
+      file == null
+          ? _downloadOffer(release)
+          : _Offer(
+              version,
+              's-comm $version is ready to install.',
+              _isWindows ? 'Restart and update' : 'Install',
+              () => _install(version, file),
+            ),
     );
-    if (response.statusCode != 200) return null;
+  }
+
+  static _Offer _downloadOffer(SCommRelease release) {
+    final version = release.version.toString();
+    return _Offer(
+      version,
+      _l10n?.updateAvailable(version) ?? 's-comm $version is available.',
+      _l10n?.download ?? 'Download',
+      () => launchUrlString(release.downloadUrl),
+    );
+  }
+
+  /// Whether the connection is paid for by the megabyte. Only Android says.
+  static Future<bool> _isMetered() async {
+    if (!_isAndroid) return false;
+    try {
+      return await _androidChannel.invokeMethod<bool>('isMetered') ?? false;
+    } catch (e, s) {
+      Logs().w('Unable to tell whether the connection is metered', e, s);
+      return true;
+    }
+  }
+
+  /// The newest release on GitHub, if it has a file for this platform.
+  /// Throws when GitHub can't be reached.
+  static Future<SCommRelease?> latestRelease(String assetSuffix) async {
+    final response = await http
+        .get(
+          Uri.parse(AppConfig.latestReleaseApiUrl),
+          headers: {'Accept': 'application/vnd.github+json'},
+        )
+        .timeout(_stallTimeout);
+    if (response.statusCode != 200) {
+      throw HttpException('HTTP ${response.statusCode}');
+    }
     final json = jsonDecode(response.body) as Map<String, Object?>;
     final version = SCommVersion.tryParse(json['tag_name'] as String);
     if (version == null) return null;
     for (final asset in (json['assets'] as List).cast<Map<String, Object?>>()) {
       final name = asset['name'] as String;
       if (name.startsWith('s-comm-') && name.endsWith(assetSuffix)) {
+        final digest = asset['digest'];
         return SCommRelease(
           version,
           asset['browser_download_url'] as String,
           asset['size'] as int,
+          digest is String && digest.startsWith('sha256:')
+              ? digest.substring('sha256:'.length).toLowerCase()
+              : null,
         );
       }
     }
     return null;
   }
 
-  /// Downloads the release, or reuses an earlier complete download.
-  static Future<File> _download(SCommRelease release, String suffix) async {
-    final dir = Directory(
-      '${(await getTemporaryDirectory()).path}/s_comm_updates',
-    );
-    final file = File('${dir.path}/s-comm-${release.version}$suffix');
-    if (await file.exists() && await file.length() == release.size) {
-      return file;
+  static Future<Directory> _downloads() async =>
+      Directory('${(await getTemporaryDirectory()).path}/s_comm_updates');
+
+  static Future<void> _deleteDownloads() async {
+    try {
+      final dir = await _downloads();
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (e, s) {
+      Logs().w('Unable to delete old updates', e, s);
     }
-    // Only the newest download is kept.
-    if (await dir.exists()) await dir.delete(recursive: true);
-    await dir.create(recursive: true);
+  }
+
+  static Future<File> _fileOf(SCommRelease release, String suffix) async =>
+      File('${(await _downloads()).path}/s-comm-${release.version}$suffix');
+
+  static Future<bool> _isDownloaded(SCommRelease release, String suffix) async {
+    final file = await _fileOf(release, suffix);
+    return await file.exists() && await file.length() == release.size;
+  }
+
+  /// One at a time: a check and the banner's button could otherwise write the
+  /// same file at once. The second one then finds the file complete.
+  static Future<File?> _tryDownload(SCommRelease release, String suffix) async {
+    while (_downloading != null) {
+      await _downloading;
+    }
+    final downloading = _downloading = _downloadWithRetries(release, suffix);
+    try {
+      return await downloading;
+    } finally {
+      _downloading = null;
+    }
+  }
+
+  static Future<File?> _downloadWithRetries(
+    SCommRelease release,
+    String suffix,
+  ) async {
+    // A second try goes on where the first one stopped.
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await download(release, suffix);
+      } catch (e, s) {
+        Logs().w('Unable to download the s-comm update', e, s);
+        if (attempt == 3) {
+          _nextCheck = DateTime.now().add(_retryAfter);
+          return null;
+        }
+      }
+    }
+  }
+
+  /// Downloads the release, goes on with an interrupted download, or reuses
+  /// a complete one.
+  @visibleForTesting
+  static Future<File> download(SCommRelease release, String suffix) async {
+    final file = await _fileOf(release, suffix);
+    if (await _isDownloaded(release, suffix)) return file;
 
     final part = File('${file.path}.part');
-    final client = http.Client();
-    try {
-      final response = await client.send(
-        http.Request('GET', Uri.parse(release.downloadUrl)),
-      );
-      if (response.statusCode != 200) {
-        throw HttpException('HTTP ${response.statusCode}');
-      }
-      final sink = part.openWrite();
-      try {
-        await response.stream.pipe(sink);
-      } finally {
-        await sink.close();
-      }
-    } finally {
-      client.close();
+    var offset = await part.exists() ? await part.length() : 0;
+    if (offset == 0 || offset > release.size) {
+      // Only the newest download is kept.
+      await _deleteDownloads();
+      await file.parent.create(recursive: true);
+      offset = 0;
     }
-    if (await part.length() != release.size) {
-      await part.delete();
+
+    if (offset < release.size) {
+      final client = http.Client();
+      try {
+        final request = http.Request('GET', Uri.parse(release.downloadUrl));
+        if (offset > 0) request.headers['Range'] = 'bytes=$offset-';
+        final response = await client.send(request).timeout(_stallTimeout);
+        if (response.statusCode != 200 && response.statusCode != 206) {
+          throw HttpException('HTTP ${response.statusCode}');
+        }
+        // 200: the server sends all of it again.
+        final sink = part.openWrite(
+          mode: response.statusCode == 206
+              ? FileMode.writeOnlyAppend
+              : FileMode.writeOnly,
+        );
+        try {
+          await sink.addStream(response.stream.timeout(_stallTimeout));
+        } finally {
+          await sink.close();
+        }
+      } finally {
+        client.close();
+      }
+    }
+
+    final length = await part.length();
+    if (length < release.size) {
       throw const FileSystemException('Incomplete download');
+    }
+    if (length > release.size || !await _hasDigest(part, release.sha256)) {
+      await part.delete();
+      throw const FileSystemException('Damaged download');
     }
     return part.rename(file.path);
   }
 
-  /// The files of an unpacked Linux release, so we never move or delete a
-  /// folder that holds anything else.
-  static bool _isLinuxBundle(Directory dir) {
-    final exeName = Platform.resolvedExecutable.split('/').last;
-    final names = dir.listSync().map((e) => e.path.split('/').last).toSet();
-    return names.contains(exeName) &&
-        names.contains('data') &&
-        names.difference({exeName, 'data', 'lib'}).isEmpty;
-  }
+  static Future<bool> _hasDigest(File file, String? expected) async =>
+      // In its own isolate, as the APK would keep the app busy for a while.
+      expected == null || await compute(_sha256Of, file.path) == expected;
 
-  static Directory get _linuxBundle => File(Platform.resolvedExecutable).parent;
+  static Future<String> _sha256Of(String path) async =>
+      (await sha256.bind(File(path).openRead()).first).toString();
 
-  /// Puts the downloaded release in place of the running one. The running
-  /// app keeps its open files, so this is safe until it restarts.
-  static Future<bool> _installLinux(File tarball) async {
-    final bundle = _linuxBundle;
-    if (!_isLinuxBundle(bundle)) return false;
-    final staging = Directory('${bundle.path}.update');
-    final old = Directory('${bundle.path}.old');
-    try {
-      if (await staging.exists()) await staging.delete(recursive: true);
-      await staging.create();
-      final tar = await Process.run('tar', [
-        '-xzf',
-        tarball.path,
-        '-C',
-        staging.path,
-      ]);
-      if (tar.exitCode != 0 || !_isLinuxBundle(staging)) {
-        throw FileSystemException('Unexpected release files', staging.path);
-      }
-      if (await old.exists()) await old.delete(recursive: true);
-      await bundle.rename(old.path);
+  static Future<void> _install(String version, File file) async {
+    // The system may clear the cache while the banner waits.
+    if (!await file.exists()) {
+      _nextCheck = null;
+      throw FileSystemException('The update is gone', file.path);
+    }
+    if (_isAndroid) {
+      _show(
+        _Offer(version, 'Installing s-comm $version. It closes when done.'),
+      );
       try {
-        await staging.rename(bundle.path);
-      } catch (_) {
-        await old.rename(bundle.path);
-        rethrow;
+        // Doesn't return when it works: Android ends the app to replace it.
+        await _androidChannel.invokeMethod('installApk', {'path': file.path});
+      } on PlatformException catch (e) {
+        if (e.code != 'aborted') rethrow;
       }
-      await tarball.delete();
-      return true;
-    } catch (e, s) {
-      Logs().w('Unable to install the s-comm update', e, s);
-      if (await staging.exists()) await staging.delete(recursive: true);
-      return false;
-    }
-  }
-
-  static Future<void> _removeOldLinuxBundle() async {
-    try {
-      final old = Directory('${_linuxBundle.path}.old');
-      if (await old.exists() && _isLinuxBundle(old)) {
-        await old.delete(recursive: true);
-      }
-    } catch (e, s) {
-      Logs().w('Unable to remove the previous s-comm version', e, s);
-    }
-  }
-
-  static Future<void> _install(File file) async {
-    if (PlatformInfos.isAndroid) {
-      await _androidChannel.invokeMethod('installApk', {'path': file.path});
-    } else if (PlatformInfos.isWindows) {
+      // The system is asking, or the user said no there: leave the button.
+      _show(
+        _Offer(
+          version,
+          's-comm $version is ready to install.',
+          'Install',
+          () => _install(version, file),
+        ),
+      );
+    } else if (_isWindows) {
       // Inno Setup closes s-comm, updates it and, when run quietly, starts
       // it again (see windows/installer.iss).
       await Process.start(file.path, [
@@ -253,17 +438,11 @@ abstract class SCommUpdater {
         '/CLOSEAPPLICATIONS',
       ], mode: ProcessStartMode.detached);
       exit(0);
-    } else if (PlatformInfos.isLinux) {
-      await _restartLinux();
     }
   }
 
   static Future<void> _restartLinux() async {
-    await Process.start(
-      Platform.resolvedExecutable,
-      [],
-      mode: ProcessStartMode.detached,
-    );
+    await _bundle.startAfter(pid);
     exit(0);
   }
 
@@ -290,77 +469,174 @@ abstract class SCommUpdater {
     );
   }
 
-  static MaterialBanner _banner(
-    ScaffoldMessengerState messenger,
-    String version,
-    String text,
-    String actionLabel,
-    FutureOr<void> Function() onAction,
-  ) => MaterialBanner(
-    leading: const Icon(Icons.system_update_outlined),
-    content: Text(text),
-    actions: [
-      TextButton(
-        onPressed: () async {
-          messenger.hideCurrentMaterialBanner();
-          final store = await SharedPreferences.getInstance();
-          await store.setString(_dismissedKey, version);
-        },
-        child: const Text('Later'),
+  static void _show(_Offer offer) {
+    _offer.value = offer;
+    final messenger = _messenger;
+    if (messenger == null || !messenger.mounted) return;
+    if (_BannerText.shown > 0 || _bannerQueued) return;
+    _bannerQueued = true;
+    messenger.showMaterialBanner(
+      MaterialBanner(
+        leading: const Icon(Icons.system_update_outlined),
+        content: _BannerText(_offer),
+        actions: [
+          _BannerButton(_offer, (_) => 'Later', _putOff),
+          _BannerButton(_offer, (offer) => offer.actionLabel!, _act),
+        ],
       ),
-      TextButton(
-        onPressed: () async {
-          messenger.hideCurrentMaterialBanner();
-          try {
-            await onAction();
-          } catch (e, s) {
-            Logs().w('Unable to install the s-comm update', e, s);
-            await launchUrlString(AppConfig.changelogUrl);
-          }
-        },
-        child: Text(actionLabel),
-      ),
-    ],
-  );
+    );
+  }
 
-  static void _showInstallBanner(
+  static Future<void> _putOff(
     ScaffoldMessengerState messenger,
-    String version,
-    File file,
-  ) => messenger.showMaterialBanner(
-    _banner(
-      messenger,
-      version,
-      's-comm $version is ready to install.',
-      PlatformInfos.isWindows ? 'Restart and update' : 'Install',
-      () => _install(file),
-    ),
-  );
+    _Offer offer,
+  ) async {
+    _hide(messenger);
+    final store = await SharedPreferences.getInstance();
+    await store.setString(_dismissedKey, offer.version);
+  }
 
-  static void _showRestartBanner(
+  static Future<void> _act(
     ScaffoldMessengerState messenger,
-    String version,
-  ) => messenger.showMaterialBanner(
-    _banner(
-      messenger,
-      version,
-      's-comm $version is installed and starts next time.',
-      'Restart now',
-      _restartLinux,
-    ),
-  );
+    _Offer offer,
+  ) async {
+    // Without its buttons, so it can't be pressed twice.
+    final pressed = _offer.value = _Offer(offer.version, offer.text);
+    try {
+      await offer.onAction!();
+      // Unless the action has something new to say.
+      if (_offer.value == pressed) _hide(messenger);
+    } catch (e, s) {
+      Logs().w('Unable to install the s-comm update', e, s);
+      _hide(messenger);
+      await launchUrlString(AppConfig.changelogUrl);
+    }
+  }
 
-  static void _showDownloadBanner(
-    ScaffoldMessengerState messenger,
-    L10n l10n,
-    SCommRelease release,
-  ) => messenger.showMaterialBanner(
-    _banner(
-      messenger,
-      release.version.toString(),
-      l10n.updateAvailable(release.version.toString()),
-      l10n.download,
-      () => launchUrlString(release.downloadUrl),
-    ),
+  static void _hide(ScaffoldMessengerState messenger) {
+    _offer.value = null;
+    // Not one of the audio player's, when it took our banner's place.
+    if (_BannerText.shown > 0) messenger.removeCurrentMaterialBanner();
+  }
+
+  /// Forgets everything, as if the app had just started.
+  @visibleForTesting
+  static void resetForTest({
+    SCommLinuxBundle? bundle,
+    String? version,
+    String? platform,
+  }) {
+    _testPlatform = platform;
+    _timer?.cancel();
+    _timer = null;
+    _lifecycle?.dispose();
+    _lifecycle = null;
+    _messenger = null;
+    _nextCheck = null;
+    _busy = false;
+    _downloading = null;
+    _bannerQueued = false;
+    _offer.value = null;
+    _waitingForRestart = null;
+    if (bundle != null) _bundle = bundle;
+    _testVersion = version;
+  }
+}
+
+class _BannerText extends StatefulWidget {
+  /// How many are on screen: none while the banner waits behind another one.
+  static int shown = 0;
+
+  final ValueListenable<_Offer?> offer;
+
+  const _BannerText(this.offer);
+
+  @override
+  State<_BannerText> createState() => _BannerTextState();
+}
+
+class _BannerTextState extends State<_BannerText> {
+  @override
+  void initState() {
+    super.initState();
+    _BannerText.shown++;
+    SCommUpdater._bannerQueued = false;
+    // It waited behind another banner, and was answered elsewhere since.
+    if (widget.offer.value == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).removeCurrentMaterialBanner();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _BannerText.shown--;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: widget.offer,
+    builder: (_, offer, _) => Text(offer?.text ?? ''),
+  );
+}
+
+class _BannerButton extends StatelessWidget {
+  final ValueListenable<_Offer?> offer;
+  final String Function(_Offer) label;
+  final void Function(ScaffoldMessengerState, _Offer) onPressed;
+
+  const _BannerButton(this.offer, this.label, this.onPressed);
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: offer,
+    builder: (context, offer, _) {
+      if (offer == null || offer.actionLabel == null) {
+        return const SizedBox.shrink();
+      }
+      return TextButton(
+        onPressed: () => onPressed(ScaffoldMessenger.of(context), offer),
+        child: Text(label(offer)),
+      );
+    },
+  );
+}
+
+/// For the About dialog: looks for an update now, and says what it found.
+class SCommCheckForUpdatesButton extends StatefulWidget {
+  const SCommCheckForUpdatesButton({super.key});
+
+  @override
+  State<SCommCheckForUpdatesButton> createState() =>
+      _SCommCheckForUpdatesButtonState();
+}
+
+class _SCommCheckForUpdatesButtonState
+    extends State<SCommCheckForUpdatesButton> {
+  static const _label = 'Check for updates';
+  String _text = _label;
+  bool _checking = false;
+
+  Future<void> _check() async {
+    setState(() {
+      _checking = true;
+      _text = 'Checking for updates…';
+    });
+    final result = await SCommUpdater.check(byUser: true);
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _text = result ?? 'Already checking for updates.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: _checking ? null : _check,
+    icon: const Icon(Icons.system_update_outlined),
+    label: Text(_text),
   );
 }

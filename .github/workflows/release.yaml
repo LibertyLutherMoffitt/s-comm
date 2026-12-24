@@ -2,50 +2,111 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# Push a tag like v0.1.0 to release: this builds every platform,
-# publishes a GitHub release with the files, and moves `stable` to the tag.
+# Releases s-comm: tests and builds every platform, publishes a GitHub release
+# with the files, which the apps then update to, and moves `stable` to it.
+#
+# - With the repository variable AUTO_RELEASE set to `true`, a merge to s-comm
+#   that changes the app releases the next patch version. Off otherwise.
+# - Run by hand (Actions > Release > Run workflow), it releases s-comm as the
+#   next patch, minor or major version.
+# - Pushing a tag like v0.3.0 releases that.
+#
+# The tag is only made once everything has built, so a failed run leaves
+# nothing behind, and the next merge releases its changes too.
 name: Release
 
 on:
   push:
+    branches: [ s-comm ]
     tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to raise
+        type: choice
+        options: [ patch, minor, major ]
+        default: patch
 
+# One at a time. Of the runs that wait, GitHub keeps the newest, so merges
+# during a release come out together in the next one.
 concurrency:
   group: release
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
+  version:
+    if: >-
+      github.ref_type == 'tag' ||
+      (github.ref == 'refs/heads/s-comm' &&
+      (github.event_name == 'workflow_dispatch' || vars.AUTO_RELEASE == 'true'))
+    runs-on: ubuntu-26.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          # Also when the run started before the last release made its tag.
+          fetch-tags: true
+      - id: version
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag=$(./scripts/next-release.sh "$BUMP")
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "${tag:-No release}" >> "$GITHUB_STEP_SUMMARY"
+
+  # Pull requests are tested on their own, not with what was merged since.
+  test:
+    needs: version
+    if: needs.version.outputs.tag != ''
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - run: flutter pub get
+      - run: flutter test
+
   build:
+    needs: version
+    if: needs.version.outputs.tag != ''
     uses: ./.github/workflows/build.yaml
     with:
-      ref: ${{ github.ref_name }}
+      ref: ${{ github.sha }}
+      tag: ${{ needs.version.outputs.tag }}
     secrets: inherit
 
   publish:
-    needs: build
+    needs: [ version, test, build ]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: actions/download-artifact@v7
         with:
           path: dist
           merge-multiple: true
-      - name: Create the GitHub release
+      - name: Publish the release and move stable
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          gh release create "$TAG" dist/* \
-            --title "s-comm ${TAG#v}" \
-            --generate-notes \
-            --verify-tag
-      - name: Move stable to the release
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          # Fast-forward only: refuses if stable has commits the tag lacks.
-          git push origin "refs/tags/$TAG^{commit}:refs/heads/stable"
+          TAG: ${{ needs.version.outputs.tag }}
+          SHA: ${{ github.sha }}
+        run: ./scripts/publish-release.sh

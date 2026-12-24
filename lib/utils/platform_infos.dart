@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/s_comm_version.dart';
+import 'package:fluffychat/s_comm/updater.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,6 +94,7 @@ abstract class PlatformInfos {
               'Commit ${sCommBuildCommit.substring(0, sCommBuildCommit.length < 7 ? sCommBuildCommit.length : 7)}',
             ),
           ),
+        if (SCommUpdater.supported) const SCommCheckForUpdatesButton(),
         // s-comm: the notice AGPL-3.0 section 5 asks for. The app icon is
         // s-comm's own (assets/s-comm/logo/), under the same licence.
         Text(
