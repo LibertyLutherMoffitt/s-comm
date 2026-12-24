@@ -28,6 +28,7 @@ import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
+import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/s_comm/spell/spell.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
@@ -961,6 +962,43 @@ class ChatController extends State<ChatPageWithRoom>
     }
   }
 
+  /// s-comm: asks when to send the draft and keeps it on this device until
+  /// then.
+  Future<void> scheduleSend() async {
+    if (editEvent != null || sendController.text.trim().isEmpty) return;
+    final proceed = await showTrustUserInRoomDialog(context, room);
+    if (!mounted || !proceed) return;
+    if (!await goSecureReady(context, room) || !mounted) return;
+    final bubble = await GoSecure.of(room.client).readersIn(room.id);
+    if (!mounted) return;
+    _shortcodeTimer?.cancel();
+    final expanded = SCommShortcodes.expand(sendController.value, room);
+    if (expanded != null) sendController.value = expanded;
+
+    final scheduled = await scheduleMessage(
+      context,
+      room,
+      text: sendController.text,
+      bubble: bubble,
+      replyTo: replyEvent?.eventId,
+      threadRoot: activeThreadId,
+      threadLast: threadLastEventId,
+    );
+    if (!mounted || !scheduled) return;
+    _storeInputTimeoutTimer?.cancel();
+    Matrix.of(context).store.remove('draft_$roomId');
+    if (currentlyTyping) {
+      typingCoolDown?.cancel();
+      currentlyTyping = false;
+      room.setTyping(false);
+    }
+    setState(() {
+      sendController.clear();
+      _inputTextIsEmpty = true;
+      replyEvent = null;
+    });
+  }
+
   Future<void> sendFileAction({FileType type = FileType.any}) async {
     final files = await selectFiles(context, allowMultiple: true, type: type);
     if (files.isEmpty) return;
@@ -1500,11 +1538,27 @@ class ChatController extends State<ChatPageWithRoom>
         scrollToEventIdMarker = eventId;
       });
     }
-    await scrollController.scrollToIndex(
-      eventIndex + 1,
-      duration: FluffyThemes.animationDuration,
-      preferPosition: AutoScrollPosition.middle,
-    );
+    // s-comm: newer messages that load on the way there move the event, which
+    // old search results always ran into. Then go on to where it is now.
+    var target = eventIndex;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      await scrollController.scrollToIndex(
+        target + 1,
+        duration: FluffyThemes.animationDuration,
+        preferPosition: AutoScrollPosition.middle,
+      );
+      if (!mounted) return;
+      final index =
+          timeline?.events
+              .filterByVisibleInGui(
+                exceptionEventId: eventId,
+                threadId: activeThreadId,
+              )
+              .indexWhere((event) => event.eventId == eventId) ??
+          -1;
+      if (index == -1 || index == target) break;
+      target = index;
+    }
     _updateScrollController();
   }
 

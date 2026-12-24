@@ -9,7 +9,7 @@ import 'package:fluffychat/pages/chat_search/chat_search_files_tab.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_images_tab.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_message_tab.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
-import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:fluffychat/s_comm/search/search_field.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,7 +21,7 @@ class ChatSearchView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final room = controller.room;
-    if (room == null) {
+    if (room == null && controller.widget.roomId != null) {
       return Scaffold(
         appBar: AppBar(title: Text(L10n.of(context).oopsSomethingWentWrong)),
         body: Center(
@@ -33,17 +33,19 @@ class ChatSearchView extends StatelessWidget {
       );
     }
 
-    final theme = Theme.of(context);
+    // s-comm: one search per tab, all with the same filters.
+    final [messages, images, files] = [
+      for (var tab = 0; tab < 3; tab++) controller.session(tab),
+    ];
+    final title = room == null
+        ? 'Search in all chats'
+        : L10n.of(context).searchIn(controller.nameOf(room));
 
     return Scaffold(
       appBar: AppBar(
         leading: const Center(child: BackButton()),
         titleSpacing: 0,
-        title: Text(
-          L10n.of(context).searchIn(
-            room.getLocalizedDisplayname(MatrixLocals(L10n.of(context))),
-          ),
-        ),
+        title: Text(title),
       ),
       body: MaxWidthBody(
         withScrolling: false,
@@ -51,67 +53,61 @@ class ChatSearchView extends StatelessWidget {
           children: [
             if (FluffyThemes.isThreeColumnMode(context))
               const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(
-                controller: controller.searchController,
-                onSubmitted: (_) => controller.restartSearch(),
-                autofocus: true,
-                enabled: controller.tabController.index == 0,
-                decoration: InputDecoration(
-                  hintText: L10n.of(context).search,
-                  prefixIcon: const Icon(Icons.search_outlined),
-                  filled: true,
-                  fillColor: theme.colorScheme.secondaryContainer,
-                  border: OutlineInputBorder(
-                    borderSide: BorderSide.none,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  hintStyle: TextStyle(
-                    color: theme.colorScheme.onPrimaryContainer,
-                    fontWeight: FontWeight.normal,
-                  ),
-                ),
-              ),
-            ),
-            TabBar(
-              controller: controller.tabController,
-              tabs: [
-                Tab(child: Text(L10n.of(context).messages)),
-                Tab(child: Text(L10n.of(context).gallery)),
-                Tab(child: Text(L10n.of(context).files)),
-              ],
-            ),
             Expanded(
-              child: TabBarView(
-                controller: controller.tabController,
-                children: [
-                  ChatSearchMessageTab(
-                    searchQuery: controller.searchController.text,
-                    room: room,
-                    onStartSearch: controller.startSearch,
-                    events: controller.messages,
-                    endReached: controller.messagesEndReached,
-                    isLoading: controller.isLoading,
-                    searchedUntil: controller.searchedUntil,
-                  ),
-                  ChatSearchImagesTab(
-                    room: room,
-                    onStartSearch: controller.startSearch,
-                    events: controller.images,
-                    endReached: controller.imagesEndReached,
-                    isLoading: controller.isLoading,
-                    searchedUntil: controller.searchedUntil,
-                  ),
-                  ChatSearchFilesTab(
-                    room: room,
-                    onStartSearch: controller.startSearch,
-                    events: controller.files,
-                    endReached: controller.filesEndReached,
-                    isLoading: controller.isLoading,
-                    searchedUntil: controller.searchedUntil,
-                  ),
-                ],
+              child: SearchField(
+                controller: controller.searchController,
+                focusNode: controller.searchFocusNode,
+                client: controller.client,
+                rooms: controller.typedRooms,
+                problem: controller.problem,
+                onSubmitted: controller.submit,
+                child: Column(
+                  children: [
+                    TabBar(
+                      controller: controller.tabController,
+                      tabs: [
+                        Tab(child: Text(L10n.of(context).messages)),
+                        Tab(child: Text(L10n.of(context).gallery)),
+                        Tab(child: Text(L10n.of(context).files)),
+                      ],
+                    ),
+                    Expanded(
+                      child: TabBarView(
+                        controller: controller.tabController,
+                        children: [
+                          messages == null
+                              ? SearchHelp(
+                                  title: title,
+                                  onTap: controller.startFilter,
+                                )
+                              : ChatSearchMessageTab(
+                                  highlights: controller.query.highlights,
+                                  showRoom: controller.showsRooms,
+                                  onStartSearch: messages.more,
+                                  events: messages.results,
+                                  endReached: messages.endReached,
+                                  isLoading: messages.isLoading,
+                                  searchedUntil: messages.searchedUntil,
+                                ),
+                          ChatSearchImagesTab(
+                            onStartSearch: images?.more ?? controller.submit,
+                            events: images?.results ?? const [],
+                            endReached: images?.endReached ?? false,
+                            isLoading: images?.isLoading ?? false,
+                            searchedUntil: images?.searchedUntil,
+                          ),
+                          ChatSearchFilesTab(
+                            onStartSearch: files?.more ?? controller.submit,
+                            events: files?.results ?? const [],
+                            endReached: files?.endReached ?? false,
+                            isLoading: files?.isLoading ?? false,
+                            searchedUntil: files?.searchedUntil,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

@@ -33,6 +33,7 @@ import 'package:fluffychat/pages/settings_password/settings_password.dart';
 import 'package:fluffychat/pages/settings_security/settings_security.dart';
 import 'package:fluffychat/pages/settings_style/settings_style.dart';
 import 'package:fluffychat/pages/sign_in/sign_in_page.dart';
+import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
 import 'package:fluffychat/widgets/config_viewer.dart';
 import 'package:fluffychat/widgets/layouts/empty_page.dart';
 import 'package:fluffychat/widgets/layouts/two_column_layout.dart';
@@ -238,6 +239,18 @@ abstract class AppRoutes {
                         const SettingsNotifications(),
                       ),
                       redirect: loggedOutRedirect,
+                      routes: [
+                        // s-comm: scripts that change notifications.
+                        GoRoute(
+                          path: 'hooks',
+                          pageBuilder: (context, state) => defaultPageBuilder(
+                            context,
+                            state,
+                            const NotificationHooksSettings(),
+                          ),
+                          redirect: loggedOutRedirect,
+                        ),
+                      ],
                     ),
                     GoRoute(
                       path: 'style',
@@ -376,6 +389,19 @@ abstract class AppRoutes {
                 ),
               ],
             ),
+            // s-comm: search in all chats.
+            GoRoute(
+              path: 'search',
+              pageBuilder: (context, state) => defaultPageBuilder(
+                context,
+                state,
+                ChatSearchPage(
+                  roomId: null,
+                  query: ChatSearchPage.queryOf(state.extra),
+                ),
+              ),
+              redirect: loggedOutRedirect,
+            ),
             GoRoute(
               path: ':roomid',
               pageBuilder: (context, state) {
@@ -391,7 +417,8 @@ abstract class AppRoutes {
                   context,
                   state,
                   ChatPage(
-                    key: ValueKey(state.uri),
+                    // s-comm: stays as it is while it's being searched.
+                    key: ValueKey(ChatSearchPage.chatUri(state.uri)),
                     roomId: state.pathParameters['roomid']!,
                     shareItems: shareItems,
                     eventId: state.uri.queryParameters['event'],
@@ -406,7 +433,10 @@ abstract class AppRoutes {
                   pageBuilder: (context, state) => defaultPageBuilder(
                     context,
                     state,
-                    ChatSearchPage(roomId: state.pathParameters['roomid']!),
+                    ChatSearchPage(
+                      roomId: state.pathParameters['roomid'],
+                      query: ChatSearchPage.queryOf(state.extra),
+                    ),
                   ),
                   redirect: loggedOutRedirect,
                 ),

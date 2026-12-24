@@ -51,6 +51,9 @@ FluffyChat has, plus the following.
 - `j`/`k` and `Enter` in the room list, `-` back to it
 - Alt+Up/Down through rooms, Alt+Shift+Up/Down through spaces
 - Drafts survive switching rooms
+- Send later: right-click or long-press the send button, or Alt+S
+- Search with filters, also in encrypted rooms: `from:alice has:image in:general
+  after:7d`. Ctrl+F for this room, Ctrl+Shift+F for all of them
 
 </td>
 <td width="50%" valign="top">
@@ -79,6 +82,7 @@ FluffyChat has, plus the following.
 
 **🛰️ Built for ws42.top**
 - Android notifications through ws42's own push gateway, with the message text
+- Notification hooks: small Lua scripts of your own that rewrite or hide notifications
 - Password sign-in beside single sign-on
 - Calls with fullscreen and a volume slider for each person
 - Updates itself on Android, Windows and Linux; on NixOS an icon counts what's new

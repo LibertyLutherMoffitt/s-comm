@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -60,21 +61,29 @@ Future<void> showLocalNotification(
     }
   }
 
-  final title = event.room.getLocalizedDisplayname(MatrixLocals(l10n));
-  var body = event.calcLocalizedBody(
-    MatrixLocals(l10n),
-    plaintextBody: true,
-    hideReply: true,
-    hideEdit: true,
-    removeMarkdown: true,
-  );
-  // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
-  body = sCommPictureLabel(event) ?? body;
-  if (!event.room.isDirectChat) {
-    final sender =
-        await event.fetchSenderUser() ?? event.senderFromMemoryOrFallback;
-    body = l10n.senderMessage(sender.calcDisplayname(), body);
-  }
+  // s-comm: the user's notification hooks can change or hide the text.
+  final senderUser = event.room.isDirectChat
+      ? event.senderFromMemoryOrFallback
+      : await event.fetchSenderUser() ?? event.senderFromMemoryOrFallback;
+  final hooked = applyNotificationHooks(event, (
+    title: event.room.getLocalizedDisplayname(MatrixLocals(l10n)),
+    sender: senderUser.calcDisplayname(),
+    body:
+        // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
+        sCommPictureLabel(event) ??
+        event.calcLocalizedBody(
+          MatrixLocals(l10n),
+          plaintextBody: true,
+          hideReply: true,
+          hideEdit: true,
+          removeMarkdown: true,
+        ),
+  ));
+  if (hooked == null) return;
+  final title = hooked.title;
+  final body = event.room.isDirectChat || hooked.sender.isEmpty
+      ? hooked.body
+      : l10n.senderMessage(hooked.sender, hooked.body);
   final avatarUrl = event.room.avatar;
 
   const size = 128;

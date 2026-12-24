@@ -10,6 +10,7 @@ import 'package:fluffychat/pages/chat/recording_input_row.dart';
 import 'package:fluffychat/pages/chat/recording_view_model.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
+import 'package:fluffychat/s_comm/wait_for_keys.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -38,13 +39,18 @@ class ChatInputRow extends StatelessWidget {
         controller.editEvent != null;
 
     if (!controller.room.otherPartyCanReceiveMessages) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Text(
-            L10n.of(context).otherPartyNotLoggedIn,
-            style: theme.textTheme.bodySmall,
-            textAlign: TextAlign.center,
+      // s-comm: their keys can arrive after the chat was last drawn.
+      return WaitForKeys(
+        room: controller.room,
+        onKnown: controller.updateView,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(12.0),
+            child: Text(
+              L10n.of(context).otherPartyNotLoggedIn,
+              style: theme.textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
       );
@@ -321,7 +327,11 @@ class ChatInputRow extends StatelessWidget {
                         room: controller.room,
                         minLines: 1,
                         maxLines: 8,
-                        autofocus: !PlatformInfos.isMobile,
+                        // s-comm: not under another page, like search, which
+                        // would then type into the chat.
+                        autofocus:
+                            !PlatformInfos.isMobile &&
+                            (ModalRoute.of(context)?.isCurrent ?? true),
                         keyboardType: TextInputType.multiline,
                         textInputAction:
                             AppSettings.sendOnEnter.value == true &&
@@ -407,15 +417,23 @@ class ChatInputRow extends StatelessWidget {
                               ),
                             ),
                           )
-                        : IconButton(
-                            key: Key('send_button'),
-                            tooltip: L10n.of(context).send,
-                            onPressed: controller.send,
-                            style: IconButton.styleFrom(
-                              backgroundColor: theme.bubbleColor,
-                              foregroundColor: theme.onBubbleColor,
+                        // s-comm: right-click or long-press sends later.
+                        : GestureDetector(
+                            onSecondaryTap: controller.scheduleSend,
+                            child: IconButton(
+                              key: Key('send_button'),
+                              tooltip: controller.editEvent != null
+                                  ? L10n.of(context).send
+                                  : '${L10n.of(context).send} '
+                                        '(${PlatformInfos.isMobile ? 'hold' : 'right-click'}: send later)',
+                              onPressed: controller.send,
+                              onLongPress: controller.scheduleSend,
+                              style: IconButton.styleFrom(
+                                backgroundColor: theme.bubbleColor,
+                                foregroundColor: theme.onBubbleColor,
+                              ),
+                              icon: const Icon(Icons.send_outlined),
                             ),
-                            icon: const Icon(Icons.send_outlined),
                           ),
                   ),
                 ],

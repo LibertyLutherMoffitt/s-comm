@@ -10,6 +10,7 @@ import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/cipher.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
+import 'package:fluffychat/s_comm/scheduled_send.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
@@ -559,6 +560,92 @@ void main() {
     await syncAll();
     expect(alice.goSecure.activeIn(roomId), isNull);
     expect(alice.goSecure.endedByOther(roomId), isTrue);
+  });
+
+  group('messages to send later', () {
+    late _Person alice, bob, carol;
+    late String roomId;
+
+    setUp(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      if (_realServer != null) HttpOverrides.global = null;
+      alice = await join('alice');
+      bob = await join('bob');
+      carol = await join('carol');
+      roomId = await roomOf([alice, bob, carol]);
+      SCommScheduledSend.start([alice.client]);
+    });
+    tearDown(() async {
+      SCommScheduledSend.stop();
+      await SCommScheduledSend.removeForClient(alice.client.clientName);
+    });
+
+    Future<void> schedule(String text) async => SCommScheduledSend.save(
+      ScheduledMessage(
+        id: alice.client.generateUniqueTransactionId(),
+        clientName: alice.client.clientName,
+        roomId: roomId,
+        text: text,
+        sendAt: DateTime.now().add(const Duration(hours: 1)),
+        bubble: await alice.goSecure.readersIn(roomId),
+      ),
+    );
+    ScheduledMessage waiting() =>
+        SCommScheduledSend.forRoom(alice.room(roomId)).single;
+    Future<void> say(_Person person, String text) async {
+      await person.goSecure.sendText(person.room(roomId), text);
+      await syncAll();
+    }
+
+    test('are sealed while a bubble is on', () async {
+      await say(alice, 'Go secure ${bob.id}');
+      await schedule('/me waves *secretly*');
+      await SCommScheduledSend.sendNow(waiting());
+      await syncAll();
+      expect(SCommScheduledSend.forRoom(alice.room(roomId)), isEmpty);
+      final received = await bob.last(roomId);
+      expect(bob.goSecure.open(received)?.text, 'waves *secretly*');
+      expect(bob.goSecure.open(received)?.emote, isTrue);
+      final overheard = await carol.last(roomId);
+      expect(GoSecure.isSignal(overheard), isTrue);
+      expect(overheard.content.toString(), isNot(contains('secretly')));
+    });
+
+    for (final me in [true, false]) {
+      test('are held back once the bubble was ended by '
+          '${me ? 'the sender' : 'somebody else'}', () async {
+        await say(alice, 'Go secure ${bob.id}');
+        await schedule('secret');
+        await say(me ? alice : bob, 'Go insecure');
+        await SCommScheduledSend.sendNow(waiting());
+        await syncAll();
+        expect((await carol.last(roomId)).body, 'Go insecure');
+        expect(waiting().refused, isTrue);
+        expect(waiting().bubbleGone, isTrue);
+
+        // "Send it anyway" from the list.
+        await alice.goSecure.acknowledgeEnd(roomId);
+        await SCommScheduledSend.sendNow(waiting().withoutBubble());
+        await syncAll();
+        expect((await carol.last(roomId)).body, 'secret');
+      });
+    }
+
+    test('never go to a bubble with more people in it', () async {
+      await say(alice, 'Go secure ${bob.id}');
+      await schedule('secret');
+      await say(alice, 'Go secure ${bob.id} ${carol.id}');
+      await SCommScheduledSend.sendNow(waiting());
+      await syncAll();
+      expect(waiting().bubbleGone, isTrue);
+      expect(carol.goSecure.canOpen(await carol.last(roomId)), isFalse);
+
+      // The same people again are fine.
+      await say(alice, 'Go secure ${bob.id}');
+      await SCommScheduledSend.sendNow(waiting());
+      await syncAll();
+      expect(bob.goSecure.open(await bob.last(roomId))?.text, 'secret');
+    });
   });
 
   test('a lost key blocks sending instead of sending in the clear', () async {

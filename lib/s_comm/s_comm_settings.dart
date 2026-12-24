@@ -76,6 +76,19 @@ abstract class SCommSettings {
     false,
   );
 
+  /// JSON, read and written by NotificationHook.
+  static const notificationHooks = SCommSetting<String>(
+    '$_p.notifications.hooks',
+    '',
+  );
+
+  /// The scripts allowed to run on this device. Never synced: the homeserver
+  /// can change synced settings, and with them which hooks there are.
+  static const allowedHooks = SCommSetting<List<String>>(
+    '$_p.notifications.allowed_hooks',
+    <String>[],
+  );
+
   // Chat
   static const gameCards = SCommSetting<bool>('$_p.chat.game_cards', true);
 

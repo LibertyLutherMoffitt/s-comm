@@ -8,6 +8,7 @@ import 'package:collection/collection.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
+import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
@@ -31,8 +32,9 @@ import 'package:matrix/matrix.dart';
 ///
 /// Always on: Ctrl+K jumps to a room, Alt+Up/Down switch rooms and with
 /// Shift spaces, Alt+Left/Right go back and forward, and in a
-/// chat Alt+R replies, Alt+E edits, Alt+= reacts and Alt+1…9 send a quick
-/// reaction, to the selected message or else the newest one.
+/// chat Alt+S sends the draft later, Alt+R replies, Alt+E edits, Alt+= reacts
+/// and Alt+1…9 send a quick reaction, to the selected message or else the
+/// newest one.
 ///
 /// With vim mode on (Settings > Chat), Escape in the message field switches
 /// to normal mode on the draft ([SCommComposerVim]); k on its first line or
@@ -121,6 +123,13 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
         _roomSwitcher();
         return KeyEventResult.handled;
       }
+      // Ctrl+F alone scrolls the messages in vim mode, which has / instead.
+      if (key == LogicalKeyboardKey.keyF &&
+          !_inPopup &&
+          (keyboard.isShiftPressed || !SCommSettings.vimMode.value)) {
+        _search(everywhere: keyboard.isShiftPressed);
+        return KeyEventResult.handled;
+      }
     }
     // On a Mac (also the web app in a Mac browser) Option is Alt, and while
     // typing it makes characters (€, [, |, ...) and moves by word, so leave it
@@ -170,6 +179,10 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
         }
         if (key == LogicalKeyboardKey.keyE) {
           SCommChat.edit(chat);
+          return KeyEventResult.handled;
+        }
+        if (key == LogicalKeyboardKey.keyS) {
+          chat.scheduleSend();
           return KeyEventResult.handled;
         }
         if (key == LogicalKeyboardKey.equal) {
@@ -335,6 +348,16 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
     final mode = SCommComposerVim.label.value;
     if (mode != null) return '-- $mode -- ${SCommComposerVim.pending.value}';
     return _vim.pendingDisplay.value;
+  }
+
+  /// Searches the open room, or without one (or [everywhere]) all of them.
+  void _search({bool everywhere = false, String query = ''}) {
+    final roomId = everywhere ? null : SCommChat.openRoomId;
+    // Already there: back to typing, with the search as it is.
+    if (query.isEmpty && ChatSearchPage.focusOpen(roomId)) return;
+    final context = _navContext;
+    if (context == null) return;
+    ChatSearchPage.go(context, roomId: roomId, query: query);
   }
 
   Future<void> _roomSwitcher([
@@ -534,7 +557,8 @@ class _VimEngine {
       'ZZ': (_) => _nav?.go('/rooms'),
       'ZQ': (_) => _nav?.go('/rooms'),
       ':': (_) => openCommandLine(''),
-      '/': (_) => _withChat((c) => _nav?.go('/rooms/${c.roomId}/search')),
+      '/': (_) => keyboard._search(),
+      'g/': (_) => keyboard._search(everywhere: true),
       '?': (_) => showHelp(),
     }.entries)
       parseKeys(entry.key).join(_sep): entry.value,
@@ -733,6 +757,8 @@ class _VimEngine {
         return keyboard._roomSwitcher(RoomSwitcherFilter.spaces);
       case 'join':
         return _join(arg);
+      case 'search':
+        return keyboard._search(query: arg);
       case 'q' || 'quit' || 'close' || 'q!' || 'quit!':
         nav.go('/rooms');
         return;
@@ -792,8 +818,6 @@ class _VimEngine {
         _nav?.go('/rooms/${chat.roomId}/details/members');
       case 'details' || 'room':
         _nav?.go('/rooms/${chat.roomId}/details');
-      case 'search':
-        _nav?.go('/rooms/${chat.roomId}/search');
       case 'message':
         SCommChat.focusComposer(chat);
       default:
@@ -879,10 +903,13 @@ Future<void> showKeyboardHelp(BuildContext context) {
 const _helpText = '''
 Everywhere
   Ctrl+K            jump to a room
+  Ctrl+F            search this room (not in vim mode)
+  Ctrl+Shift+F      search all rooms
   Alt+Up / Alt+Down previous / next room in the list
   Alt+Shift+Up/Down previous / next space
   Alt+Left / Right  back / forward
   Alt+R  Alt+E      reply / edit (selected, else newest message)
+  Alt+S             send your draft later
   Alt+=  Alt+1..9   react / quick reaction 1..9
   F2 (hold)         Latin letters instead of runes
   Ctrl+.            spelling suggestions (without vim mode)
@@ -920,7 +947,7 @@ Vim mode: the messages
   gt gT  Ctrl-k     next / previous room, jump to a room
   -                 back to the room list
   _  g-  g_         DMs, rooms, spaces
-  /                 search this room
+  /  g/             search this room / all rooms
   :                 command line
   ZZ  :q            close the room
 
@@ -934,7 +961,8 @@ Commands
   :chats :dms :rooms :spaces :join <room>
   :reply :edit :react <emoji or shortcode> :react! <text>
   :unreact [emoji] :redact :open :download :pin :copy
-  :cancel :upload :thread :search :members :details :leave
+  :cancel :upload :thread :members :details :leave
+  :search <words, from:alice, has:file, in:room, after:7d, ...>
   :q :help :vim off
 ''';
 
