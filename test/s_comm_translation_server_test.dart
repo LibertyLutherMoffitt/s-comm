@@ -191,15 +191,47 @@ void main() {
 
     test('encrypted rooms use the server only when allowed', () async {
       bool available() => Translators.isAvailable(
-        onDeviceOnly: Translators.onDeviceOnly(encrypted: true),
+        onDeviceOnly: Translators.onDeviceOnly(
+          encrypted: true,
+          goSecure: false,
+        ),
       );
       expect(Translators.isAvailable(onDeviceOnly: false), isFalse);
       await SCommSettings.translationServer.setItem('https://lt.example.org');
       expect(Translators.isAvailable(onDeviceOnly: false), isTrue);
-      expect(Translators.onDeviceOnly(encrypted: false), isFalse);
+      expect(
+        Translators.onDeviceOnly(encrypted: false, goSecure: false),
+        isFalse,
+      );
       expect(available(), isFalse);
       await SCommSettings.translationServerInEncryptedRooms.setItem(true);
       expect(available(), isTrue);
+    });
+
+    test('Go Secure never uses the server, and never offers it', () async {
+      await SCommSettings.translationServer.setItem('https://lt.example.org');
+      for (final encrypted in [true, false]) {
+        for (final allowed in [true, false]) {
+          await SCommSettings.translationServerInEncryptedRooms.setItem(
+            allowed,
+          );
+          final onDeviceOnly = Translators.onDeviceOnly(
+            encrypted: encrypted,
+            goSecure: true,
+          );
+          expect(onDeviceOnly, isTrue);
+          expect(Translators.isAvailable(onDeviceOnly: onDeviceOnly), isFalse);
+          expect(
+            Translators.serverSkipped(encrypted: encrypted, goSecure: true),
+            isFalse,
+            reason: 'allowing it would change nothing',
+          );
+          expect(
+            Translators.serverSkipped(encrypted: encrypted, goSecure: false),
+            encrypted && !allowed,
+          );
+        }
+      }
     });
 
     test('rhysfuller.com unless the user clears it', () async {

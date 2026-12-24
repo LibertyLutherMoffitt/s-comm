@@ -52,13 +52,21 @@ abstract class Translators {
     serverFirst ? [_libreTranslate, _android] : [_android, _libreTranslate],
   );
 
-  /// Whether there is a server that text from this room isn't sent to.
-  static bool serverSkipped({required bool onDeviceOnly}) =>
-      onDeviceOnly && _libreTranslate.isSupportedPlatform;
+  /// Whether there is a server that text from a room isn't sent to, but would
+  /// be if the user allowed it in encrypted rooms.
+  static bool serverSkipped({
+    required bool encrypted,
+    required bool goSecure,
+  }) =>
+      !goSecure &&
+      onDeviceOnly(encrypted: encrypted, goSecure: goSecure) &&
+      _libreTranslate.isSupportedPlatform;
 
-  /// Whether text from a room has to stay on this device. It does in encrypted
-  /// rooms, unless the user allowed the server there.
-  static bool onDeviceOnly({required bool encrypted}) =>
+  /// Whether text from a room has to stay on this device. It always does while
+  /// it may be meant for a Go Secure bubble ([goSecure]), and in encrypted
+  /// rooms unless the user allowed the server there.
+  static bool onDeviceOnly({required bool encrypted, required bool goSecure}) =>
+      goSecure ||
       encrypted && !SCommSettings.translationServerInEncryptedRooms.value;
 
   /// Detects languages on the phone, and asks the server only when the phone

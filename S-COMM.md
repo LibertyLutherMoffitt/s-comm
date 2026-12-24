@@ -186,6 +186,10 @@ encrypted rooms", off by default), because it can read the text. That covers lan
 detection too, which otherwise asks the phone (`TextClassifier`, Android 10+) and then the
 server.
 
+**Go Secure never uses the server**, whatever that setting says: not while a bubble is on, not
+when its key is lost or somebody else just ended it, and not while a sealed message is being
+edited. Go Secure messages themselves can't be translated.
+
 When a pair isn't ready, the dialog says why and offers what helps: a download, the sign-in,
 or allowing the server. If no engine has the pair, a received message can go to the phone's
 translator app (`ACTION_TRANSLATE`), with a warning in encrypted rooms.
@@ -291,7 +295,8 @@ Started as a joke about Enigma. It looks like Enigma, but the encryption is real
   bubble for everyone in it and burns the keys, so its messages can't be read again.
 - **No slips:** after somebody else (or your other device) ends a bubble, nothing
   you write goes out until you confirm it, also after a restart; notification
-  replies wait as a draft. An edit of a sealed message stays sealed with the same
+  replies wait as a draft. Until then, and in a bubble, what you write isn't sent to
+  the translation server, and no link previews are made for it. An edit of a sealed message stays sealed with the same
   key, and is refused once that key is burned.
 - **Cipher:** AES-256-GCM with a new nonce for each message, bound to the room, bubble
   and sender, padded so the length says little, and written as base 26. Unlike Enigma
