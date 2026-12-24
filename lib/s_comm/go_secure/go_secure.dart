@@ -9,6 +9,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/go_secure/cipher.dart';
 import 'package:fluffychat/s_comm/go_secure/phrases.dart';
 import 'package:fluffychat/s_comm/go_secure/session.dart';
+import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart';
 // The SDK's own Markdown, as used for every other message, isn't exported.
@@ -142,6 +143,15 @@ class GoSecure {
   /// Nothing is sent until [acknowledgeEnd] or a new bubble.
   bool endedByOther(String roomId) => _endedByOthers.contains(roomId);
 
+  /// Whether what is being written in the room may be meant for a bubble only:
+  /// one is on, with or without its key, or was ended by somebody else and
+  /// that hasn't been confirmed. Until it's sent, such text mustn't leave the
+  /// device in any other way either, such as for a translation.
+  bool keepsDraft(String roomId) =>
+      _roomsOn.contains(roomId) ||
+      activeIn(roomId) != null ||
+      endedByOther(roomId);
+
   Future<void> acknowledgeEnd(String roomId) =>
       _change(() => _endedByOthers.remove(roomId));
 
@@ -186,6 +196,8 @@ class GoSecure {
   ///
   /// An edit also needs [editedFrom], the message with the content that was
   /// edited. If that's sealed, the edit is sealed with the same key.
+  ///
+  /// [linkPreviews] only go along in the clear.
   Future<String?> sendText(
     Room room,
     String text, {
@@ -196,6 +208,7 @@ class GoSecure {
     EventId? threadRootEventId,
     EventId? threadLastEventId,
     bool displayPendingEvent = true,
+    List<Map<String, Object?>> linkPreviews = const [],
   }) async {
     if (editEventId != null && editedFrom == null) {
       throw ArgumentError.notNull('editedFrom');
@@ -226,6 +239,16 @@ class GoSecure {
       }
     } else {
       session = _sessionForText(room.id);
+    }
+    if (session == null && linkPreviews.isNotEmpty) {
+      return SCommLinkPreviews.sendText(
+        room,
+        text,
+        previews: linkPreviews,
+        inReplyTo: inReplyTo,
+        threadRootEventId: threadRootEventId,
+        threadLastEventId: threadLastEventId,
+      );
     }
     if (session == null) {
       return room.sendTextEvent(

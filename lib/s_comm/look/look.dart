@@ -5,6 +5,7 @@
 import 'dart:math';
 
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
@@ -30,6 +31,16 @@ enum AvatarShape { circle, squircle, rounded, square, hexagon }
 
 enum AvatarOutline { none, thin, thick }
 
+/// How big emoji reactions are under messages.
+enum ReactionSize {
+  normal(1.0),
+  large(1.4),
+  huge(1.8);
+
+  final double scale;
+  const ReactionSize(this.scale);
+}
+
 /// A named look, applied in one tap from Settings > Style.
 class LookPreset {
   final String id;
@@ -47,6 +58,9 @@ class LookPreset {
   final bool showAvatars;
   final AvatarShape avatarShape;
 
+  /// Null keeps the outline that was chosen by hand.
+  final AvatarOutline? avatarOutline;
+
   const LookPreset({
     required this.id,
     required this.name,
@@ -60,6 +74,7 @@ class LookPreset {
     this.layout = MessageLayout.split,
     this.showAvatars = true,
     this.avatarShape = AvatarShape.circle,
+    this.avatarOutline,
   });
 }
 
@@ -77,11 +92,38 @@ abstract class SCommLook {
     ('Gold', Color(0xFFF2C94C)),
     ('Teal', Color(0xFF0CA678)),
     ('Rose', Color(0xFFE64980)),
+    ('Brass', brass),
     ('FluffyChat', AppConfig.primaryColor),
   ];
 
+  /// FluffyChat's own default colour, before s-comm's brass.
+  static const fluffyChatSeed = 0xFF5625BA;
+
+  /// The colours of s-comm's icon: the brass of its hexagon, the red of
+  /// the watermelon, and the dark plum ground behind it.
+  static const brass = Color(0xFFD6AE57);
+  static const melon = Color(0xFFD01D38);
+  static const ground = Color(0xFF120A16);
+
+  /// The look a new install starts with.
+  static const defaultPresetId = 's-comm';
+
   static const presets = <LookPreset>[
-    LookPreset(id: 'fluffychat', name: 'FluffyChat'),
+    LookPreset(
+      id: defaultPresetId,
+      name: 's-comm (default)',
+      primary: brass,
+      background: ground,
+      accent: melon,
+      avatarShape: AvatarShape.hexagon,
+      avatarOutline: AvatarOutline.thin,
+    ),
+    LookPreset(
+      id: 'fluffychat',
+      name: 'FluffyChat',
+      primary: Color(fluffyChatSeed),
+      avatarOutline: AvatarOutline.none,
+    ),
     LookPreset(
       id: 'ws42',
       name: 'ws42 (watermelon)',
@@ -178,6 +220,32 @@ abstract class SCommLook {
   );
 
   static bool get showAvatarsInChat => SCommSettings.showAvatars.value;
+
+  /// Names in a column to the left of the messages (Discord's compact
+  /// mode). Only with profile pictures off, whose place it takes.
+  static bool get namesBeside =>
+      !showAvatarsInChat && SCommSettings.namesBeside.value;
+
+  /// The width of that column.
+  static const namesBesideWidth = 112.0;
+
+  /// How wide the messages and the message field may get: FluffyChat's
+  /// limit, or the whole width of the chat, where messages go to its edges.
+  static double get timelineMaxWidth => SCommSettings.fullWidthChat.value
+      ? double.infinity
+      : FluffyThemes.maxTimelineWidth;
+
+  /// How wide one message bubble may get. With the whole width on, text
+  /// runs as far as the chat goes before it wraps.
+  static double get bubbleMaxWidth => SCommSettings.fullWidthChat.value
+      ? double.infinity
+      : FluffyThemes.columnWidth * 1.5;
+
+  static ReactionSize get reactionSize => _enum(
+    ReactionSize.values,
+    SCommSettings.reactionSize.value,
+    ReactionSize.normal,
+  );
 
   static double get avatarScale => SCommSettings.avatarScale.value;
 
@@ -322,7 +390,10 @@ abstract class SCommLook {
   /// The bubble's outline. [rounded] is FluffyChat's shape, with the flat
   /// corner towards the sender.
   static ShapeBorder bubbleBorder(BorderRadius rounded) =>
-      switch (bubbleShape) {
+      bubbleBorderFor(bubbleShape, rounded);
+
+  static ShapeBorder bubbleBorderFor(BubbleShape shape, BorderRadius rounded) =>
+      switch (shape) {
         BubbleShape.round ||
         BubbleShape.none => RoundedRectangleBorder(borderRadius: rounded),
         BubbleShape.square => RoundedRectangleBorder(
@@ -344,7 +415,21 @@ abstract class SCommLook {
       (layout == MessageLayout.split || layout == MessageLayout.mirrored);
 
   /// The avatar outline shape for a [size]-pixel avatar.
-  static ShapeBorder avatarBorder(double size, Color outlineColor) {
+  /// How far inside the avatar's edge its picture is clipped: under the
+  /// outline, so the picture's anti-aliased rim never shows outside it.
+  static double get avatarPictureInset =>
+      avatarOutline == AvatarOutline.none ? 0 : 1;
+
+  static ShapeBorder avatarBorder(double size, Color outlineColor) =>
+      avatarBorderFor(avatarShape, avatarOutline, size, outlineColor);
+
+  /// [avatarBorder] for a given shape and outline (previews, tests).
+  static ShapeBorder avatarBorderFor(
+    AvatarShape avatarShape,
+    AvatarOutline avatarOutline,
+    double size,
+    Color outlineColor,
+  ) {
     final side = switch (avatarOutline) {
       AvatarOutline.none => BorderSide.none,
       AvatarOutline.thin => BorderSide(
@@ -393,6 +478,10 @@ abstract class SCommLook {
     await SCommSettings.messageLayout.setItem(preset.layout.name);
     await SCommSettings.showAvatars.setItem(preset.showAvatars);
     await SCommSettings.avatarShape.setItem(preset.avatarShape.name);
+    final outline = preset.avatarOutline;
+    if (outline != null) {
+      await SCommSettings.avatarOutline.setItem(outline.name);
+    }
   }
 }
 
@@ -412,20 +501,32 @@ class _HexagonBorder extends OutlinedBorder {
     return path..close();
   }
 
+  // The outline is drawn as a band just inside the hexagon's own edge (the
+  // avatar clips its picture a pixel further in, see [avatarPictureInset]).
+  bool get _outlined => side.style != BorderStyle.none && side.width > 0;
+
   @override
   Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      _path(rect.deflate(side.strokeInset));
+      _path(rect.deflate(_outlined ? side.width * 2 / sqrt(3) : 0));
 
   @override
   Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
 
   @override
   void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    if (side.style == BorderStyle.none || side.width == 0) return;
-    canvas.drawPath(
-      _path(rect.deflate(side.strokeInset)),
-      side.toPaint()..style = PaintingStyle.stroke,
-    );
+    if (!_outlined) return;
+    final outer = _path(rect);
+    canvas
+      ..save()
+      ..clipPath(outer)
+      ..drawPath(
+        outer,
+        side.toPaint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = side.width * 2
+          ..strokeJoin = StrokeJoin.miter,
+      )
+      ..restore();
   }
 
   @override

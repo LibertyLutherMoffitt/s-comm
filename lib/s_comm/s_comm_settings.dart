@@ -3,7 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 /// s-comm's own settings, kept out of upstream's AppSettings enum so that
 /// FluffyChat updates don't conflict with them. Stored in the same
@@ -98,10 +100,35 @@ abstract class SCommSettings {
     true,
   );
 
+  // Translation. The target is a TranslationLanguage code. The server speaks
+  // LibreTranslate's API; empty for none. The default one wants a sign-in,
+  // which doesn't work on the web yet (see S-COMM.md).
+  static const translationTargetLanguage = SCommSetting<String>(
+    '$_p.translation.target_language',
+    'en',
+  );
+  static const translationServer = SCommSetting<String>(
+    '$_p.translation.server',
+    kIsWeb ? '' : 'https://rhysfuller.com/translate',
+  );
+  static const translationServerFirst = SCommSetting<bool>(
+    '$_p.translation.server_first',
+    false,
+  );
+  static const translationServerInEncryptedRooms = SCommSetting<bool>(
+    '$_p.translation.server_in_encrypted_rooms',
+    false,
+  );
+
   // Look
-  static const themePreset = SCommSetting<String>('$_p.theme.preset', '');
-  static const backgroundColor = SCommSetting<int>('$_p.theme.background', 0);
-  static const accentColor = SCommSetting<int>('$_p.theme.accent', 0);
+  // The defaults are the s-comm look (SCommLook.defaultPresetId), drawn
+  // from the app icon.
+  static const themePreset = SCommSetting<String>('$_p.theme.preset', 's-comm');
+  static const backgroundColor = SCommSetting<int>(
+    '$_p.theme.background',
+    0xFF120A16,
+  );
+  static const accentColor = SCommSetting<int>('$_p.theme.accent', 0xFFD01D38);
   static const amoled = SCommSetting<bool>('$_p.theme.amoled', false);
   static const whiteText = SCommSetting<bool>('$_p.theme.white_text', false);
   static const bubbleShape = SCommSetting<String>(
@@ -115,7 +142,7 @@ abstract class SCommSettings {
   static const showAvatars = SCommSetting<bool>('$_p.theme.avatars', true);
   static const avatarShape = SCommSetting<String>(
     '$_p.theme.avatar_shape',
-    'circle',
+    'hexagon',
   );
   static const avatarScale = SCommSetting<double>(
     '$_p.theme.avatar_scale',
@@ -123,9 +150,81 @@ abstract class SCommSettings {
   );
   static const avatarOutline = SCommSetting<String>(
     '$_p.theme.avatar_outline',
-    'none',
+    'thin',
   );
   static const font = SCommSetting<String>('$_p.theme.font', 'system');
+
+  /// With profile pictures off: each sender's name in a column to the left
+  /// of their messages, like Discord's compact mode.
+  static const namesBeside = SCommSetting<bool>(
+    '$_p.theme.names_beside',
+    false,
+  );
+
+  /// Messages and the message field across the whole width of the chat,
+  /// instead of FluffyChat's limit.
+  static const fullWidthChat = SCommSetting<bool>(
+    '$_p.theme.full_width',
+    false,
+  );
+
+  /// How big emoji reactions are drawn under messages (ReactionSize).
+  /// Reactions show the count and the pictures of who reacted, like
+  /// "✅ 2 (Alice)(Bob)": up to 5, or 4 and "+N".
+  static const reactionAvatars = SCommSetting<bool>(
+    '$_p.look.reaction_avatars',
+    false,
+  );
+
+  static const reactionSize = SCommSetting<String>(
+    '$_p.theme.reaction_size',
+    'normal',
+  );
+
+  /// Words like "Generating thumbnail" or "Uploading" under a file you
+  /// send, and the "do not exit" note. Off: the small spinner says enough.
+  static const fileSendingText = SCommSetting<bool>(
+    '$_p.chat.file_sending_text',
+    false,
+  );
+
+  /// Whether the send dialog's Compress switch starts on. Off sends
+  /// pictures as they are, like Element.
+  static const compressPictures = SCommSetting<bool>(
+    '$_p.chat.compress_pictures',
+    false,
+  );
+
+  /// Desktop: closing the window leaves s-comm running in the tray, so
+  /// notifications keep coming (SCommTray). Not synced: it's per computer.
+  static const runInBackground = SCommSetting<bool>(
+    '$_p.desktop.run_in_background',
+    true,
+  );
+
+  /// Spell checking in the message field (web and desktop), like iamb's.
+  static const spellCheck = SCommSetting<bool>('$_p.spell.enabled', true);
+
+  /// Words you added (iamb's `za`).
+  static const spellWords = SCommSetting<List<String>>(
+    '$_p.spell.words',
+    <String>[],
+  );
+
+  /// Link previews made when you send a link, for everyone to see
+  /// (SCommLinkPreviews).
+  static const sendLinkPreviews = SCommSetting<bool>(
+    '$_p.chat.send_link_previews',
+    true,
+  );
+
+  /// Whether a dialog asks before your first message to people whose
+  /// encryption keys you haven't checked. Off: everyone on ws42.top shares
+  /// one homeserver, so it mostly just gets in the way.
+  static const verifyBeforeFirstMessage = SCommSetting<bool>(
+    '$_p.encryption.verify_before_first_message',
+    false,
+  );
 }
 
 /// A switch for an s-comm setting.
@@ -159,4 +258,13 @@ class _SCommSwitchListTileState extends State<SCommSwitchListTile> {
       },
     );
   }
+}
+
+extension SCommFileProgressText on Widget {
+  /// The words under a file being sent ("Uploading"), shown only with
+  /// [SCommSettings.fileSendingText]; the spinner beside them stays.
+  Widget sCommFileProgressText(Event event) =>
+      event.fileSendingStatus == null || SCommSettings.fileSendingText.value
+      ? this
+      : const SizedBox.shrink();
 }

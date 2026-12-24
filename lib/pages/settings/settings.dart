@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/await_echo.dart';
 import 'package:fluffychat/utils/file_selector.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
@@ -32,17 +33,10 @@ class SettingsController extends State<Settings> {
   Future<Profile>? profileFuture;
   bool profileUpdated = false;
 
-  Future<void> updateProfile() async {
-    // s-comm: the cached profile only expires with the next sync. Read before
-    // that, it would keep showing the old one.
-    final client = Matrix.of(context).client;
-    await client.database.markUserProfileAsOutdated(client.userID!);
-    if (!mounted) return;
-    setState(() {
-      profileUpdated = true;
-      profileFuture = null;
-    });
-  }
+  void updateProfile() => setState(() {
+    profileUpdated = true;
+    profileFuture = Matrix.of(context).client.sCommFreshOwnProfile(); // s-comm
+  });
 
   Future<void> setDisplaynameAction() async {
     final l10n = L10n.of(context);

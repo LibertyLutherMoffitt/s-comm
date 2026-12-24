@@ -9,6 +9,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/cipher.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
@@ -298,6 +299,94 @@ void main() {
           GoSecureProblem.tooLong,
         ),
       ),
+    );
+  });
+
+  test('link previews only go along in the clear', () async {
+    final alice = await join('alice');
+    final bob = await join('bob');
+    final roomId = await roomOf([alice, bob]);
+    final room = alice.room(roomId);
+    const text = 'See https://secret.example';
+    Future<Event> send() async {
+      await alice.goSecure.sendText(
+        room,
+        text,
+        linkPreviews: [
+          {'matched_url': 'https://secret.example', 'og:title': 'Secret'},
+        ],
+      );
+      await syncAll();
+      return bob.last(roomId);
+    }
+
+    final clear = await send();
+    expect(clear.body, text);
+    expect(SCommLinkPreviews.of(clear).single['og:title'], 'Secret');
+
+    // Also if they were made before the bubble came on.
+    await alice.goSecure.sendText(room, 'Go secure ${bob.id}');
+    await syncAll();
+    final sealed = await send();
+    expect(sealed.content.toString().toLowerCase(), isNot(contains('secret.')));
+    expect(sealed.content.containsKey(SCommLinkPreviews.key), isFalse);
+    expect(bob.goSecure.open(sealed)?.text, text);
+  });
+
+  test('a refused message is reported, and the next one still goes', () async {
+    final alice = await join('alice');
+    final bob = await join('bob');
+    final room = alice.room(await roomOf([alice, bob]));
+    // The first two wait for a preview, which nothing answers.
+    final refused = SCommLinkPreviews.send(
+      room,
+      'http://127.0.0.1:1/one',
+      withPreviews: true,
+      deliver: (_) async =>
+          throw const GoSecureException(GoSecureProblem.bubbleEnded),
+    );
+    final sent = <String>[];
+    final second = SCommLinkPreviews.send(
+      room,
+      'http://127.0.0.1:1/two',
+      withPreviews: true,
+      deliver: (_) async => sent.add('two'),
+    );
+    final third = SCommLinkPreviews.send(
+      room,
+      'three',
+      withPreviews: true,
+      deliver: (_) async => sent.add('three'),
+    );
+    await expectLater(refused, _problem(GoSecureProblem.bubbleEnded));
+    await Future.wait([second, third]);
+    expect(sent, ['two', 'three']);
+  });
+
+  test('knows when a draft may be meant for a bubble', () async {
+    final alice = await join('alice');
+    final bob = await join('bob');
+    final roomId = await roomOf([alice, bob], encrypted: false);
+    final room = alice.room(roomId);
+    expect(goSecureKeepsDraft(room), isFalse);
+
+    await alice.goSecure.sendText(room, 'Go secure ${bob.id}');
+    await syncAll();
+    expect(goSecureKeepsDraft(room), isTrue);
+    await alice.goSecure.sendText(room, 'Psst');
+    await syncAll();
+    final sealed = await alice.last(roomId);
+
+    // Ended by somebody else: until Alice confirms it.
+    await bob.goSecure.sendText(bob.room(roomId), 'Go insecure');
+    await syncAll();
+    expect(goSecureKeepsDraft(room), isTrue);
+    await alice.goSecure.acknowledgeEnd(roomId);
+    expect(goSecureKeepsDraft(room), isFalse);
+    expect(
+      goSecureKeepsDraft(room, editEvent: sealed),
+      isTrue,
+      reason: 'the text of a sealed message',
     );
   });
 

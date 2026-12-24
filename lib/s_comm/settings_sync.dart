@@ -33,6 +33,8 @@ const _primaryColorKey = 'primary_color';
 ///   people, so each device keeps its own (off by default).
 /// - How Go Secure messages are revealed: on a phone on the train and a
 ///   desktop at home, different people look over your shoulder.
+/// - Translation: the server, and whether it may see text from encrypted
+///   rooms. Each device signs in to it separately.
 /// - Habits that depend on the device: Enter to send, double tap to react,
 ///   recent emojis, the emoji language, microphone and call volume
 ///   settings, update checks, and which panels and filters are open.
@@ -77,6 +79,16 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.avatarScale,
     SCommSettings.avatarOutline,
     SCommSettings.font,
+    SCommSettings.namesBeside,
+    SCommSettings.fullWidthChat,
+    SCommSettings.reactionSize,
+    SCommSettings.reactionAvatars,
+    SCommSettings.verifyBeforeFirstMessage,
+    SCommSettings.fileSendingText,
+    SCommSettings.compressPictures,
+    SCommSettings.spellCheck,
+    SCommSettings.sendLinkPreviews,
+    SCommSettings.spellWords,
   ])
     s.key: s.defaultValue,
 };

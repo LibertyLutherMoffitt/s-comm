@@ -10,9 +10,14 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/look/name_beside.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/swipe_to_edit.dart';
+import 'package:fluffychat/s_comm/translation/message_translation.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/file_description.dart';
@@ -31,7 +36,6 @@ import 'message_content.dart';
 import 'message_reactions.dart';
 import 'reply_content.dart';
 import 'state_message.dart';
-import 'swipe_to_reply.dart';
 
 class Message extends StatelessWidget {
   final Event event;
@@ -242,13 +246,16 @@ class Message extends StatelessWidget {
     final eventStateTextColor = theme.colorScheme.onSurface;
 
     return Center(
-      child: SwipeToReply(
+      // s-comm: a half swipe on your own message edits it, like Discord.
+      child: SCommSwipeToReply(
+        event: event,
         key: ValueKey(event.transactionId ?? event.eventId),
         rightToLeft: AppSettings.swipeRightToLeftToReply.value,
         onReply: onSwipe,
         child: Container(
-          constraints: const BoxConstraints(
-            maxWidth: FluffyThemes.maxTimelineWidth,
+          constraints: BoxConstraints(
+            // s-comm: or the whole width (Settings > Style).
+            maxWidth: SCommLook.timelineMaxWidth,
           ),
           padding: EdgeInsets.only(
             left: 8.0,
@@ -312,6 +319,17 @@ class Message extends StatelessWidget {
                             onPressed: () => onSelect(event),
                           ),
                         )
+                      // s-comm: names in a column of their own.
+                      else if (SCommLook.namesBeside)
+                        SCommNameBeside(
+                          event: event,
+                          showName: !nextEventSameSender && !hideOwnIdentity,
+                          onTap: () => showMemberActionsPopupMenu(
+                            context: context,
+                            user: sender,
+                            onMention: onMention,
+                          ),
+                        )
                       else if (nextEventSameSender ||
                           hideOwnIdentity ||
                           !SCommLook.showAvatarsInChat)
@@ -368,7 +386,9 @@ class Message extends StatelessWidget {
                                       ),
                                     ),
                                   if ((!nextEventSameSender) &&
-                                      !hideOwnIdentity)
+                                      !hideOwnIdentity &&
+                                      // s-comm: or beside the message.
+                                      !SCommLook.namesBeside)
                                     FutureBuilder<User?>(
                                       future: event.fetchSenderUser(),
                                       builder: (context, snapshot) {
@@ -489,9 +509,9 @@ class Message extends StatelessWidget {
                                             AppConfig.borderRadius,
                                           ),
                                         ),
-                                        constraints: const BoxConstraints(
-                                          maxWidth:
-                                              FluffyThemes.columnWidth * 1.5,
+                                        constraints: BoxConstraints(
+                                          maxWidth: SCommLook
+                                              .bubbleMaxWidth, // s-comm
                                         ),
                                         child: Column(
                                           mainAxisSize: .min,
@@ -573,6 +593,16 @@ class Message extends StatelessWidget {
                                               timeline: timeline,
                                               selected: selected,
                                               bigEmojis: bigEmojis,
+                                              // s-comm: forwards say so.
+                                            ).sCommForwarded(textColor),
+                                            // s-comm: translation, if any.
+                                            MessageTranslation(
+                                              eventId: event.eventId,
+                                              currentText: () =>
+                                                  translatableText(
+                                                    displayEvent,
+                                                  ),
+                                              textColor: textColor,
                                             ),
                                           ],
                                         ),
@@ -666,7 +696,9 @@ class Message extends StatelessWidget {
                                       fontSize: 11,
                                       shadows: wallpaperTextShadow,
                                     ),
-                                  ),
+                                    // s-comm: only with the setting; the
+                                    // spinner is enough.
+                                  ).sCommFileProgressText(event),
                                   Text(' ', style: TextStyle(fontSize: 11)),
                                   SizedBox.square(
                                     dimension: 11,

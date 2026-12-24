@@ -1,6 +1,6 @@
 # s-comm privacy policy
 
-Last updated: 21 December 2026
+Last updated: 22 December 2026
 
 s-comm is a Matrix chat app. This page says what data leaves your device when
 you use it, and where it goes.
@@ -46,6 +46,27 @@ your lock screen shows stay on each device.
 Release builds for Android, Windows and Linux (outside Nix) ask GitHub once
 in a while whether a newer s-comm release exists. GitHub sees your IP address
 when this happens.
+
+## Translation
+
+Nothing is translated until you ask for it. On Android, your phone's own
+translation service is asked first if it has the languages, and the text stays
+on your phone. Its language detection is used too.
+
+Otherwise s-comm can use a translation server, by default
+rhysfuller.com/translate (none in the web version). When you open the
+translate window in an unencrypted chat, s-comm contacts that server, which
+sees your IP address. It gets the text you translate only after you sign in
+there with a rhysfuller.com account. It can read that text, but doesn't store
+or log it. The sign-in stays on your device until you sign out in Settings >
+Chat, remove the server, log out of your last chat account, or end it in your
+rhysfuller.com account.
+
+Text from encrypted chats goes to the server only if you turn that on in
+Settings > Chat. There you can also pick another server, or none.
+
+If nothing can translate a message, s-comm can hand it to a translator app on
+your phone, if you agree. That app may send it online.
 
 ## Other services you choose to use
 

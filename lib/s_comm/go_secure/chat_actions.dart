@@ -84,6 +84,14 @@ String goSecureEditText(Event event, String fallback) =>
     ? GoSecure.of(event.room.client).open(event)?.text ?? fallback
     : fallback;
 
+/// Whether what's in the composer may be meant for a bubble only, so it
+/// mustn't leave this device in the clear: see [GoSecure.keepsDraft]. The text
+/// of a sealed message being edited never may.
+bool goSecureKeepsDraft(Room room, {Event? editEvent, Timeline? timeline}) =>
+    GoSecure.of(room.client).keepsDraft(room.id) ||
+    (editEvent != null &&
+        GoSecure.isSignal(goSecureEditedFrom(editEvent, timeline)));
+
 /// The message whose content an edit of [event] starts from.
 Event goSecureEditedFrom(Event event, Timeline? timeline) {
   final shown = timeline == null ? event : event.getDisplayEvent(timeline);

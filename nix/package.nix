@@ -11,6 +11,7 @@
   imagemagick,
   libGL,
   libepoxy,
+  libayatana-appindicator,
   mpv-unwrapped,
   webkitgtk_4_1,
   copyDesktopItems,
@@ -116,6 +117,8 @@ flutter.buildFlutterApplication (
     buildInputs = [
       mpv-unwrapped
       libepoxy
+      # tray_manager (the tray icon, lib/s_comm/desktop_tray.dart).
+      libayatana-appindicator
     ];
 
     env.CXXFLAGS = "-include cstdint";

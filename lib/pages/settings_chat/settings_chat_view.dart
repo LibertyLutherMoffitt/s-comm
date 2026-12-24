@@ -7,9 +7,13 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/desktop_tray.dart';
 import 'package:fluffychat/s_comm/go_secure/settings.dart';
 import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/spell/spell_keys.dart';
+import 'package:fluffychat/s_comm/translation/translation_settings.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
@@ -72,6 +76,32 @@ class SettingsChatView extends StatelessWidget {
               SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).showThumbnailsInTimeline,
                 setting: AppSettings.showThumbnailsInTimeline,
+              ),
+              // s-comm: link previews made when you send a link.
+              const SCommSwitchListTile(
+                setting: SCommSettings.sendLinkPreviews,
+                title: 'Send link previews',
+                subtitle:
+                    'When you send a link, s-comm adds its title, description '
+                    'and picture to the message, so others see a preview '
+                    'without their app visiting the site.',
+              ),
+              // s-comm: progress words under files you send.
+              const SCommSwitchListTile(
+                setting: SCommSettings.fileSendingText,
+                title: 'Show progress text when sending files',
+                subtitle:
+                    'Words like "Generating thumbnail" under a file you send. '
+                    'Off: just the small spinner.',
+              ),
+              // s-comm: whether pictures are shrunk before sending.
+              const SCommSwitchListTile(
+                setting: SCommSettings.compressPictures,
+                title: 'Compress pictures by default',
+                subtitle:
+                    'Shrinks pictures to 1600 px before sending. Off: '
+                    'pictures go as they are. You can still switch it in '
+                    'the send dialog.',
               ),
               SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).doubleTapToReact,
@@ -139,6 +169,12 @@ class SettingsChatView extends StatelessWidget {
                 ),
               const SCommKeyboardSettings(),
               const GoSecureSettings(),
+              // s-comm: spell checking.
+              const SCommSpellSettings(),
+              // s-comm: keep running in the tray (desktop).
+              const SCommTraySettings(),
+              // s-comm: translator settings.
+              const TranslationSettings(),
               Divider(color: theme.dividerColor),
               ListTile(
                 title: Text(

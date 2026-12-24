@@ -16,7 +16,9 @@ import 'package:fluffychat/pages/chat/pinned_events.dart';
 import 'package:fluffychat/pages/chat/reply_display.dart';
 import 'package:fluffychat/s_comm/go_secure/banner.dart';
 import 'package:fluffychat/s_comm/go_secure/ceremony.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
+import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
@@ -145,6 +147,13 @@ class ChatView extends StatelessWidget {
                       tooltip: L10n.of(context).copyToClipboard,
                       onPressed: controller.copyEventsAction,
                     ),
+                    // s-comm: translate the selected messages.
+                    if (controller.canTranslateSelectedEvents)
+                      IconButton(
+                        icon: const Icon(Icons.translate),
+                        tooltip: L10n.of(context).translate,
+                        onPressed: controller.translateSelectedEventsAction,
+                      ),
                     if (controller.canRedactSelectedEvents)
                       IconButton(
                         icon: const Icon(Icons.delete_outlined),
@@ -386,8 +395,9 @@ class ChatView extends StatelessWidget {
                               alignment: Alignment.center,
                               child: Container(
                                 margin: EdgeInsets.all(bottomSheetPadding),
-                                constraints: const BoxConstraints(
-                                  maxWidth: FluffyThemes.maxTimelineWidth,
+                                constraints: BoxConstraints(
+                                  // s-comm: or the whole width (Settings > Style).
+                                  maxWidth: SCommLook.timelineMaxWidth,
                                 ),
                                 child: controller.room.isExtinct
                                     ? ElevatedButton.icon(

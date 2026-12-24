@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/image_viewer_extras.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'mxc_image.dart';
@@ -59,6 +60,7 @@ class MxcImageViewer extends StatelessWidget {
           ),
         ),
       ),
-    );
+      // s-comm: Android's back button closes the viewer.
+    ).sCommBackCloses();
   }
 }
