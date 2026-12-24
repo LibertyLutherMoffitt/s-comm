@@ -402,22 +402,49 @@ platform's package and attaches them to it, and moves the `stable` branch to the
 No app stores.
 
 **Version numbers: done.** s-comm has its own, starting at 0.1.0, separate from
-FluffyChat's. Push a tag like `v0.1.0` to release (each part 99 or less).
+FluffyChat's (each part 99 or less).
 `pubspec.yaml` keeps upstream's version so upstream merges don't conflict, and the
 About dialog says which FluffyChat version the build is based on.
 `scripts/s-comm-version.sh` turns the tag into the build flags: Android's versionCode
 is 1000000 plus the version (0.1.0 is 1000100), above every dev build, and it refuses
 a tag that is FluffyChat's own, in case one comes along with an upstream merge.
 
+**Releases on every merge: done** (`.github/workflows/release.yaml`). A merge to
+`s-comm` that changes the app is tested, built and released as the next patch version,
+which every app then offers. `scripts/next-release.sh` picks the version; changes to
+only docs, tests, workflows or Nix don't release.
+
+- **A minor or major version:** Actions > Release > Run workflow. Pushing a tag like
+  `v0.3.0` works too.
+- **Turn it off:** set the repository variable `AUTO_RELEASE` to `off` (Settings >
+  Secrets and variables > Actions > Variables). Releasing by hand still works.
+- **Merges during a release** wait, and come out together in the next one. That also
+  goes for a tag pushed or a run started by hand meanwhile: if a later merge pushes it
+  out of the queue (it shows as cancelled), run it again.
+- **A failed run** makes no tag and no release. Run it again, or let the next merge
+  release its changes too.
+- **A bad release:** fix it and merge; apps never go back to a lower version. Deleting
+  the release stops more apps from getting it.
+
 **In-app updates: done** (`lib/s_comm/updater.dart`). Release builds on Android,
-Windows and Linux (outside Nix) check GitHub every 6 hours, download a newer release on
-their own and offer to install it. Android hands the APK to the system installer;
-Windows runs the installer quietly, which starts s-comm again; Linux swaps the new
-files into the app's folder at once (only if the folder holds nothing but the app),
-so it starts next time, with a Restart button for now. The "Check for updates"
-setting turns it off. **NixOS: done** (`lib/s_comm/nix_updates.dart`): the flake
-passes the commit it was built from, and an icon at the bottom of the space rail
-counts newer releases (a build from a release tag, i.e. `stable`) or newer commits
+Windows and Linux (outside Nix) check GitHub at start and every 6 hours, download a
+newer release on their own and offer to install it. A download that breaks off goes on
+where it stopped, and is checked against GitHub's SHA-256.
+
+- **Android** (`SCommInstaller.kt`): Install updates the app without the system asking,
+  from Android 12 and once the user has allowed s-comm to install apps. Android closes
+  the app for it, so a notification opens it again. Android may still ask, e.g. for a
+  second update within 30 seconds; before Android 12 it always does. The APK is over
+  200 MB, so on mobile data s-comm asks before downloading.
+- **Windows** runs the installer quietly, which starts s-comm again.
+- **Linux** swaps the new files into the app's folder at once (only if the folder holds
+  nothing but the app), so it starts next time, with a Restart button for now.
+
+About has a "Check for updates" button. `checkForUpdates` under About > Advanced
+configurations turns the automatic checks off.
+
+**NixOS: done** (`lib/s_comm/nix_updates.dart`): the flake passes the commit it was
+built from, and an icon at the bottom of the space rail counts newer releases (a build from a release tag, i.e. `stable`) or newer commits
 on `s-comm`.
 
 **Title bar (Linux): done.** On Wayland compositors that draw their own title bars

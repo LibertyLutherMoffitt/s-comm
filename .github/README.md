@@ -13,7 +13,7 @@ FluffyChat's so upstream merges never conflict with it.
 
 <p align="center">
   <a href="https://github.com/LibertyLutherMoffitt/s-comm/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/LibertyLutherMoffitt/s-comm?style=for-the-badge&labelColor=120A16&color=D6AE57&label=release"></a>
-  <a href="https://github.com/LibertyLutherMoffitt/s-comm/actions/workflows/build.yaml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/LibertyLutherMoffitt/s-comm/build.yaml?branch=s-comm&style=for-the-badge&labelColor=120A16&color=D6AE57&label=build"></a>
+  <a href="https://github.com/LibertyLutherMoffitt/s-comm/actions/workflows/release.yaml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/LibertyLutherMoffitt/s-comm/release.yaml?branch=s-comm&style=for-the-badge&labelColor=120A16&color=D6AE57&label=build"></a>
   <a href="#-license"><img alt="AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-D6AE57?style=for-the-badge&labelColor=120A16"></a>
   <a href="https://matrix.org"><img alt="Matrix" src="https://img.shields.io/badge/%5Bmatrix%5D-client-D6AE57?style=for-the-badge&labelColor=120A16"></a>
 </p>
@@ -111,7 +111,7 @@ After that, s-comm keeps itself up to date.
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| **Android** | `s-comm-<version>.apk` | Allow installs from your browser once. Updates ask for one tap. |
+| **Android** | `s-comm-<version>.apk` | Allow installs from your browser once. Updates take one tap. |
 | **Windows** | `s-comm-<version>-windows-x64-setup.exe` | Installs for your user, no admin needed. A `.zip` is there too. |
 | **Linux** | `s-comm-<version>-linux-x64.tar.gz` (or `arm64`) | Unpack into its own folder and run `s-comm`. |
 | **Web** | `s-comm-<version>-web.tar.gz` | Serve the folder as the site root. |
@@ -137,7 +137,7 @@ counts the releases (or, on the `s-comm` branch, the commits) you don't have yet
 
 | Branch | Holds | Follow it for |
 | --- | --- | --- |
-| **`stable`** | Releases only. Moves to each `vX.Y.Z` tag on its own. | A calm life |
+| **`stable`** | Releases only. Moves to each one on its own. | Only what was tested and built |
 | **`s-comm`** | Every change as it lands | The newest features, and the newest bugs |
 | **`main`** | An untouched copy of upstream FluffyChat | Merging upstream in |
 
