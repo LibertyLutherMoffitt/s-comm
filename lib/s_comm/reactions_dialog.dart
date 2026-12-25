@@ -154,15 +154,20 @@ class _Emoji extends StatelessWidget {
   const _Emoji(this.reactionKey, this.size);
 
   @override
-  Widget build(BuildContext context) => reactionKey.startsWith('mxc://')
-      ? MxcImage(
-          uri: Uri.parse(reactionKey),
-          width: size,
-          height: size,
-          animated: true,
-          isThumbnail: false,
-        )
-      : Text(reactionKey, style: TextStyle(fontSize: size * 0.85));
+  Widget build(BuildContext context) {
+    final emote = reactionKey.startsWith('mxc://')
+        ? Uri.tryParse(reactionKey)
+        : null;
+    return emote != null
+        ? MxcImage(
+            uri: emote,
+            width: size,
+            height: size,
+            animated: true,
+            isThumbnail: false,
+          )
+        : Text(reactionKey, style: TextStyle(fontSize: size * 0.85));
+  }
 }
 
 /// Everyone who has read a message, for the "+3" under it.
