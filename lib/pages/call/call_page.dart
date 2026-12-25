@@ -38,9 +38,8 @@ class CallPage extends StatelessWidget {
     final mini = Matrix.of(context).callPosition.value != .fullScreen;
     final tileSize = FluffyThemes.isColumnMode(context) ? 256.0 : 128.0;
     return ViewModelBuilder(
-      create: () => CallViewModel(
-        room: room,
-        onOver: ({required declined}) {
+      create: () => CallViewModel(room: room)
+        ..onOver = ({required declined}) {
           if (!context.mounted) return;
           final activeCall = Matrix.of(context).activeCallRoomId;
           if (activeCall.value != roomId) return;
@@ -50,7 +49,6 @@ class CallPage extends StatelessWidget {
           activeCall.value = null;
           if (declined) sCommShowMessage(text);
         },
-      ),
       builder: (context, viewModel, _) {
         final liveKitRoom = viewModel.value.room;
         final localVideoTrack = viewModel.value.localVideoTrack;
