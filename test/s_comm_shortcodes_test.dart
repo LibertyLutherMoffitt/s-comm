@@ -5,6 +5,7 @@
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/s_comm/emoji_names.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 
@@ -49,6 +50,35 @@ void main() {
       SCommShortcodes.rankSuggestions([], 'flag_for_japan').first.emoji,
       '🇯🇵',
     );
+  });
+
+  test('the cursor stays where it was among several shortcodes', () {
+    final room = Room(
+      id: RoomId('!r:localhost'),
+      client: Client('test', database: _NoDatabase()),
+    );
+    // The cursor is at `|`.
+    String? expand(String typed) {
+      final value = SCommShortcodes.expand(
+        TextEditingValue(
+          text: typed.replaceFirst('|', ''),
+          selection: TextSelection.collapsed(offset: typed.indexOf('|')),
+        ),
+        room,
+      );
+      return value?.text.replaceRange(
+        value.selection.start,
+        value.selection.start,
+        '|',
+      );
+    }
+
+    expect(expand(':fire: hi|'), '🔥 hi|');
+    expect(expand(':fire: :fire:| hello'), '🔥 🔥| hello');
+    expect(expand(':fire: :fire: a|b :fire:'), '🔥 🔥 a|b 🔥');
+    expect(expand('|a :fire: :fire:'), '|a 🔥 🔥');
+    expect(expand(':fire: :fi|re: b'), '🔥 🔥| b');
+    expect(expand('no shortcodes|'), isNull);
   });
 
   test('reactions by name, custom emotes too', () {
