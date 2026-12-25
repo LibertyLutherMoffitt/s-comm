@@ -247,7 +247,13 @@ abstract class SCommLook {
     ReactionSize.normal,
   );
 
-  static double get avatarScale => SCommSettings.avatarScale.value;
+  /// What the slider in Settings > Style goes from and to.
+  static const minAvatarScale = 0.6, maxAvatarScale = 1.6;
+
+  /// Kept within the slider's range: a theme somebody sent, or another
+  /// device's settings, can hold any number.
+  static double get avatarScale =>
+      SCommSettings.avatarScale.value.clamp(minAvatarScale, maxAvatarScale);
 
   static SCommFont get font =>
       _enum(SCommFont.values, SCommSettings.font.value, SCommFont.system);

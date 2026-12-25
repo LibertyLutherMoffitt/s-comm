@@ -44,7 +44,13 @@ class StartGameSheet extends StatefulWidget {
       link.page.toString(),
       threadRootEventId: threadRootEventId,
     );
-    if (!context.mounted) return send();
+    if (!context.mounted) {
+      try {
+        return await send();
+      } on GoSecureException {
+        return goSecureKeepAsDraft(room, link.page.toString());
+      }
+    }
     // ignore: unawaited_futures
     sendOrExplain(context, send);
     await GamePlaySheet.open(context, link);

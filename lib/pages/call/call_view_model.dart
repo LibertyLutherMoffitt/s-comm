@@ -75,6 +75,14 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   late final Future<void> _setUp;
   bool _closed = false, _disposed = false;
 
+  /// Setting up and joining take a while, and may end after hanging up.
+  bool get _hungUp => _closed || _disposed;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   CallViewModel({required this.room}) : super(CallViewModelState()) {
     _setUp = _init();
     _setUp.then((_) => _start()).catchError((Object e, StackTrace s) {
@@ -294,16 +302,29 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       Logs().e('LiveKit E2EE Error', event);
     });
 
+    if (_disposed) {
+      await liveKitRoom.dispose();
+      value.room = null;
+      return;
+    }
     liveKitRoom.addListener(notifyListeners);
   }
 
   /// Joins right away when answering a direct call, otherwise shows the
   /// camera preview.
   Future<void> _start() async {
+    if (_hungUp) return;
     if (room.isDirectChat && room.hasActiveMatrixRtcCall) {
       await connect();
     } else {
-      value.localVideoTrack = await _tryCreateCameraTrack();
+      final track = await _tryCreateCameraTrack();
+      if (_disposed) {
+        // Or the camera stays on.
+        await track?.stop();
+        await track?.dispose();
+        return;
+      }
+      value.localVideoTrack = track;
       if (room.getActiveMatrixRtcMembers().firstOrNull?.callIntent == .voice) {
         value.localVideoTrack?.mute();
       }
@@ -388,6 +409,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       _closed = false;
       notifyListeners();
       await _setUp;
+      if (_hungUp) return;
       final playWaitingSound =
           !room.hasActiveMatrixRtcCall && room.isDirectChat;
 
@@ -406,7 +428,15 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         Logs().w('Unable to schedule delayed leave event', e, s);
         return null;
       });
+      if (_hungUp) {
+        timeline?.cancelSubscriptions();
+        return await _leaveCall();
+      }
       final credentials = await room.joinMatrixRtcCall(intent: intent);
+      if (_hungUp) {
+        timeline?.cancelSubscriptions();
+        return await _leaveCall(joined: true);
+      }
       _onCallMembersChanged = room.client.onSync.stream
           .where(
             (syncUpdate) => [
@@ -422,7 +452,9 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
       final liveKitRoom = value.room;
       // Call was hung up while we were connecting.
-      if (liveKitRoom == null) return;
+      if (liveKitRoom == null || _hungUp) {
+        return await _leaveCall(joined: true);
+      }
       final previewTrack = value.localVideoTrack;
       value.localVideoTrack = null;
       previewTrack?.removeListener(notifyListeners);
@@ -511,12 +543,17 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   }
 
   /// Ends our call membership, if there is one, so other clients don't keep
-  /// showing us as a participant waiting for media.
-  Future<void> _leaveCall() async {
+  /// showing us as a participant waiting for media. With [joined] also if the
+  /// membership hasn't come back from the server yet.
+  Future<void> _leaveCall({bool joined = false}) async {
     _resendCallMemberState?.cancel();
     final delayedLeave = _delayedLeave;
     _delayedLeave = null;
-    if (delayedLeave == null && room.ownMatrixRtcMembership == null) return;
+    if (!joined &&
+        delayedLeave == null &&
+        room.ownMatrixRtcMembership == null) {
+      return;
+    }
     await room.leaveMatrixRtcCall(delayedLeave: delayedLeave);
   }
 

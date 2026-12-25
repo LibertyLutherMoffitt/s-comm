@@ -434,12 +434,12 @@ abstract class SCommLinkPreviews {
   };
 
   static String _unescape(String s) => s
-      .replaceAllMapped(
-        RegExp(r'&#(x?)([0-9a-fA-F]+);'),
-        (m) => String.fromCharCode(
-          int.tryParse(m[2]!, radix: m[1]!.isEmpty ? 10 : 16) ?? 0x3f,
-        ),
-      )
+      .replaceAllMapped(RegExp(r'&#(x?)([0-9a-fA-F]+);'), (m) {
+        final code = int.tryParse(m[2]!, radix: m[1]!.isEmpty ? 10 : 16);
+        return String.fromCharCode(
+          code == null || code > 0x10ffff ? 0xfffd : code,
+        );
+      })
       .replaceAll('&quot;', '"')
       .replaceAll('&#39;', "'")
       .replaceAll('&apos;', "'")

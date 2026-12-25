@@ -570,7 +570,10 @@ class GoSecure {
     DateTime? at,
   }) async {
     final named = _sessions
-        .where((s) => s.id == sessionId && s.members.contains(by))
+        .where(
+          (s) =>
+              s.id == sessionId && s.roomId == roomId && s.members.contains(by),
+        )
         .firstOrNull;
     final until = named?.started ?? at;
     if (until == null) return;
