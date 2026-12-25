@@ -272,7 +272,11 @@ class MatrixState extends State<Matrix> {
           final loggedInWithMultipleClients = widget.clients.length > 1;
 
           _cancelSubs(c.clientName);
+          final activeClient = client; // s-comm
           widget.clients.remove(c);
+          // s-comm: the ones after it moved up, so the same number would be
+          // somebody else's account.
+          _activeClient = widget.clients.indexOf(activeClient);
           _signedOutClient = c;
           ClientManager.removeClientNameFromStore(c.clientName, store);
           InitWithRestoreExtension.deleteSessionBackup(name);
@@ -288,8 +292,14 @@ class MatrixState extends State<Matrix> {
                 context;
 
             if (!l10nContext.mounted) return;
-            // s-comm: seen in wide windows too.
-            sCommShowMessage(L10n.of(l10nContext).oneClientLoggedOut);
+            final message = L10n.of(l10nContext).oneClientLoggedOut;
+            // s-comm: leave the pages of the account that is gone.
+            if (activeClient == c) FluffyChatApp.router.go('/');
+            // s-comm: seen in wide windows too. Not on a page being left.
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => sCommShowMessage(message),
+            );
+            WidgetsBinding.instance.scheduleFrame();
             return;
           }
           // s-comm: whoever signs in next isn't necessarily the same person.
