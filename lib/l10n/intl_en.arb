@@ -3147,6 +3147,20 @@
         "type": "String",
         "placeholders": {}
     },
+    "userDeclinedCall": "{user} declined the call",
+    "@userDeclinedCall": {
+        "type": "String",
+        "placeholders": {
+            "user": {
+                "type": "String"
+            }
+        }
+    },
+    "noPermissionToWrite": "You don't have permission to write in this chat",
+    "@noPermissionToWrite": {
+        "type": "String",
+        "placeholders": {}
+    },
     "translationMethodServer": "The server first, then this phone",
     "@translationMethodServer": {
         "type": "String",

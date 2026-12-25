@@ -15,6 +15,7 @@ import 'package:fluffychat/pages/call/start_time.dart';
 import 'package:fluffychat/pages/call/utils/get_call_tiles.dart';
 import 'package:fluffychat/s_comm/call_error.dart';
 import 'package:fluffychat/s_comm/call_extras.dart';
+import 'package:fluffychat/s_comm/message_bar.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -37,7 +38,19 @@ class CallPage extends StatelessWidget {
     final mini = Matrix.of(context).callPosition.value != .fullScreen;
     final tileSize = FluffyThemes.isColumnMode(context) ? 256.0 : 128.0;
     return ViewModelBuilder(
-      create: () => CallViewModel(room: room),
+      create: () => CallViewModel(
+        room: room,
+        onOver: ({required declined}) {
+          if (!context.mounted) return;
+          final activeCall = Matrix.of(context).activeCallRoomId;
+          if (activeCall.value != roomId) return;
+          final text = L10n.of(
+            context,
+          ).userDeclinedCall(room.getLocalizedDisplayname());
+          activeCall.value = null;
+          if (declined) sCommShowMessage(text);
+        },
+      ),
       builder: (context, viewModel, _) {
         final liveKitRoom = viewModel.value.room;
         final localVideoTrack = viewModel.value.localVideoTrack;

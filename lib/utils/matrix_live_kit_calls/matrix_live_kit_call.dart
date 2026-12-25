@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:async/async.dart';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
 import 'package:matrix/matrix.dart' hide Result;
@@ -324,14 +325,10 @@ extension MatrixRtcRoomExtension on Room {
         .toList();
     await setMatrixRtcMembershipState(foci, intent: intent);
 
-    if (!hasActiveMatrixRtcCall) {
-      final dmUserId = directChatMatrixID;
-      if (dmUserId != null) {
-        await sendRtcNotification(type: .ring, userIds: [dmUserId]);
-      } else {
-        await sendRtcNotification(type: .notification, mentionRoom: true);
-      }
-    }
+    // s-comm: tells what kind of call it is, and can be declined.
+    final ringId = hasActiveMatrixRtcCall
+        ? null
+        : await SCommCallRing.start(this, intent);
 
     Logs().v('[Join MatrixRtc Call] (3/5) Request OpenId Token...');
     final openIdCredentials = await client.requestOpenIdToken(
@@ -359,7 +356,7 @@ extension MatrixRtcRoomExtension on Room {
         final json =
             jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, Object?>;
         Logs().d('Use SFU', url);
-        return MatrixRtcCredentials.fromJson(json, foci);
+        return MatrixRtcCredentials.fromJson(json, foci, ringId: ringId);
       } catch (e) {
         Logs().v(
           '[Join MatrixRtc Call] (4/4) Unable to authenticate to $url',
@@ -457,16 +454,22 @@ class MatrixRtcCredentials {
   /// s-comm: what our membership says, to send it again.
   final List<MatrixRtcFocusPreferred> foci;
 
+  /// s-comm: the event that made the others ring, if we started the call.
+  final String? ringId;
+
   const MatrixRtcCredentials({
     required this.url,
     required this.jwt,
     required this.foci,
+    this.ringId,
   });
   factory MatrixRtcCredentials.fromJson(
     Map<String, Object?> json,
-    List<MatrixRtcFocusPreferred> foci,
-  ) => MatrixRtcCredentials(
+    List<MatrixRtcFocusPreferred> foci, {
+    String? ringId,
+  }) => MatrixRtcCredentials(
     foci: foci,
+    ringId: ringId,
     url: json['url'] as String,
     jwt: json['jwt'] as String,
   );

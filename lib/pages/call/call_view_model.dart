@@ -10,6 +10,7 @@ import 'dart:math';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/call_error.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -76,7 +77,15 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   late final Future<void> _setUp;
   bool _closed = false, _disposed = false;
 
-  CallViewModel({required this.room}) : super(CallViewModelState()) {
+  /// s-comm: called when a call between two people is over, as the other one
+  /// hung up or [declined] it.
+  final void Function({required bool declined})? onOver;
+  StreamSubscription? _onDecline;
+  Timer? _leftAlone;
+  bool _hadCompany = false;
+
+  CallViewModel({required this.room, this.onOver})
+    : super(CallViewModelState()) {
     _setUp = _init();
     _setUp.then((_) => _start()).catchError((Object e, StackTrace s) {
       Logs().e('Unable to set up the call', e, s);
@@ -106,6 +115,35 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   /// s-comm: whether joining failed or the call was lost, so that it can be
   /// tried again.
   bool get canRetry => value.error != null || _lost;
+
+  bool get _isAlone =>
+      value.room?.remoteParticipants.isEmpty != false &&
+      room.getOtherMatrixRtcMembers().isEmpty;
+
+  /// s-comm: ends a direct call once the other one has left. They may only have
+  /// lost the connection or reloaded, so wait whether they come back.
+  void _endIfLeftAlone() {
+    _leftAlone?.cancel();
+    if (!room.isDirectChat || !_hadCompany || !_isAlone) return;
+    _leftAlone = Timer(const Duration(seconds: 5), () {
+      if (!_isAlone || _closed || _disposed || callError != null) return;
+      onOver?.call(declined: false);
+    });
+  }
+
+  Future<void> _listenForDecline(String? ringId) async {
+    await _onDecline?.cancel();
+    if (ringId == null || !room.isDirectChat) return;
+    _onDecline = SCommCallRing.declines(room, () => ringId).listen((event) {
+      if (event.senderId == room.client.userID ||
+          _hadCompany ||
+          _closed ||
+          _disposed) {
+        return;
+      }
+      onOver?.call(declined: true);
+    });
+  }
 
   void setFocusedTrack(String trackId) {
     Logs().d('Set focus on', trackId);
@@ -320,6 +358,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           liveKitRoom.localParticipant?.identity) {
         return;
       }
+      _hadCompany = true;
       if (waitForOtherSide) {
         waitForOtherSide = false;
         await _audioPlayer.stop();
@@ -335,7 +374,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       _playJoinSound();
     });
 
-    liveKitRoom.events.on<lk.ParticipantDisconnectedEvent>(_playLeaveSound);
+    liveKitRoom.events.on<lk.ParticipantDisconnectedEvent>((event) {
+      _playLeaveSound();
+      _endIfLeftAlone();
+    });
 
     liveKitRoom.events.on<lk.TrackE2EEStateEvent>((event) {
       if (event.state == .kOk || event.state == .kNew) {
@@ -466,6 +508,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         return null;
       });
       final credentials = await room.joinMatrixRtcCall(intent: intent);
+      await _listenForDecline(credentials.ringId);
       _onCallMembersChanged?.cancel();
       _onCallMembersChanged = room.client.onSync.stream
           .where(
@@ -477,6 +520,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           .listen((_) {
             notifyListeners();
             _createKeyAndShare();
+            _endIfLeftAlone();
             _stayListed(intent, credentials.foci);
           });
       await _createKeyAndShare();
@@ -522,6 +566,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         );
       });
       startTime = DateTime.now();
+      if (liveKitRoom.remoteParticipants.isNotEmpty) _hadCompany = true;
       _stayListed(intent, credentials.foci);
 
       if (PlatformInfos.isMobile) {
@@ -655,6 +700,8 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   @override
   void dispose() {
     _disposed = true;
+    _onDecline?.cancel();
+    _leftAlone?.cancel();
     _onCallEncryptionKeysSub?.cancel();
     _onCallMembersChanged?.cancel();
     _resendCallMemberState?.cancel();
@@ -710,7 +757,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   Future<void> _playJoinSound() => _playSoundIndex(_joinSource);
 
-  Future<void> _playLeaveSound([_]) => _playSoundIndex(_leaveSource);
+  Future<void> _playLeaveSound() => _playSoundIndex(_leaveSource);
 
   Future<void> _playRaiseHandSound() => _playSoundIndex(_raiseHandSource);
 

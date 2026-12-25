@@ -12,6 +12,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -26,6 +27,7 @@ import 'package:fluffychat/utils/notifications/notification_background_handler.d
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/start_push_foreground_service.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_new_badger/flutter_new_badger.dart';
@@ -200,6 +202,8 @@ Future<void> _tryPushHelper(
 
   if (event.type == RtcNotificationContent.eventType &&
       event.tryParseRtcNotificationContent()?.notificationType == .ring &&
+      // s-comm: not for a call from while the phone was out of reach.
+      SCommCallRing.isRecent(event) &&
       PlatformInfos.isMobile) {
     _showIncomingCall(event, l10n);
     return;
@@ -560,21 +564,17 @@ extension on PushNotification {
 }
 
 Future<void> _showIncomingCall(Event event, L10n l10n) async {
-  final callId = '${event.room.id}|${event.room.client.clientName}';
   final activeCalls = await FlutterCallkitIncoming.activeCalls();
-  if (activeCalls.any((call) => call.id == callId)) {
-    Logs().d(
-      'Call with this ID is already active. Ignoring this Push Notification...',
-      callId,
-    );
+  // s-comm: the IDs are random, so this compared nothing and rang twice.
+  if (activeCalls.any(
+    (call) =>
+        call.extra?['roomId'] == event.room.id &&
+        call.extra?['clientName'] == event.room.client.clientName,
+  )) {
+    Logs().d('This call is already ringing. Ignoring this Push Notification.');
     return;
   }
-  final intentStr = event.content.tryGet<String>('m.call.intent');
-  final intent =
-      MatrixRtcCallIntent.values.singleWhereOrNull(
-        (i) => i.name == intentStr,
-      ) ??
-      .video;
+  final intent = SCommCallRing.intentOf(event.content) ?? .video;
   final timeout =
       event.tryParseRtcNotificationContent()?.lifetime ??
       RtcNotificationContent.defaultLifetime;
@@ -585,27 +585,57 @@ Future<void> _showIncomingCall(Event event, L10n l10n) async {
     timeout: timeout,
   );
   final timeoutDateTime = DateTime.now().add(timeout);
+  // s-comm: tell the caller, and stop when declined on another device of ours.
+  var declined = false;
+  final onCallEvent = FlutterCallkitIncoming.onEvent.listen((callEvent) {
+    if (callEvent is! CallEventActionCallDecline ||
+        callEvent.callKitParams.id != params.id ||
+        declined) {
+      return;
+    }
+    declined = true;
+    SCommCallRing.decline(event).catchError((Object e, StackTrace s) {
+      Logs().w('Unable to tell the caller about the decline', e, s);
+    });
+  });
+  final onDecline = SCommCallRing.declines(event.room, () => event.eventId)
+      .listen((decline) {
+        if (decline.senderId != event.room.client.userID || declined) return;
+        declined = true;
+        FlutterCallkitIncoming.endCall(params.id);
+      });
+  // Ending it here is reported like a decline by the user.
+  Future<void> stopRinging() async {
+    await onCallEvent.cancel();
+    await FlutterCallkitIncoming.endCall(params.id);
+  }
+
   await FlutterCallkitIncoming.showCallkitIncoming(params);
 
-  while (DateTime.now().isBefore(timeoutDateTime)) {
-    await event.room.client.oneShotSync();
-    if (!event.room.hasActiveMatrixRtcCall) {
-      Logs().i('The other party has ended the call');
-      await FlutterCallkitIncoming.endCall(params.id);
-      break;
+  try {
+    while (!declined && DateTime.now().isBefore(timeoutDateTime)) {
+      await event.room.client.oneShotSync();
+      if (!event.room.hasActiveMatrixRtcCall) {
+        Logs().i('The other party has ended the call');
+        await stopRinging();
+        break;
+      }
+      if (event.room.ownMatrixRtcMembership != null) {
+        Logs().d('User has joined the call.');
+        break;
+      }
+      if (event.room.getActiveMatrixRtcMembers().any(
+        (member) =>
+            member.senderId == event.room.client.userID! &&
+            member.deviceId != event.room.client.deviceID!,
+      )) {
+        Logs().i('User has accepted the call on a different device');
+        await stopRinging();
+        break;
+      }
     }
-    if (event.room.ownMatrixRtcMembership != null) {
-      Logs().d('User has joined the call.');
-      break;
-    }
-    if (event.room.getActiveMatrixRtcMembers().any(
-      (member) =>
-          member.senderId == event.room.client.userID! &&
-          member.deviceId != event.room.client.deviceID!,
-    )) {
-      Logs().i('User has accepted the call on a different device');
-      await FlutterCallkitIncoming.endCall(params.id);
-      break;
-    }
+  } finally {
+    await onCallEvent.cancel();
+    await onDecline.cancel();
   }
 }
