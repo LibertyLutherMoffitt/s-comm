@@ -192,6 +192,7 @@ class _ReactorsCard extends StatelessWidget {
       color: theme.colorScheme.onSurface,
     );
     const bold = TextStyle(fontWeight: FontWeight.bold);
+    final emote = key.startsWith('mxc://') ? Uri.tryParse(key) : null;
     return Material(
       color: theme.colorScheme.surfaceContainerHighest,
       elevation: 4,
@@ -206,9 +207,9 @@ class _ReactorsCard extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (key.startsWith('mxc://'))
+                if (emote != null)
                   MxcImage(
-                    uri: Uri.parse(key),
+                    uri: emote,
                     width: 40,
                     height: 40,
                     animated: true,
