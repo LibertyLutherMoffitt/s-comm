@@ -50,11 +50,12 @@ class ReplyContent extends StatelessWidget {
     final body =
         (thumbnail != null
                 ? sCommReplyThumbnailText(displayEvent)
-                : displayEvent.calcLocalizedBody(
-                    MatrixLocals(L10n.of(context)),
-                    hideReply: true,
-                    plaintextBody: true,
-                  ))
+                : sCommPollPreview(displayEvent) ??
+                      displayEvent.calcLocalizedBody(
+                        MatrixLocals(L10n.of(context)),
+                        hideReply: true,
+                        plaintextBody: true,
+                      ))
             .trim()
             .replaceAll('\n', ' ');
 

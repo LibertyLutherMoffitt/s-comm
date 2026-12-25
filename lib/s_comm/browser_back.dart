@@ -29,6 +29,12 @@ class SCommBrowserBack with WidgetsBindingObserver {
   /// An observer for one navigator. Each navigator needs its own.
   static NavigatorObserver observer() => _PopupObserver();
 
+  /// The dialog or menu that is open on top of everything else.
+  static PopupRoute<Object?>? get openPopup {
+    final newest = _popups.lastOrNull;
+    return newest is PopupRoute<Object?> ? newest : null;
+  }
+
   /// Closes the newest of them, if there is one.
   static bool closePopup() {
     final navigator = _popups.lastOrNull?.navigator;

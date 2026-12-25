@@ -138,6 +138,7 @@ abstract class SCommChat {
     // Starting again would put the message being edited over the draft.
     if (c.editEvent != null) return;
     final event = target(c);
+    final chosen = c.selectedEvents.isNotEmpty || cursorEvent(c) != null;
     clearCursor(c);
     if (event != null && event.senderId == c.room.client.userID) {
       c.selectedEvents
@@ -148,6 +149,8 @@ abstract class SCommChat {
         return;
       }
       c.selectedEvents.clear();
+      // Chosen, but nothing that can be edited (a picture or poll).
+      if (chosen) return;
     }
     c.editLastSentMessage();
   }

@@ -87,10 +87,13 @@ class PermissionsListTile extends StatelessWidget {
         : permission >= 50
         ? Colors.blueAccent
         : Colors.greenAccent;
+    // s-comm: large text leaves no room beside it.
+    final below = SCommTextSize.isLarge(context);
     final level = Material(
       color: color.withAlpha(32),
       borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
       child: DropdownButton<int>(
+        isExpanded: below,
         padding: const EdgeInsets.symmetric(horizontal: 8.0),
         borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
         underline: const SizedBox.shrink(),
@@ -121,16 +124,12 @@ class PermissionsListTile extends StatelessWidget {
         ],
       ),
     );
-    // s-comm: large text leaves no room beside it.
-    final below = SCommTextSize.isLarge(context);
     return ListTile(
       title: Text(
         getLocalizedPowerLevelString(context),
         style: theme.textTheme.titleSmall,
       ),
-      subtitle: below
-          ? Align(alignment: AlignmentDirectional.centerStart, child: level)
-          : null,
+      subtitle: below ? level : null,
       trailing: below ? null : level,
     );
   }
