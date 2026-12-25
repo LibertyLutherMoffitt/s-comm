@@ -237,27 +237,33 @@ class ChatView extends StatelessWidget {
                         color: theme.colorScheme.error,
                         child: Padding(
                           padding: const EdgeInsets.all(4.0),
-                          child: TextButton.icon(
-                            icon: Icon(switch (controller
-                                .room
-                                .activeMatrixRtcCallIntent) {
-                              // s-comm: these two were swapped.
-                              .voice => Icons.mic_outlined,
-                              _ => Icons.video_call_outlined,
-                            }),
-                            label: Text(
-                              controller.room
-                                  .getActiveMatrixRtcMembers()
-                                  .length
-                                  .toString(),
-                            ),
-                            onPressed:
+                          child: Tooltip(
+                            message:
                                 controller.room.hasPermissionForMatrixRtcCall
-                                ? controller.startOrJoinVideoCall
-                                : null,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: theme.colorScheme.error,
-                              foregroundColor: theme.colorScheme.onError,
+                                ? L10n.of(context).enterCall
+                                : L10n.of(context).noPermission,
+                            child: TextButton.icon(
+                              icon: Icon(switch (controller
+                                  .room
+                                  .activeMatrixRtcCallIntent) {
+                                // s-comm: these two were swapped.
+                                .voice => Icons.mic_outlined,
+                                _ => Icons.video_call_outlined,
+                              }),
+                              label: Text(
+                                controller.room
+                                    .getActiveMatrixRtcMembers()
+                                    .length
+                                    .toString(),
+                              ),
+                              onPressed:
+                                  controller.room.hasPermissionForMatrixRtcCall
+                                  ? controller.startOrJoinVideoCall
+                                  : null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: theme.colorScheme.error,
+                                foregroundColor: theme.colorScheme.onError,
+                              ),
                             ),
                           ),
                         ),
@@ -265,6 +271,7 @@ class ChatView extends StatelessWidget {
                     else if (controller.room.hasPermissionForMatrixRtcCall &&
                         controller.supportLiveKitCalls)
                       IconButton(
+                        tooltip: L10n.of(context).startCall,
                         icon: Icon(Icons.call_outlined),
                         onPressed: controller.startOrJoinVideoCall,
                       ),

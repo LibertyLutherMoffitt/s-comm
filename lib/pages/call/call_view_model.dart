@@ -201,26 +201,62 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     final forwardParticipants = canJustForwardToNewUsers
         ? currentParticipants.difference(_lastSharedParticipants)
         : currentParticipants;
-    final deviceKeys = <DeviceKeys>[];
-    for (final membershipId in forwardParticipants) {
-      final membershipParts = membershipId.split(':');
-      final deviceId = membershipParts.removeLast();
-      final userId = membershipParts.join(':');
-      final keys = room.client.userDeviceKeys[userId]?.deviceKeys[deviceId];
-      if (keys == null) {
-        Logs().w('No device keys found for $membershipId');
-        continue;
-      }
-      deviceKeys.add(keys);
+    _lastSharedParticipants = currentParticipants;
+    unawaited(_shareKey(key, index, ownMemberId, forwardParticipants));
+  }
+
+  /// s-comm: joining doesn't wait for this, as the first message to a device
+  /// can take a while.
+  Future<void> _shareKey(
+    Uint8List key,
+    int index,
+    String ownMemberId,
+    Set<String> membershipIds,
+  ) async {
+    var failed = membershipIds;
+    try {
+      final (deviceKeys, unknown) = await _deviceKeysOf(membershipIds);
+      await room.shareMatrixRtcCallKey(
+        key: key,
+        index: index,
+        memberId: ownMemberId,
+        deviceKeys: deviceKeys,
+      );
+      failed = unknown;
+    } catch (e, s) {
+      Logs().w('Unable to share the call key', e, s);
+    }
+    // Tried again with the next change.
+    if (failed.isNotEmpty) {
+      _lastSharedParticipants = _lastSharedParticipants.difference(failed);
+    }
+  }
+
+  /// s-comm: the devices with these membership IDs, and the IDs without one.
+  /// The devices of others are only known already if we share an encrypted
+  /// chat. Without the key they would never see or hear us, so ask for them.
+  Future<(List<DeviceKeys>, Set<String>)> _deviceKeysOf(
+    Set<String> membershipIds,
+  ) async {
+    DeviceKeys? find(String membershipId) {
+      final colon = membershipId.lastIndexOf(':');
+      return room
+          .client
+          .userDeviceKeys[membershipId.substring(0, colon)]
+          ?.deviceKeys[membershipId.substring(colon + 1)];
     }
 
-    _lastSharedParticipants = currentParticipants;
-    await room.shareMatrixRtcCallKey(
-      key: key,
-      index: index,
-      memberId: ownMemberId,
-      deviceKeys: deviceKeys,
-    );
+    final ids = membershipIds.where((id) => id.contains(':'));
+    final unknownUsers = ids
+        .where((id) => find(id) == null)
+        .map((id) => id.substring(0, id.lastIndexOf(':')))
+        .toSet();
+    if (unknownUsers.isNotEmpty) {
+      await room.client.updateUserDeviceKeys(additionalUsers: unknownUsers);
+    }
+    final unknown = ids.where((id) => find(id) == null).toSet();
+    if (unknown.isNotEmpty) Logs().w('No device keys found for $unknown');
+    return (ids.map(find).nonNulls.toList(), unknown);
   }
 
   Future<void> _init() async {
