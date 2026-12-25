@@ -139,7 +139,8 @@ abstract final class SCommShortcodes {
   /// the next character on Linux.
   static TextEditingValue? expand(TextEditingValue value, Room room) {
     final text = value.text;
-    var cursor = value.selection.baseOffset;
+    final typedAt = value.selection.baseOffset;
+    var cursor = typedAt;
     final buffer = StringBuffer();
     var last = 0;
     for (final match in _typed.allMatches(text)) {
@@ -153,7 +154,12 @@ abstract final class SCommShortcodes {
         ..write(text.substring(last, start))
         ..write(emoji);
       final end = match.end;
-      if (cursor >= end) cursor -= (end - start) - emoji.length;
+      if (typedAt >= end) {
+        cursor -= (end - start) - emoji.length;
+      } else if (typedAt > start) {
+        // In the middle of the shortcode: right after its emoji.
+        cursor = buffer.length;
+      }
       last = end;
     }
     if (last == 0) return null;
