@@ -7,6 +7,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 import '../../widgets/matrix.dart';
 import 'settings_ignore_list.dart';
@@ -29,12 +30,10 @@ class SettingsIgnoreListView extends StatelessWidget {
       body: MaxWidthBody(
         withScrolling: false,
         child: StreamBuilder(
-          stream: client.onSync.stream.where(
-            (syncUpdate) =>
-                syncUpdate.accountData?.any(
-                  (accountData) => accountData.type == 'm.ignored_user_list',
-                ) ??
-                false,
+          // s-comm: onSync comes before prevBatch is there again, so the
+          // progress indicator stayed for good.
+          stream: client.onSyncStatus.stream.where(
+            (update) => update.status == SyncStatus.cleaningUp,
           ),
           builder: (context, asyncSnapshot) {
             if (client.prevBatch == null) {

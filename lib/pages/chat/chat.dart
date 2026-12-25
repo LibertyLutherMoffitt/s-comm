@@ -32,6 +32,7 @@ import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/s_comm/spell/spell.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
+import 'package:fluffychat/s_comm/swipe_to_edit.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
@@ -1452,6 +1453,7 @@ class ChatController extends State<ChatPageWithRoom>
   bool get canEditSelectedEvents {
     if (isArchived ||
         selectedEvents.length != 1 ||
+        !SCommSwipeToReply.isText(selectedEvents.first) || // s-comm
         !selectedEvents.first.status.isSent) {
       return false;
     }

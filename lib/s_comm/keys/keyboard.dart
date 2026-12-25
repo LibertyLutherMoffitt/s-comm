@@ -9,6 +9,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
+import 'package:fluffychat/s_comm/browser_back.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
@@ -116,6 +117,24 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
     final key = event.logicalKey;
     final chat = SCommChat.active;
     final isDown = event is KeyDownEvent;
+
+    final popup = SCommBrowserBack.openPopup;
+    final popupContext = popup?.subtreeContext;
+    if (popup != null && popupContext != null) {
+      // Whatever in it has a use for Escape has already had it. Flutter closes
+      // it too, but not if it has a Scaffold, which keeps Escape for a drawer.
+      if (key == LogicalKeyboardKey.escape && popup.barrierDismissible) {
+        if (isDown) SCommBrowserBack.closePopup();
+        return KeyEventResult.handled;
+      }
+      // One that opened while the messages kept the focus: its keys must not
+      // act on the chat behind it.
+      final focusContext = FocusManager.instance.primaryFocus?.context;
+      if (focusContext == null || ModalRoute.of(focusContext) != popup) {
+        FocusScope.of(popupContext).requestFocus();
+        return KeyEventResult.handled;
+      }
+    }
 
     // Shortcuts that work everywhere.
     if (isDown && keyboard.isControlPressed && !keyboard.isAltPressed) {

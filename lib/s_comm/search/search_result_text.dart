@@ -75,6 +75,8 @@ class _SearchResultTextState extends State<SearchResultText> {
         if (searched.body != filename) searched.body,
       ].join('\n').trim();
     }
+    final poll = searched.pollTexts;
+    if (poll.isNotEmpty) return '📊 ${poll.first}\n${poll.skip(1).join(' · ')}';
     return event
         .calcLocalizedBody(
           plaintextBody: true,
