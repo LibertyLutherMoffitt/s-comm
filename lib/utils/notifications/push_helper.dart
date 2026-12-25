@@ -6,7 +6,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
@@ -16,6 +15,7 @@ import 'package:fluffychat/s_comm/branding.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -47,7 +47,7 @@ Future<void> pushHelper(
   String? activeRoomId,
   required FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin,
 }) async {
-  l10n ??= await lookupL10n(PlatformDispatcher.instance.locale);
+  l10n ??= await sCommSystemL10n();
 
   try {
     await _pushLock.synchronized(
@@ -155,7 +155,7 @@ Future<void> _tryPushHelper(
 
   lastReceivedPushNotification[client.clientName] = DateTime.now();
 
-  l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
+  l10n ??= await sCommSystemL10n();
 
   Logs().v('Load event...');
   var event = await client.getEventByPushNotification(

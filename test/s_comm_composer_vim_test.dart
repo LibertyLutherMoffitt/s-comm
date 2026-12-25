@@ -119,6 +119,29 @@ void main() {
     expect(c.text, 'world');
   });
 
+  test('undo takes back a change with what was typed for it', () {
+    for (final (keys, changed) in [
+      ('ciw', 'one X three'),
+      ('cc', 'X'),
+      ('o', 'one two three\nX'),
+      ('i', 'one Xtwo three'),
+    ]) {
+      run('one |two three', 'l$keys');
+      c.value = c.value.replaced(c.selection, 'X');
+      expect(c.text, changed);
+      SCommComposerVim.enter(c);
+      SCommComposerVim.feed('u');
+      expect(c.text, 'one two three', reason: keys);
+      SCommComposerVim.feed('<C-r>');
+      expect(c.text, changed, reason: keys);
+    }
+    // Nothing typed: u takes back the change before.
+    run('one two|', '0dwi');
+    SCommComposerVim.enter(c);
+    SCommComposerVim.feed('u');
+    expect(c.text, 'one two');
+  });
+
   test('visual mode', () {
     run('abcdef|', '0lvlld');
     expect(c.text, 'aef');

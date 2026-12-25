@@ -162,8 +162,10 @@ abstract class SCommComposerVim {
     };
   }
 
-  static void _insertAt(int offset) {
-    _snapshot();
+  /// Back to typing at [offset]. After a [changed] draft (`cw`, `o`), undo
+  /// already goes back to before that, and what's typed belongs to it.
+  static void _insertAt(int offset, {bool changed = false}) {
+    if (!changed) _snapshot();
     _cur = offset;
     exit();
   }
@@ -680,7 +682,7 @@ abstract class SCommComposerVim {
     _yank(t.substring(s, e), linewise, reg);
     if (op == 'c') {
       _setText(t.replaceRange(s, e, ''), s);
-      _insertAt(s);
+      _insertAt(s, changed: true);
       return;
     }
     if (op == 'd' && linewise) {
@@ -760,6 +762,10 @@ abstract class SCommComposerVim {
     if (c == null) return;
     final from = redo ? _redo : _undo;
     final to = redo ? _undo : _redo;
+    // Typing that changed nothing (i, Esc) isn't a step of its own.
+    while (from.isNotEmpty && from.last.text == c.text) {
+      from.removeLast();
+    }
     if (from.isEmpty) return;
     to.add(c.value);
     final v = from.removeLast();
@@ -877,7 +883,7 @@ abstract class SCommComposerVim {
           _yank(_t.substring(s, e), true, reg);
           final indent = _firstNonBlank(s) - s;
           _setText(_t.replaceRange(s + indent, e, ''), s + indent);
-          _insertAt(s + indent);
+          _insertAt(s + indent, changed: true);
           return _Run.done;
         }
         _operate(key, s, e, true, reg);
@@ -959,12 +965,12 @@ abstract class SCommComposerVim {
         _snapshot();
         final at = _lineEnd(_cur);
         _setText(t.replaceRange(at, at, '\n'), at + 1);
-        _insertAt(at + 1);
+        _insertAt(at + 1, changed: true);
       case 'O' when !visual:
         _snapshot();
         final at = _lineStart(_cur);
         _setText(t.replaceRange(at, at, '\n'), at);
-        _insertAt(at);
+        _insertAt(at, changed: true);
       case 'o':
         final a = _anchor;
         _anchor = _cur;

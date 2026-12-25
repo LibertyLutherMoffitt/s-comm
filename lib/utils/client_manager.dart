@@ -6,9 +6,9 @@
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
-import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/refresh_lock.dart';
+import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/utils/custom_http_client.dart';
 import 'package:fluffychat/utils/custom_image_resizer.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
@@ -52,9 +52,7 @@ abstract class ClientManager {
           (client) => client
               .initWithRestore(
                 onMigration: () async {
-                  final l10n = await lookupL10n(
-                    PlatformDispatcher.instance.locale,
-                  );
+                  final l10n = await sCommSystemL10n();
                   sendInitNotification(
                     l10n.databaseMigrationTitle,
                     l10n.databaseMigrationBody,
