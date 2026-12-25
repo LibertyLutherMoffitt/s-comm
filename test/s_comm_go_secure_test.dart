@@ -508,6 +508,25 @@ void main() {
     expect(bob.goSecure.activeIn(roomId), isNull);
   });
 
+  test("naming another room's bubble ends nothing here", () async {
+    final alice = await join('alice');
+    final bob = await join('bob');
+    final here = await roomOf([alice, bob]);
+    final there = await roomOf([alice, bob]);
+    for (final roomId in [here, there]) {
+      await alice.goSecure.sendText(alice.room(roomId), 'Go secure ${bob.id}');
+      await syncAll();
+    }
+    await bob.room(here).sendEvent({
+      'msgtype': MessageTypes.Text,
+      'body': 'Go insecure',
+      goSecureContentKey: {'end': bob.goSecure.activeIn(there)!.id},
+    });
+    await syncAll();
+    expect(alice.goSecure.activeIn(here), isNotNull);
+    expect(alice.goSecure.activeIn(there), isNotNull);
+  });
+
   test('an edit of a sealed message never leaves its bubble', () async {
     final alice = await join('alice');
     final bob = await join('bob');
