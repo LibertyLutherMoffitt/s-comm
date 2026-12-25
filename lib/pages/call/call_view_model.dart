@@ -77,15 +77,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   late final Future<void> _setUp;
   bool _closed = false, _disposed = false;
 
-  /// s-comm: called when a call between two people is over, as the other one
-  /// hung up or [declined] it.
-  final void Function({required bool declined})? onOver;
-  StreamSubscription? _onDecline;
-  Timer? _leftAlone;
-  bool _hadCompany = false;
-
-  CallViewModel({required this.room, this.onOver})
-    : super(CallViewModelState()) {
+  CallViewModel({required this.room}) : super(CallViewModelState()) {
     _setUp = _init();
     _setUp.then((_) => _start()).catchError((Object e, StackTrace s) {
       Logs().e('Unable to set up the call', e, s);
@@ -116,6 +108,13 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   /// tried again.
   bool get canRetry => value.error != null || _lost;
 
+  /// s-comm: called when a call between two people is over, as the other one
+  /// hung up or [declined] it.
+  void Function({required bool declined})? onOver;
+  StreamSubscription? _onDecline;
+  Timer? _leftAlone;
+  bool _hadCompany = false, _declined = false;
+
   bool get _isAlone =>
       value.room?.remoteParticipants.isEmpty != false &&
       room.getOtherMatrixRtcMembers().isEmpty;
@@ -131,17 +130,24 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     });
   }
 
-  Future<void> _listenForDecline(String? ringId) async {
-    await _onDecline?.cancel();
-    if (ringId == null || !room.isDirectChat) return;
-    _onDecline = SCommCallRing.declines(room, () => ringId).listen((event) {
+  String? _ringId;
+
+  /// Before ringing, as a decline can come before we are connected.
+  void _listenForDecline() {
+    _declined = false;
+    _ringId = null;
+    _onDecline?.cancel();
+    if (!room.isDirectChat) return;
+    _onDecline = SCommCallRing.declines(room, () => _ringId).listen((event) {
       if (event.senderId == room.client.userID ||
           _hadCompany ||
           _closed ||
           _disposed) {
         return;
       }
-      onOver?.call(declined: true);
+      _declined = true;
+      // Otherwise once connected, as that can't be stopped halfway.
+      if (!value.isLoading) onOver?.call(declined: true);
     });
   }
 
@@ -507,8 +513,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         Logs().w('Unable to schedule delayed leave event', e, s);
         return null;
       });
-      final credentials = await room.joinMatrixRtcCall(intent: intent);
-      await _listenForDecline(credentials.ringId);
+      _listenForDecline();
+      final credentials = await room.joinMatrixRtcCall(
+        intent: intent,
+        onRing: (eventId) => _ringId = eventId,
+      );
       _onCallMembersChanged?.cancel();
       _onCallMembersChanged = room.client.onSync.stream
           .where(
@@ -566,7 +575,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         );
       });
       startTime = DateTime.now();
-      if (liveKitRoom.remoteParticipants.isNotEmpty) _hadCompany = true;
+      // Or they were only listed still, and leave that list soon.
+      if (liveKitRoom.remoteParticipants.isNotEmpty || !playWaitingSound) {
+        _hadCompany = true;
+      }
       _stayListed(intent, credentials.foci);
 
       if (PlatformInfos.isMobile) {
@@ -620,6 +632,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       value.isLoading = false;
       notifyListeners();
     }
+    if (_declined && !_closed && !_disposed) onOver?.call(declined: true);
   }
 
   bool _listingAgain = false;

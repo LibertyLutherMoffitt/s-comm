@@ -283,6 +283,7 @@ extension MatrixRtcRoomExtension on Room {
   Future<MatrixRtcCredentials> joinMatrixRtcCall({
     MatrixRtcCallIntent intent = MatrixRtcCallIntent.video,
     List<String>? urls,
+    void Function(String? eventId)? onRing,
   }) async {
     await postLoad();
     if (ownMatrixRtcMembership != null) {
@@ -326,9 +327,9 @@ extension MatrixRtcRoomExtension on Room {
     await setMatrixRtcMembershipState(foci, intent: intent);
 
     // s-comm: tells what kind of call it is, and can be declined.
-    final ringId = hasActiveMatrixRtcCall
-        ? null
-        : await SCommCallRing.start(this, intent);
+    if (!hasActiveMatrixRtcCall) {
+      onRing?.call(await SCommCallRing.start(this, intent));
+    }
 
     Logs().v('[Join MatrixRtc Call] (3/5) Request OpenId Token...');
     final openIdCredentials = await client.requestOpenIdToken(
@@ -356,7 +357,7 @@ extension MatrixRtcRoomExtension on Room {
         final json =
             jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, Object?>;
         Logs().d('Use SFU', url);
-        return MatrixRtcCredentials.fromJson(json, foci, ringId: ringId);
+        return MatrixRtcCredentials.fromJson(json, foci);
       } catch (e) {
         Logs().v(
           '[Join MatrixRtc Call] (4/4) Unable to authenticate to $url',
@@ -454,22 +455,16 @@ class MatrixRtcCredentials {
   /// s-comm: what our membership says, to send it again.
   final List<MatrixRtcFocusPreferred> foci;
 
-  /// s-comm: the event that made the others ring, if we started the call.
-  final String? ringId;
-
   const MatrixRtcCredentials({
     required this.url,
     required this.jwt,
     required this.foci,
-    this.ringId,
   });
   factory MatrixRtcCredentials.fromJson(
     Map<String, Object?> json,
-    List<MatrixRtcFocusPreferred> foci, {
-    String? ringId,
-  }) => MatrixRtcCredentials(
+    List<MatrixRtcFocusPreferred> foci,
+  ) => MatrixRtcCredentials(
     foci: foci,
-    ringId: ringId,
     url: json['url'] as String,
     jwt: json['jwt'] as String,
   );
