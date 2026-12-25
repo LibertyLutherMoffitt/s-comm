@@ -21,9 +21,8 @@ extension SCommQuickReactions on Client {
     final list = accountData[accountDataKey]?.content.tryGetList<String>(
       'reactions',
     );
-    return (list == null || list.isEmpty)
-        ? AppConfig.defaultReactions.toList()
-        : list;
+    // An empty list is one that the user emptied.
+    return list ?? AppConfig.defaultReactions.toList();
   }
 
   Future<void> setQuickReactions(List<String> reactions) =>
