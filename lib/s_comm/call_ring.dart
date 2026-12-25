@@ -4,11 +4,17 @@
 
 import 'package:async/async.dart' show StreamGroup;
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
+import 'package:flutter_callkit_incoming/entities/entities.dart';
+import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:matrix/matrix.dart';
 
 /// Ringing for a call, and saying no to it (MSC4310, as Element Call does).
 abstract class SCommCallRing {
   static const declineType = 'org.matrix.msc4310.rtc.decline';
+
+  /// What happens on the phone's own call screen. Everyone has to share this:
+  /// each `onEvent` cuts off the ones before it.
+  static final Stream<CallEvent?> phoneEvents = FlutterCallkitIncoming.onEvent;
 
   /// What a call is about, or null if it isn't said. Element calls a voice
   /// call "audio".

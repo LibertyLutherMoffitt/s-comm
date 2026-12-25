@@ -251,7 +251,7 @@ Future<void> _tryPushHelper(
       );
       return;
     }
-    _showIncomingCall(event, l10n);
+    showIncomingCall(event, l10n);
     return;
   }
 
@@ -674,7 +674,8 @@ extension on PushNotification {
   }
 }
 
-Future<void> _showIncomingCall(Event event, L10n l10n) async {
+@visibleForTesting
+Future<void> showIncomingCall(Event event, L10n l10n) async {
   final activeCalls = await FlutterCallkitIncoming.activeCalls();
   // s-comm: the IDs are random, so this compared nothing and rang twice.
   if (activeCalls.any(
@@ -698,7 +699,7 @@ Future<void> _showIncomingCall(Event event, L10n l10n) async {
   final timeoutDateTime = DateTime.now().add(timeout);
   // s-comm: tell the caller, and stop when declined on another device of ours.
   var declined = false;
-  final onCallEvent = FlutterCallkitIncoming.onEvent.listen((callEvent) {
+  final onCallEvent = SCommCallRing.phoneEvents.listen((callEvent) {
     if (callEvent is! CallEventActionCallDecline ||
         callEvent.callKitParams.id != params.id ||
         declined) {

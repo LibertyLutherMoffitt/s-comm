@@ -13,6 +13,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_view.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/s_comm/default_emote_pack.dart';
 import 'package:fluffychat/s_comm/keys/history.dart';
 import 'package:fluffychat/s_comm/nix_updates.dart';
@@ -430,9 +431,8 @@ class ChatListController extends State<ChatList>
     scrollController.addListener(_onScroll);
     _waitForFirstSync();
     if (PlatformInfos.isMobile) {
-      _callEventSubscription = FlutterCallkitIncoming.onEvent.listen(
-        _onCallEvent,
-      );
+      // s-comm: shared with what rings.
+      _callEventSubscription = SCommCallRing.phoneEvents.listen(_onCallEvent);
       // To have audio session correctly configured on iOS:
       lk.AudioManager.instance.setAudioSessionManagementMode(
         lk.AudioSessionManagementMode.externalCallSystem,
