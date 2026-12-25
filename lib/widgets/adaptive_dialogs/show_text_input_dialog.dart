@@ -39,6 +39,17 @@ Future<String?> showTextInputDialog({
     useRootNavigator: useRootNavigator,
     builder: (context) {
       final error = ValueNotifier<String?>(null);
+      // s-comm: also for Enter in the text field.
+      void submit() {
+        final input = controller.text;
+        final errorText = validator?.call(input);
+        if (errorText != null) {
+          error.value = errorText;
+          return;
+        }
+        Navigator.of(context).pop<String>(input);
+      }
+
       return AlertDialog.adaptive(
         title: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 256),
@@ -80,7 +91,13 @@ Future<String?> showTextInputDialog({
                     minLines: minLines,
                     maxLines: maxLines,
                     maxLength: maxLength,
-                    keyboardType: keyboardType,
+                    // s-comm: where nobody asked for several lines, a long
+                    // text still wraps, but Enter confirms.
+                    keyboardType:
+                        keyboardType ??
+                        (maxLines == null ? TextInputType.text : null),
+                    autofocus: true,
+                    onSubmitted: (_) => submit(),
                     obscureText: obscureText,
                   );
                 },
@@ -94,16 +111,7 @@ Future<String?> showTextInputDialog({
             child: Text(cancelLabel ?? L10n.of(context).cancel),
           ),
           AdaptiveDialogAction(
-            onPressed: () {
-              final input = controller.text;
-              final errorText = validator?.call(input);
-              if (errorText != null) {
-                error.value = errorText;
-                return;
-              }
-              Navigator.of(context).pop<String>(input);
-            },
-            autofocus: true,
+            onPressed: submit,
             child: Text(
               okLabel ?? L10n.of(context).ok,
               style: isDestructive

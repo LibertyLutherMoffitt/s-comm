@@ -2762,7 +2762,7 @@
     "doubleTapReaction": "Double-tap reaction",
     "shareCrashReports": "Share crash reports",
     "shareCrashReportsDescription": "Automatically share crash reports with the developers?",
-    "countActiveCallMembers": "{count} active call members",
+    "countActiveCallMembers": "{count, plural, =1{1 person in the call} other{{count} people in the call}}",
     "@countActiveCallMembers": {
         "placeholders": {
             "count": {

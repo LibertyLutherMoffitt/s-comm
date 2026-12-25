@@ -19,6 +19,7 @@ import 'package:fluffychat/pages/chat/start_poll_bottom_sheet.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
+import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
@@ -98,7 +99,7 @@ class ChatPage extends StatelessWidget {
     }
 
     return ChatPageWithRoom(
-      key: Key('chat_page_${roomId}_${eventId}_$action'),
+      key: Key('chat_page_${roomId}_$eventId'),
       room: room,
       shareItems: shareItems,
       eventId: eventId,
@@ -492,6 +493,25 @@ class ChatController extends State<ChatPageWithRoom>
     }
   }
 
+  /// s-comm: joins the call if the address says so, and takes that out of the
+  /// address. Otherwise answering the next call would go to the same address
+  /// and do nothing, and a reload would call again.
+  void _runAction() {
+    if (!mounted || widget.action != 'call') return;
+    Matrix.of(context).activeCallRoomId.value = room.id;
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    final uri = ChatSearchPage.chatUri(router.state.uri);
+    Router.neglect(context, () => router.go(uri.toString()));
+  }
+
+  @override
+  void didUpdateWidget(ChatPageWithRoom oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.action == oldWidget.action) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runAction());
+  }
+
   @override
   void initState() {
     inputFocus = FocusNode(onKeyEvent: _customEnterKeyHandling);
@@ -503,9 +523,7 @@ class ChatController extends State<ChatPageWithRoom>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _shareItems();
       _checkMatrixRtcCallSupport();
-      if (widget.action == 'call') {
-        Matrix.of(context).activeCallRoomId.value = room.id;
-      }
+      _runAction();
     });
     web.window.addEventListener('paste', _handleClipboardFilePasteWeb);
 
