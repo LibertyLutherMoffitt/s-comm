@@ -937,7 +937,7 @@ class ChatListController extends State<ChatList>
           // s-comm: with an action it would otherwise stay until closed.
           persist: false,
           // s-comm: above the message field, not over it.
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+          margin: const EdgeInsets.only(left: 16, right: 16, bottom: 80),
           showCloseIcon: true,
           backgroundColor: theme.colorScheme.errorContainer,
           closeIconColor: theme.colorScheme.onErrorContainer,

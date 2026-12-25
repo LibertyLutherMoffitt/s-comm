@@ -217,7 +217,17 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
                   ),
           )
         else ...[
-          if (!short) _quickRow(favorites),
+          if (!short)
+            _EmojiRow(
+              label: 'Quick reactions (right-click or long-press to remove)',
+              hint:
+                  'Right-click or long-press an emoji in Recently used or '
+                  'in a search to make it a quick reaction',
+              icon: Icons.bolt,
+              emojis: favorites,
+              onSelect: (emoji) => _select(null, emoji),
+              onToggleFavorite: _toggleFavorite,
+            ),
           if (recent.isNotEmpty && !short)
             _EmojiRow(
               label: 'Recently used',
@@ -246,17 +256,6 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
       ],
     );
   }
-
-  Widget _quickRow(List<String> favorites) => _EmojiRow(
-    label: 'Quick reactions (right-click or long-press to remove)',
-    hint:
-        'Right-click or long-press an emoji in Recently used or '
-        'in a search to make it a quick reaction',
-    icon: Icons.bolt,
-    emojis: favorites,
-    onSelect: (emoji) => _select(null, emoji),
-    onToggleFavorite: _toggleFavorite,
-  );
 
   /// The emoji drawn at [position] on screen, if any.
   String? _emojiAt(Offset position) {
