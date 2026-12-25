@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:async/async.dart' show ErrorResult;
 import 'package:file_picker/file_picker.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
@@ -164,8 +165,15 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
         Logs().i('Mark all megolm sessions as needing upload...');
         await client.database.markInboundGroupSessionsAsNeedingUpload();
       }
-    } catch (e, s) {
+    } catch (exception, s) {
       if (!context.mounted) return;
+      // s-comm: the SDK wraps the error, and cancelling isn't one.
+      final e = exception is ErrorResult ? exception.error : exception;
+      if (e.toString().contains('Request has been canceled')) {
+        value.isLoading = false;
+        notifyListeners();
+        return;
+      }
       ErrorReporter(
         context,
         'Unable to init crypto identity',

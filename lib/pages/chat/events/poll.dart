@@ -8,6 +8,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
@@ -27,8 +28,20 @@ class PollWidget extends StatelessWidget {
     super.key,
   });
 
-  void _endPoll(BuildContext context) =>
-      showFutureLoadingDialog(context: context, future: event.endPoll);
+  Future<void> _endPoll(BuildContext context) async {
+    // s-comm: ask first, as a poll can't be started again.
+    final l10n = L10n.of(context);
+    final confirmed = await showOkCancelAlertDialog(
+      context: context,
+      title: l10n.endPoll,
+      message: l10n.areYouSure,
+      okLabel: l10n.endPoll,
+      cancelLabel: l10n.cancel,
+      isDestructive: true,
+    );
+    if (confirmed != OkCancelResult.ok || !context.mounted) return;
+    await showFutureLoadingDialog(context: context, future: event.endPoll);
+  }
 
   void _toggleVote(BuildContext context, String answerId, int maxSelection) {
     final userId = event.room.client.userID!;
@@ -170,7 +183,8 @@ class PollWidget extends StatelessWidget {
                           ),
                           LinearProgressIndicator(
                             color: linkColor,
-                            backgroundColor: linkColor.withAlpha(128),
+                            // s-comm: half as bright, no votes looked like all.
+                            backgroundColor: linkColor.withAlpha(40),
                             borderRadius: BorderRadius.circular(
                               AppConfig.borderRadius,
                             ),

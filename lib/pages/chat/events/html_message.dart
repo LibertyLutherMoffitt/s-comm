@@ -128,6 +128,10 @@ class HtmlMessage extends StatelessWidget {
     final onlyElements = nodes.whereType<dom.Element>().toList();
     return [
       for (var i = 0; i < nodes.length; i++) ...[
+        // s-comm: a block after text starts on its own line, such as a list
+        // inside a list item.
+        if (_isBlock(nodes[i]) && _endsInline(nodes, i - 1))
+          const TextSpan(text: '\n'),
         // Actually render the node child:
         _renderHtml(nodes[i], context, depth: depth + 1),
         // Add linebreaks between blocks:
@@ -138,9 +142,30 @@ class HtmlMessage extends StatelessWidget {
             const TextSpan(text: '\n\n'),
           if (fullLineHtmlTag.contains((nodes[i] as dom.Element).localName))
             const TextSpan(text: '\n'),
-        ],
+        ] else if (_isBlock(nodes[i]) &&
+            nodes.skip(i + 1).any((n) => n.text?.trim().isNotEmpty == true))
+          const TextSpan(text: '\n'),
       ],
     ];
+  }
+
+  static bool _isBlock(dom.Node node) =>
+      node is dom.Element &&
+      (blockHtmlTags.contains(node.localName) ||
+          fullLineHtmlTag.contains(node.localName));
+
+  /// Whether the last thing drawn up to and including [i] is text or an
+  /// inline element, with no line break after it.
+  static bool _endsInline(dom.NodeList nodes, int i) {
+    for (; i >= 0; i--) {
+      final node = nodes[i];
+      if (node is! dom.Element) {
+        if (node.text?.trim().isNotEmpty == true) return true;
+        continue;
+      }
+      return node.localName != 'br' && !_isBlock(node);
+    }
+    return false;
   }
 
   InlineSpan _renderCodeBlockNode(dom.Node node) {
@@ -362,7 +387,11 @@ class HtmlMessage extends StatelessWidget {
                 .last ??
             'md';
         final highlightedHtml = highlight
-            .parse(node.text, language: lang)
+            // s-comm: no empty last line in a block.
+            .parse(
+              isInline ? node.text : node.text.replaceFirst(RegExp(r'\n$'), ''),
+              language: lang,
+            )
             .toHtml();
         final element = parser.parse(highlightedHtml).body;
         if (element == null) {

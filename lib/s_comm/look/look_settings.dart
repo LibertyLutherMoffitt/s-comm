@@ -74,8 +74,8 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
                       preset,
                       setPrimaryColor: _setPrimary,
                     );
-                    // White text only exists in dark mode.
-                    if (preset.whiteText) {
+                    // White text and pure black only exist in dark mode.
+                    if (preset.whiteText || preset.amoled) {
                       await themeController.setThemeMode(ThemeMode.dark);
                     }
                     if (mounted) setState(() {});

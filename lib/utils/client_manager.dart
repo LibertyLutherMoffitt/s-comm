@@ -132,6 +132,8 @@ abstract class ClientManager {
         // To display call state in chat list
         MatrixRtcCallMember.eventType,
       },
+      // s-comm: a poll is news in the chat list too.
+      roomPreviewLastEvents: {PollEventContent.startType},
       customImageResizer: PlatformInfos.supportsCustomImageResizer
           ? customImageResizer
           : null,

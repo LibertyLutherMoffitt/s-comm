@@ -898,6 +898,9 @@ class ChatListController extends State<ChatList>
 
   bool waitForFirstSync = false;
 
+  /// s-comm: accounts already told about an unverified device.
+  static final Set<UserId> _sCommWarnedUnverified = {};
+
   Future<void> _waitForFirstSync() async {
     final router = GoRouter.of(context);
     final client = Matrix.of(context).client;
@@ -919,15 +922,21 @@ class ChatListController extends State<ChatList>
       waitForFirstSync = true;
     });
 
-    if (client.userDeviceKeys[client.userID!]?.deviceKeys.values.any(
-          (device) => !device.verified && !device.blocked,
-        ) ??
-        false) {
+    // s-comm: once per start, not each time the list opens again.
+    if (!_sCommWarnedUnverified.contains(client.userID) &&
+        (client.userDeviceKeys[client.userID!]?.deviceKeys.values.any(
+              (device) => !device.verified && !device.blocked,
+            ) ??
+            false)) {
+      _sCommWarnedUnverified.add(client.userID!);
       late final ScaffoldFeatureController controller;
       final theme = Theme.of(context);
       controller = ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 15),
+          // s-comm: it covers the message field, and with an action it would
+          // otherwise stay until closed.
+          persist: false,
           showCloseIcon: true,
           backgroundColor: theme.colorScheme.errorContainer,
           closeIconColor: theme.colorScheme.onErrorContainer,

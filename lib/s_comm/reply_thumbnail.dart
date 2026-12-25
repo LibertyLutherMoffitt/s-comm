@@ -61,6 +61,18 @@ String sCommReplyThumbnailText(Event event) => event.fileDescription ?? '';
   return (thumbnail: thumbnail, text: sCommPictureLabel(event) ?? '');
 }
 
+/// The chat list's preview of a poll: its question. Null for other events.
+String? sCommPollPreview(Event event) {
+  if (event.type != PollEventContent.startType || event.redacted) return null;
+  try {
+    final question =
+        event.parsedPollEventContent.pollStartContent.question.mText;
+    return '📊 ${question.trim().replaceAll('\n', ' ')}';
+  } catch (_) {
+    return null; // Malformed: "… started a poll" instead.
+  }
+}
+
 /// A picture message in words, for notifications and the chat list: its
 /// caption, or "Picture" (or "Sticker", "Video"). Null for other messages.
 String? sCommPictureLabel(Event event) {

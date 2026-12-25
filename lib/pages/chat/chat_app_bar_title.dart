@@ -139,7 +139,9 @@ class ChatAppBarTitle extends StatelessWidget {
                                           style: style,
                                         ),
                                       if (room.topic.isNotEmpty) ...[
-                                        Text(' ◦ ', style: style),
+                                        if (room.summary.mJoinedMemberCount !=
+                                            null)
+                                          Text(' ◦ ', style: style),
                                         Expanded(
                                           child: Text(
                                             room.topic,

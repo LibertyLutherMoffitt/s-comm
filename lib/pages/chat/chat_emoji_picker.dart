@@ -3,6 +3,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:math';
+
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
@@ -26,7 +28,12 @@ class ChatEmojiPicker extends StatelessWidget {
       curve: FluffyThemes.animationCurve,
       child: controller.showEmojiPicker
           ? SizedBox(
-              height: MediaQuery.sizeOf(context).height / 2,
+              // s-comm: more than half on a low screen, as a phone's held
+              // sideways, but the app bar and message field stay.
+              height: max(
+                MediaQuery.sizeOf(context).height / 2,
+                min(280, MediaQuery.sizeOf(context).height - 136),
+              ),
               child: DefaultTabController(
                 length: 2,
                 child: Column(
@@ -47,12 +54,15 @@ class ChatEmojiPicker extends StatelessWidget {
                               locale: Localizations.localeOf(context),
                               emojiViewConfig: EmojiViewConfig(
                                 noRecents: const NoRecent(),
-                                backgroundColor:
-                                    theme.colorScheme.onInverseSurface,
+                                // s-comm: a clashing grey before.
+                                backgroundColor: Colors.transparent,
                               ),
                               bottomActionBarConfig:
                                   const BottomActionBarConfig(enabled: false),
                               categoryViewConfig: CategoryViewConfig(
+                                // s-comm: recent ones have their own row,
+                                // and this tab starts out empty.
+                                initCategory: Category.SMILEYS,
                                 backspaceColor: theme.colorScheme.primary,
                                 iconColor: theme.colorScheme.primary.withAlpha(
                                   128,

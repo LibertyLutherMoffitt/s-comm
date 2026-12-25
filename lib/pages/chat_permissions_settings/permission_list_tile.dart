@@ -34,6 +34,8 @@ class PermissionsListTile extends StatelessWidget {
           return L10n.of(context).sendMessages;
         case 'state_default':
           return L10n.of(context).changeGeneralChatSettings;
+        case 'historical': // s-comm
+          return 'Import old messages';
         case 'ban':
           return L10n.of(context).banFromChat;
         case 'kick':

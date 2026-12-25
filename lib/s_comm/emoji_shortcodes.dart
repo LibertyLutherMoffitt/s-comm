@@ -99,9 +99,23 @@ abstract final class SCommShortcodes {
 
     // Within a rank the shortest shortcode first, so :fir puts :fire:
     // ahead of :first_quarter_moon:.
-    int length(Emoji e) => (sCommEmojiShortcodes[e.emoji] ?? [e.name])
-        .map((n) => n.length)
-        .reduce(min);
+    // Only names that match count, so 🤗 (:hugs:, also
+    // :smiling_face_with_open_hands:) doesn't win :smi from :smile:.
+    int length(Emoji e) {
+      final names = (sCommEmojiShortcodes[e.emoji] ?? [e.name]).map(
+        (n) => n.toLowerCase(),
+      );
+      final starting = names.where((n) => n.startsWith(search));
+      final containing = names.where((n) => n.contains(search));
+      return (starting.isNotEmpty
+              ? starting
+              : containing.isNotEmpty
+              ? containing
+              : names)
+          .map((n) => n.length)
+          .reduce(min);
+    }
+
     return [
       for (var r = 0; r < 3; r++)
         ...all.where((e) => rank(e) == r).toList()

@@ -33,6 +33,7 @@ import 'package:fluffychat/pages/settings_password/settings_password.dart';
 import 'package:fluffychat/pages/settings_security/settings_security.dart';
 import 'package:fluffychat/pages/settings_style/settings_style.dart';
 import 'package:fluffychat/pages/sign_in/sign_in_page.dart';
+import 'package:fluffychat/s_comm/browser_back.dart';
 import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
 import 'package:fluffychat/s_comm/page_route.dart';
 import 'package:fluffychat/widgets/config_viewer.dart';
@@ -119,6 +120,7 @@ abstract class AppRoutes {
       ),
     ),
     ShellRoute(
+      observers: [SCommBrowserBack.observer()], // s-comm
       // Never use a transition on the shell route. Changing the PageBuilder
       // here based on a MediaQuery causes the child to briefly be rendered
       // twice with the same GlobalKey, blowing up the rendering.
@@ -210,6 +212,7 @@ abstract class AppRoutes {
               redirect: loggedOutRedirect,
             ),
             ShellRoute(
+              observers: [SCommBrowserBack.observer()], // s-comm
               pageBuilder: (context, state, child) => defaultPageBuilder(
                 context,
                 state,
