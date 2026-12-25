@@ -38,6 +38,9 @@ List<String> sCommLiveKitServiceUrls(Map<String, Object?> json) => [
 
 extension MatrixRtcClientExtension on Client {
   Future<List<String>> getLiveKitServiceUrls() async {
+    // s-comm: a login that expired while the app was closed is only renewed
+    // with the first sync, which can come after this.
+    await ensureNotSoftLoggedOut();
     final rtcTransportsResult = await Result.capture(
       request(.GET, '/client/unstable/org.matrix.msc4143/rtc/transports'),
     );
