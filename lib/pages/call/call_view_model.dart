@@ -9,6 +9,7 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/call_error.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -84,6 +85,27 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       notifyListeners();
     });
   }
+
+  /// s-comm: whether the call was joined and then lost the call server.
+  bool get _lost =>
+      startTime != null &&
+      !value.isLoading &&
+      !_closed &&
+      value.room?.connectionState == lk.ConnectionState.disconnected;
+
+  /// s-comm: what is wrong with the call now, if anything.
+  Object? get callError =>
+      value.error ??
+      (_lost ||
+              (startTime != null &&
+                  value.room?.connectionState ==
+                      lk.ConnectionState.reconnecting)
+          ? lk.MediaConnectException()
+          : null);
+
+  /// s-comm: whether joining failed or the call was lost, so that it can be
+  /// tried again.
+  bool get canRetry => value.error != null || _lost;
 
   void setFocusedTrack(String trackId) {
     Logs().d('Set focus on', trackId);
@@ -300,11 +322,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   /// Joins right away when answering a direct call, otherwise shows the
   /// camera preview.
   Future<void> _start() async {
-    if (room.isDirectChat && room.hasActiveMatrixRtcCall) {
+    if (room.isDirectChat && room.getOtherMatrixRtcMembers().isNotEmpty) {
       await connect();
     } else {
       value.localVideoTrack = await _tryCreateCameraTrack();
-      if (room.getActiveMatrixRtcMembers().firstOrNull?.callIntent == .voice) {
+      if (room.getOtherMatrixRtcMembers().firstOrNull?.callIntent == .voice) {
         value.localVideoTrack?.mute();
       }
       value.localVideoTrack?.addListener(notifyListeners);
@@ -389,13 +411,14 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       notifyListeners();
       await _setUp;
       final playWaitingSound =
-          !room.hasActiveMatrixRtcCall && room.isDirectChat;
+          room.getOtherMatrixRtcMembers().isEmpty && room.isDirectChat;
 
       final intent =
-          room.getActiveMatrixRtcMembers().firstOrNull?.callIntent ??
+          room.getOtherMatrixRtcMembers().firstOrNull?.callIntent ??
           (value.localVideoTrack?.muted == false ? .video : .voice);
       if (PlatformInfos.isMobile) await _setSpeakerOn(intent == .video);
 
+      timeline?.cancelSubscriptions();
       timeline = await room.getTimeline(onInsert: _onNewTimelineEvent);
       // Scheduled before joining, so a crash right after joining still leaves.
       _delayedLeave?.restartTimer.cancel();
@@ -407,6 +430,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         return null;
       });
       final credentials = await room.joinMatrixRtcCall(intent: intent);
+      _onCallMembersChanged?.cancel();
       _onCallMembersChanged = room.client.onSync.stream
           .where(
             (syncUpdate) => [
@@ -417,6 +441,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           .listen((_) {
             notifyListeners();
             _createKeyAndShare();
+            _stayListed(intent, credentials.foci);
           });
       await _createKeyAndShare();
 
@@ -461,6 +486,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         );
       });
       startTime = DateTime.now();
+      _stayListed(intent, credentials.foci);
 
       if (PlatformInfos.isMobile) {
         final activeCalls = await FlutterCallkitIncoming.activeCalls();
@@ -496,6 +522,8 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     } catch (e, s) {
       Logs().e('Error while connecting', e, s);
       value.error = e;
+      // s-comm: a next try shares its key with everyone again.
+      _lastSharedParticipants = {};
       // Don't leave a membership behind that others would show as a
       // participant waiting for media.
       await _leaveCall().catchError((e, s) {
@@ -503,10 +531,53 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       });
       // Camera or microphone permission denied by the user.
       if (e is String && e.contains('NotAllowedError')) return;
+      // s-comm: the call says so. The dialog would open behind it and show up
+      // after hanging up.
+      if (SCommCallError.isConnection(e)) return;
       ErrorReporter(null, 'Unable to connect').onErrorCallback(e, s);
     } finally {
       value.isLoading = false;
       notifyListeners();
+    }
+  }
+
+  bool _listingAgain = false;
+
+  /// s-comm: lists us as a member of the call again if we were taken off while
+  /// in it. That happens when the leave that was scheduled before a reload or
+  /// by a computer that then slept is sent. Without it the others neither see
+  /// us nor share their keys.
+  Future<void> _stayListed(
+    MatrixRtcCallIntent intent,
+    List<MatrixRtcFocusPreferred> foci,
+  ) async {
+    if (room.ownMatrixRtcMembership != null ||
+        _listingAgain ||
+        _closed ||
+        _disposed ||
+        startTime == null ||
+        canRetry) {
+      return;
+    }
+    _listingAgain = true;
+    try {
+      Logs().i('We were taken off the call, joining again');
+      final delayedLeave = _delayedLeave;
+      try {
+        if (delayedLeave != null) {
+          await room.client.manageDelayedEvent(delayedLeave.delayId, .restart);
+        }
+      } catch (_) {
+        // It was the one that was sent, so the next crash needs a new one.
+        delayedLeave?.restartTimer.cancel();
+        _delayedLeave = await room.scheduleDelayedMatrixRtcLeave();
+      }
+      if (_closed || _disposed) return await _leaveCall();
+      await room.setMatrixRtcMembershipState(foci, intent: intent);
+    } catch (e, s) {
+      Logs().w('Unable to join the call again', e, s);
+    } finally {
+      _listingAgain = false;
     }
   }
 

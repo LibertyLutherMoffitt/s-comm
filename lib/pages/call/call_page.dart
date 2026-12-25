@@ -13,6 +13,7 @@ import 'package:fluffychat/pages/call/call_tile.dart';
 import 'package:fluffychat/pages/call/call_view_model.dart';
 import 'package:fluffychat/pages/call/start_time.dart';
 import 'package:fluffychat/pages/call/utils/get_call_tiles.dart';
+import 'package:fluffychat/s_comm/call_error.dart';
 import 'package:fluffychat/s_comm/call_extras.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -47,6 +48,9 @@ class CallPage extends StatelessWidget {
           room.client.userID!,
         );
         final ownHandRaised = viewModel.participantRaisedHand(ownUser.id);
+        // s-comm: also said without the camera preview, which is gone by the
+        // time that connecting fails or the connection breaks.
+        final callError = viewModel.callError;
         final userIsScreensharing =
             localParticipant?.isScreenShareEnabled() == true;
         final iconButtonStyle = IconButton.styleFrom(
@@ -156,7 +160,9 @@ class CallPage extends StatelessWidget {
                 ),
               ),
               body: liveKitRoom == null
-                  ? Center(child: CircularProgressIndicator())
+                  ? callError != null
+                        ? SCommCallError(callError)
+                        : Center(child: CircularProgressIndicator())
                   : localVideoTrack != null
                   ? Stack(
                       children: [
@@ -205,194 +211,210 @@ class CallPage extends StatelessWidget {
                     )
                   : SafeArea(
                       top: !mini,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final axis =
-                              constraints.maxWidth < constraints.maxHeight
-                              ? Axis.vertical
-                              : Axis.horizontal;
+                      child: Stack(
+                        children: [
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final axis =
+                                  constraints.maxWidth < constraints.maxHeight
+                                  ? Axis.vertical
+                                  : Axis.horizontal;
 
-                          final tiles = liveKitRoom.getCallTiles(room);
-                          // s-comm: here, as not every tile is always built.
-                          for (final tile in tiles) {
-                            SCommCallVolume.applyRemembered(
-                              tile.user.id,
-                              tile.audio,
-                            );
-                          }
-
-                          final focused =
-                              (viewModel.value.focusedTrack == null
-                                  ? null
-                                  : tiles.firstWhereOrNull(
-                                      (tile) =>
-                                          tile.id ==
-                                          viewModel.value.focusedTrack,
-                                    )) ??
-                              tiles.firstWhereOrNull(
-                                (tile) => tile.video?.isScreenShare == true,
-                              ) ??
-                              (tiles.length < 3 ? tiles.first : null);
-
-                          if (mini) {
-                            final miniFocused =
-                                focused ??
-                                tiles.firstOrNull ??
-                                (
-                                  id: '${ownUser.id}_fallback_none',
-                                  user: ownUser,
-                                  video: null,
-                                  audio: null,
-                                  connected: false,
-                                  isSpeaking: false,
+                              final tiles = liveKitRoom.getCallTiles(room);
+                              // s-comm: here, as not every tile is always built.
+                              for (final tile in tiles) {
+                                SCommCallVolume.applyRemembered(
+                                  tile.user.id,
+                                  tile.audio,
                                 );
-                            return SizedBox.expand(
-                              child: CallTile(
-                                key: ValueKey(miniFocused.id),
-                                user: miniFocused.user,
-                                video: miniFocused.video,
-                                audio: miniFocused.audio,
-                                connected: miniFocused.connected,
-                                margin: EdgeInsets.zero,
-                                handRaised: viewModel.participantRaisedHand(
-                                  miniFocused.user.id,
-                                ),
-                                isSpeaking: miniFocused.isSpeaking,
-                                onTap: null,
-                              ),
-                            );
-                          }
-                          tiles.remove(focused);
+                              }
 
-                          return focused == null
-                              ? Padding(
-                                  padding: EdgeInsets.only(
-                                    bottom: 84.0,
-                                    left: 16.0,
-                                    right: 16.0,
-                                    top: 16.0,
-                                  ),
-                                  child: LayoutBuilder(
-                                    builder: (context, constraints) {
-                                      final rows = sqrt(tiles.length).ceil();
-                                      final columns = (tiles.length / rows)
-                                          .ceil();
+                              final focused =
+                                  (viewModel.value.focusedTrack == null
+                                      ? null
+                                      : tiles.firstWhereOrNull(
+                                          (tile) =>
+                                              tile.id ==
+                                              viewModel.value.focusedTrack,
+                                        )) ??
+                                  tiles.firstWhereOrNull(
+                                    (tile) => tile.video?.isScreenShare == true,
+                                  ) ??
+                                  (tiles.length < 3 ? tiles.first : null);
 
-                                      final width =
-                                          (constraints.maxWidth / rows) -
-                                          (rows * 8);
-                                      final height =
-                                          (constraints.maxHeight / columns) -
-                                          (columns * 8);
-                                      return Center(
-                                        child: Wrap(
-                                          spacing: 16.0,
-                                          runSpacing: 16.0,
-                                          alignment: .center,
-                                          runAlignment: .center,
-                                          crossAxisAlignment: .center,
-                                          children: tiles
-                                              .map(
-                                                (tile) => CallTile(
-                                                  key: ValueKey(tile.id),
-                                                  user: tile.user,
-                                                  video: tile.video,
-                                                  audio: tile.audio,
-                                                  connected: tile.connected,
-                                                  width: width,
-                                                  height: height,
-                                                  isSpeaking: tile.isSpeaking,
-                                                  handRaised: viewModel
-                                                      .participantRaisedHand(
-                                                        tile.user.id,
-                                                      ),
-                                                  onTap: () => viewModel
-                                                      .setFocusedTrack(tile.id),
-                                                ),
-                                              )
-                                              .toList(),
-                                        ),
-                                      );
-                                    },
+                              if (mini) {
+                                final miniFocused =
+                                    focused ??
+                                    tiles.firstOrNull ??
+                                    (
+                                      id: '${ownUser.id}_fallback_none',
+                                      user: ownUser,
+                                      video: null,
+                                      audio: null,
+                                      connected: false,
+                                      isSpeaking: false,
+                                    );
+                                return SizedBox.expand(
+                                  child: CallTile(
+                                    key: ValueKey(miniFocused.id),
+                                    user: miniFocused.user,
+                                    video: miniFocused.video,
+                                    audio: miniFocused.audio,
+                                    connected: miniFocused.connected,
+                                    margin: EdgeInsets.zero,
+                                    handRaised: viewModel.participantRaisedHand(
+                                      miniFocused.user.id,
+                                    ),
+                                    isSpeaking: miniFocused.isSpeaking,
+                                    onTap: null,
                                   ),
-                                )
-                              : Padding(
-                                  padding: EdgeInsets.only(
-                                    bottom: 96.0,
-                                    left: 16.0,
-                                    right: 16.0,
-                                    top: 16.0,
-                                  ),
-                                  child: Flex(
-                                    direction: axis,
-                                    crossAxisAlignment: .stretch,
-                                    children: [
-                                      Expanded(
-                                        child: CallTile(
-                                          key: ValueKey(focused.id),
-                                          user: focused.user,
-                                          video: focused.video,
-                                          audio: focused.audio,
-                                          connected: focused.connected,
-                                          fit: .contain,
-                                          isSpeaking: focused.isSpeaking,
-                                          handRaised: viewModel
-                                              .participantRaisedHand(
-                                                focused.user.id,
-                                              ),
-                                          onTap: () => viewModel
-                                              .setFocusedTrack(focused.id),
-                                        ),
+                                );
+                              }
+                              tiles.remove(focused);
+
+                              return focused == null
+                                  ? Padding(
+                                      padding: EdgeInsets.only(
+                                        bottom: 84.0,
+                                        left: 16.0,
+                                        right: 16.0,
+                                        top: 16.0,
                                       ),
-                                      if (tiles.isNotEmpty) ...[
-                                        SizedBox(width: 16, height: 16),
-                                        SizedBox(
-                                          height: axis == .horizontal
-                                              ? null
-                                              : tileSize,
-                                          width: axis == .vertical
-                                              ? null
-                                              : tileSize,
-                                          child: ListView.builder(
-                                            scrollDirection: axis == .horizontal
-                                                ? .vertical
-                                                : .horizontal,
-                                            itemCount: tiles.length,
-                                            itemBuilder: (context, i) =>
-                                                CallTile(
-                                                  key: ValueKey(tiles[i].id),
-                                                  user: tiles[i].user,
-                                                  video: tiles[i].video,
-                                                  audio: tiles[i].audio,
-                                                  connected: tiles[i].connected,
-                                                  width: tileSize,
-                                                  height: tileSize,
-                                                  isSpeaking:
-                                                      tiles[i].isSpeaking,
-                                                  handRaised: viewModel
-                                                      .participantRaisedHand(
-                                                        tiles[i].user.id,
-                                                      ),
-                                                  onTap: () =>
-                                                      viewModel.setFocusedTrack(
+                                      child: LayoutBuilder(
+                                        builder: (context, constraints) {
+                                          final rows = sqrt(
+                                            tiles.length,
+                                          ).ceil();
+                                          final columns = (tiles.length / rows)
+                                              .ceil();
+
+                                          final width =
+                                              (constraints.maxWidth / rows) -
+                                              (rows * 8);
+                                          final height =
+                                              (constraints.maxHeight /
+                                                  columns) -
+                                              (columns * 8);
+                                          return Center(
+                                            child: Wrap(
+                                              spacing: 16.0,
+                                              runSpacing: 16.0,
+                                              alignment: .center,
+                                              runAlignment: .center,
+                                              crossAxisAlignment: .center,
+                                              children: tiles
+                                                  .map(
+                                                    (tile) => CallTile(
+                                                      key: ValueKey(tile.id),
+                                                      user: tile.user,
+                                                      video: tile.video,
+                                                      audio: tile.audio,
+                                                      connected: tile.connected,
+                                                      width: width,
+                                                      height: height,
+                                                      isSpeaking:
+                                                          tile.isSpeaking,
+                                                      handRaised: viewModel
+                                                          .participantRaisedHand(
+                                                            tile.user.id,
+                                                          ),
+                                                      onTap: () => viewModel
+                                                          .setFocusedTrack(
+                                                            tile.id,
+                                                          ),
+                                                    ),
+                                                  )
+                                                  .toList(),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    )
+                                  : Padding(
+                                      padding: EdgeInsets.only(
+                                        bottom: 96.0,
+                                        left: 16.0,
+                                        right: 16.0,
+                                        top: 16.0,
+                                      ),
+                                      child: Flex(
+                                        direction: axis,
+                                        crossAxisAlignment: .stretch,
+                                        children: [
+                                          Expanded(
+                                            child: CallTile(
+                                              key: ValueKey(focused.id),
+                                              user: focused.user,
+                                              video: focused.video,
+                                              audio: focused.audio,
+                                              connected: focused.connected,
+                                              fit: .contain,
+                                              isSpeaking: focused.isSpeaking,
+                                              handRaised: viewModel
+                                                  .participantRaisedHand(
+                                                    focused.user.id,
+                                                  ),
+                                              onTap: () => viewModel
+                                                  .setFocusedTrack(focused.id),
+                                            ),
+                                          ),
+                                          if (tiles.isNotEmpty) ...[
+                                            SizedBox(width: 16, height: 16),
+                                            SizedBox(
+                                              height: axis == .horizontal
+                                                  ? null
+                                                  : tileSize,
+                                              width: axis == .vertical
+                                                  ? null
+                                                  : tileSize,
+                                              child: ListView.builder(
+                                                scrollDirection:
+                                                    axis == .horizontal
+                                                    ? .vertical
+                                                    : .horizontal,
+                                                itemCount: tiles.length,
+                                                itemBuilder: (context, i) =>
+                                                    CallTile(
+                                                      key: ValueKey(
                                                         tiles[i].id,
                                                       ),
-                                                  margin: EdgeInsets.only(
-                                                    right: axis == .vertical
-                                                        ? 16
-                                                        : 0,
-                                                    bottom: axis == .horizontal
-                                                        ? 16
-                                                        : 0,
-                                                  ),
-                                                ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                );
-                        },
+                                                      user: tiles[i].user,
+                                                      video: tiles[i].video,
+                                                      audio: tiles[i].audio,
+                                                      connected:
+                                                          tiles[i].connected,
+                                                      width: tileSize,
+                                                      height: tileSize,
+                                                      isSpeaking:
+                                                          tiles[i].isSpeaking,
+                                                      handRaised: viewModel
+                                                          .participantRaisedHand(
+                                                            tiles[i].user.id,
+                                                          ),
+                                                      onTap: () => viewModel
+                                                          .setFocusedTrack(
+                                                            tiles[i].id,
+                                                          ),
+                                                      margin: EdgeInsets.only(
+                                                        right: axis == .vertical
+                                                            ? 16
+                                                            : 0,
+                                                        bottom:
+                                                            axis == .horizontal
+                                                            ? 16
+                                                            : 0,
+                                                      ),
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    );
+                            },
+                          ),
+                          if (callError != null) SCommCallError(callError),
+                        ],
                       ),
                     ),
               floatingActionButtonLocation: .centerFloat,
@@ -400,7 +422,7 @@ class CallPage extends StatelessWidget {
                 alignment: .center,
                 spacing: mini ? 8 : 16,
                 children: [
-                  if (localParticipant != null) ...[
+                  if (localParticipant != null && !viewModel.canRetry) ...[
                     IconButton(
                       tooltip: L10n.of(context).toggleMicrophone,
                       style: iconButtonStyle,
@@ -490,7 +512,7 @@ class CallPage extends StatelessWidget {
                             label: Text(
                               viewModel.value.isLoading
                                   ? L10n.of(context).loadingPleaseWait
-                                  : room.hasActiveMatrixRtcCall
+                                  : room.getOtherMatrixRtcMembers().isNotEmpty
                                   ? L10n.of(context).enterCall
                                   : L10n.of(context).startCall,
                             ),

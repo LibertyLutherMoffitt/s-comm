@@ -241,8 +241,9 @@ class ChatView extends StatelessWidget {
                             icon: Icon(switch (controller
                                 .room
                                 .activeMatrixRtcCallIntent) {
-                              .voice => Icons.video_call_outlined,
-                              _ => Icons.mic_outlined,
+                              // s-comm: these two were swapped.
+                              .voice => Icons.mic_outlined,
+                              _ => Icons.video_call_outlined,
                             }),
                             label: Text(
                               controller.room

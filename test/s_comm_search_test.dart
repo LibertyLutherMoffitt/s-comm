@@ -946,6 +946,17 @@ void main() {
     expect(ChatSearchPage.location(), '/rooms/search');
   });
 
+  test('joining a call is not part of the address of a chat', () {
+    expect(
+      ChatSearchPage.chatUri(Uri.parse('/rooms/!a:b.c?action=call')),
+      Uri.parse('/rooms/!a:b.c'),
+    );
+    expect(
+      ChatSearchPage.chatUri(Uri.parse('/rooms/!a:b.c?client=x&action=call')),
+      Uri.parse('/rooms/!a:b.c?client=x'),
+    );
+  });
+
   testWidgets('links stay in Latin letters with the runic font', (
     tester,
   ) async {

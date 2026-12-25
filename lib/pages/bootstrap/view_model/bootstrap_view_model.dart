@@ -17,6 +17,10 @@ import 'package:matrix/matrix.dart';
 
 import 'bootstrap_state.dart';
 
+/// s-comm: anything but letters and digits. A list of them missed some, such as
+/// the - and _ of many password managers.
+final sCommSpecialCharacter = RegExp(r'[^\p{L}\p{M}\p{N}]', unicode: true);
+
 class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
   final Client client;
   final bool reset;
@@ -49,10 +53,11 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
         passphrase.isNotEmpty && passphrase == repeatPassphraseController.text;
     value.newPassphraseLongEnough = passphrase.length >= 12;
     value.newPassphraseUpperAndLowerCase =
-        passphrase.contains(RegExp(r'[A-Z]')) &&
-        passphrase.contains(RegExp(r'[a-z]'));
+        // s-comm: also of other alphabets.
+        passphrase.contains(RegExp(r'\p{Lu}', unicode: true)) &&
+        passphrase.contains(RegExp(r'\p{Ll}', unicode: true));
     value.newPassphraseSpecialCharacters = passphrase.contains(
-      RegExp(r'[!@#$%^&*(),.?":{}|<>]'),
+      sCommSpecialCharacter,
     );
     value.newPassphraseNumbers = passphrase.contains(RegExp(r'\d'));
     notifyListeners();
