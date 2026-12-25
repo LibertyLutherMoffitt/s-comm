@@ -77,7 +77,14 @@ class MatrixState extends State<Matrix> {
     CallPosition.fullScreen,
   );
 
+  /// s-comm: the pages that are left by signing out are built once more after
+  /// it, which failed as there was no client.
+  Client? _signedOutClient;
+
   Client get client {
+    if (widget.clients.isEmpty && _signedOutClient != null) {
+      return _signedOutClient!;
+    }
     if (_activeClient < 0 || _activeClient >= widget.clients.length) {
       return currentBundle!.first!;
     }
@@ -265,6 +272,7 @@ class MatrixState extends State<Matrix> {
 
           _cancelSubs(c.clientName);
           widget.clients.remove(c);
+          _signedOutClient = c;
           ClientManager.removeClientNameFromStore(c.clientName, store);
           InitWithRestoreExtension.deleteSessionBackup(name);
           SCommScheduledSend.removeForClient(name); // s-comm

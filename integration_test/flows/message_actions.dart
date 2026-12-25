@@ -97,6 +97,8 @@ extension on FluffyChatTester {
     await tapOn('Pizza');
     await waitFor('One vote');
     await tapOn('End poll');
+    // s-comm: asks first, as it can't be undone.
+    await tapOn(Key('ok_cancel_alert_dialog_ok_button'));
     await waitFor('Poll has been ended');
 
     await goBack();
