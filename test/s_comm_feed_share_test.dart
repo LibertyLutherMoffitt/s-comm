@@ -133,6 +133,8 @@ void main() {
         'formatted_body':
             '<a href="https://rhysfuller.com/feed/share/a1/">'
             '@room *Big* &lt;news&gt;</a>',
+        // Or the @room in it could ping everyone.
+        'm.mentions': <String, Object?>{},
       });
       expect(room.thread, EventId(r'$root'));
     });

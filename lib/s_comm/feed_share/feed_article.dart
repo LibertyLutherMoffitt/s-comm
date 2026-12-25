@@ -97,6 +97,8 @@ class FeedArticle {
       'body': '$title\n$link',
       'format': 'org.matrix.custom.html',
       'formatted_body': '<a href="$link">${htmlEscape.convert(title)}</a>',
+      // Without this, a server looks for @room and names in the title.
+      'm.mentions': <String, Object?>{},
       if (previews != null && previews.isNotEmpty)
         SCommLinkPreviews.key: previews,
     }, threadRootEventId: threadRootEventId);
