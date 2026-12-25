@@ -47,6 +47,14 @@ void main() {
     expect(page['image'], 'https://news.example/img/a.jpg');
   });
 
+  test('a character that does not exist does not lose the page', () {
+    final page = SCommLinkPreviews.parseForTest(
+      Uri.parse('https://news.example/story'),
+      '<title>Big&#x110000; &#9999999999;news&#33;</title>',
+    );
+    expect(page['title'], 'Big\ufffd \ufffdnews!');
+  });
+
   test('falls back to the title tag and host', () {
     final page = SCommLinkPreviews.parseForTest(
       Uri.parse('https://www.blog.example/p'),
