@@ -10,7 +10,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Makes the browser's Back button close an open dialog, menu or picture, as
+/// Makes the browser's Back button close an open dialog, menu, picture or page
+/// without an address of its own (such as the notification hook editor), as
 /// Android's does, instead of changing the page underneath it. The same goes
 /// for selected messages, the emoji picker and an open thread.
 class SCommBrowserBack with WidgetsBindingObserver {
@@ -22,13 +23,13 @@ class SCommBrowserBack with WidgetsBindingObserver {
     if (kIsWeb) WidgetsBinding.instance.addObserver(SCommBrowserBack._());
   }
 
-  /// Dialogs, menus and sheets that are open, the newest last.
+  /// What is open on top of the page the address is for, the newest last.
   static final List<Route<Object?>> _popups = [];
 
   /// An observer for one navigator. Each navigator needs its own.
   static NavigatorObserver observer() => _PopupObserver();
 
-  /// Closes the newest popup, if one is open.
+  /// Closes the newest of them, if there is one.
   static bool closePopup() {
     final navigator = _popups.lastOrNull?.navigator;
     if (navigator == null) return false;
@@ -72,7 +73,10 @@ class SCommBrowserBack with WidgetsBindingObserver {
 
 class _PopupObserver extends NavigatorObserver {
   void _add(Route<Object?>? route) {
-    if (route is PopupRoute) SCommBrowserBack._popups.add(route);
+    // The router's own routes come from a [Page]. The first is what an app
+    // without a router starts with.
+    if (route == null || route.settings is Page || route.isFirst) return;
+    SCommBrowserBack._popups.add(route);
   }
 
   @override
