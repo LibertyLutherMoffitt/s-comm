@@ -50,6 +50,7 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
   final TextEditingController _search = TextEditingController();
   List<Emoji>? _results;
   Timer? _debounce;
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -65,46 +66,64 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
         if (mounted) setState(() => _results = null);
         return;
       }
-      final emojiSet = (widget.config.emojiSet ?? getDefaultEmojiLocale)(
-        widget.config.locale,
-      );
-      final results = await EmojiPickerUtils().searchEmoji(
-        query,
-        emojiSet,
-        checkPlatformCompatibility: widget.config.checkPlatformCompatibility,
-      );
-      // The package only matches keyword prefixes, so "melon" would miss
-      // the watermelon. Add keywords that contain the words after those.
-      final words = query.toLowerCase().split(RegExp(r'\s+'))
-        ..removeWhere((w) => w.isEmpty);
-      final seen = results.map((e) => e.emoji).toSet();
-      for (final category in emojiSet) {
-        if (category.category == Category.RECENT) continue;
-        for (final emoji in category.emoji) {
-          if (seen.contains(emoji.emoji)) continue;
-          final keywords = emoji.keywords.map((k) => k.toLowerCase());
-          if (words.every((w) => keywords.any((k) => k.contains(w)))) {
-            seen.add(emoji.emoji);
-            results.add(emoji);
-          }
-        }
-      }
-      // Best matches first: the emoji the shortcode names (":heart:" is ❤️),
-      // then those with a keyword equal to the search.
-      final exact = query.trim().toLowerCase();
-      final named = SCommShortcodes.emojiFor(exact.replaceAll(' ', '_'));
-      int rank(Emoji e) => e.emoji == named
-          ? 0
-          : e.keywords.any((k) => k.trim().toLowerCase() == exact)
-          ? 1
-          : 2;
-      final ranked = [
-        for (var r = 0; r < 3; r++) ...results.where((e) => rank(e) == r),
-      ];
+      final ranked = await _find(query);
       if (mounted && _search.text == query) {
         setState(() => _results = ranked);
       }
     });
+  }
+
+  /// Takes the first match for what's in the field now: the results shown may
+  /// still be those of a shorter search.
+  Future<void> _submit() async {
+    _debounce?.cancel();
+    final query = _search.text;
+    if (query.trim().isEmpty || _submitting) return;
+    _submitting = true;
+    final results = await _find(query);
+    _submitting = false;
+    if (!mounted) return;
+    setState(() => _results = results);
+    final first = results.firstOrNull;
+    if (first != null) _select(null, first);
+  }
+
+  /// The emojis for [query], best matches first.
+  Future<List<Emoji>> _find(String query) async {
+    final emojiSet = (widget.config.emojiSet ?? getDefaultEmojiLocale)(
+      widget.config.locale,
+    );
+    final results = await EmojiPickerUtils().searchEmoji(
+      query,
+      emojiSet,
+      checkPlatformCompatibility: widget.config.checkPlatformCompatibility,
+    );
+    // The package only matches keyword prefixes, so "melon" would miss
+    // the watermelon. Add keywords that contain the words after those.
+    final words = query.toLowerCase().split(RegExp(r'\s+'))
+      ..removeWhere((w) => w.isEmpty);
+    final seen = results.map((e) => e.emoji).toSet();
+    for (final category in emojiSet) {
+      if (category.category == Category.RECENT) continue;
+      for (final emoji in category.emoji) {
+        if (seen.contains(emoji.emoji)) continue;
+        final keywords = emoji.keywords.map((k) => k.toLowerCase());
+        if (words.every((w) => keywords.any((k) => k.contains(w)))) {
+          seen.add(emoji.emoji);
+          results.add(emoji);
+        }
+      }
+    }
+    // Best matches first: the emoji the shortcode names (":heart:" is ❤️),
+    // then those with a keyword equal to the search.
+    final exact = query.trim().toLowerCase();
+    final named = SCommShortcodes.emojiFor(exact.replaceAll(' ', '_'));
+    int rank(Emoji e) => e.emoji == named
+        ? 0
+        : e.keywords.any((k) => k.trim().toLowerCase() == exact)
+        ? 1
+        : 2;
+    return [for (var r = 0; r < 3; r++) ...results.where((e) => rank(e) == r)];
   }
 
   void _select(Category? category, Emoji emoji) {
@@ -175,10 +194,7 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
               autofocus: widget.autofocusSearch,
               onChanged: _onSearchChanged,
               textInputAction: TextInputAction.done,
-              onSubmitted: (_) {
-                final first = _results?.firstOrNull;
-                if (first != null) _select(null, first);
-              },
+              onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 isDense: true,
                 prefixIcon: const Icon(Icons.search_outlined),
