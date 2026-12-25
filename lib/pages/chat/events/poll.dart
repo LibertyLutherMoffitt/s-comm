@@ -7,6 +7,7 @@ import 'package:async/async.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/text_direction.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -88,6 +89,10 @@ class PollWidget extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Linkify(
               text: eventContent.pollStartContent.question.mText,
+              // s-comm: the direction it's written in, not the app's.
+              textDirection: sCommTextDirection(
+                eventContent.pollStartContent.question.mText,
+              ),
               textScaleFactor: MediaQuery.textScalerOf(context).scale(1),
               style: TextStyle(
                 color: textColor,
@@ -132,6 +137,11 @@ class PollWidget extends StatelessWidget {
                       ),
                 title: Text(
                   answer.mText,
+                  textDirection: sCommTextDirection(answer.mText),
+                  // But on the side of its votes.
+                  textAlign: Directionality.of(context) == .rtl
+                      ? .right
+                      : .left,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

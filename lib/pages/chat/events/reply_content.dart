@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
+import 'package:fluffychat/s_comm/text_direction.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -46,6 +47,17 @@ class ReplyContent extends StatelessWidget {
     // s-comm: a tiny picture in place of "sent a picture".
     final thumbnail = sCommReplyThumbnail(displayEvent, fontSize * 2 + 12);
 
+    final body =
+        (thumbnail != null
+                ? sCommReplyThumbnailText(displayEvent)
+                : displayEvent.calcLocalizedBody(
+                    MatrixLocals(L10n.of(context)),
+                    hideReply: true,
+                    plaintextBody: true,
+                  ))
+            .trim()
+            .replaceAll('\n', ' ');
+
     return Material(
       color: Colors.transparent,
       borderRadius: borderRadius,
@@ -71,8 +83,14 @@ class ReplyContent extends StatelessWidget {
                   initialData: displayEvent.senderFromMemoryOrFallback,
                   future: displayEvent.fetchSenderUser(),
                   builder: (context, snapshot) {
+                    final name =
+                        (snapshot.data ??
+                                displayEvent.senderFromMemoryOrFallback)
+                            .calcDisplayname();
                     return Text(
-                      '${snapshot.data?.calcDisplayname() ?? displayEvent.senderFromMemoryOrFallback.calcDisplayname()}:',
+                      '$name:',
+                      // s-comm: the direction it's written in, not the app's.
+                      textDirection: sCommTextDirection(name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -84,15 +102,8 @@ class ReplyContent extends StatelessWidget {
                   },
                 ),
                 Text(
-                  (thumbnail != null
-                          ? sCommReplyThumbnailText(displayEvent)
-                          : displayEvent.calcLocalizedBody(
-                              MatrixLocals(L10n.of(context)),
-                              hideReply: true,
-                              plaintextBody: true,
-                            ))
-                      .trim()
-                      .replaceAll('\n', ' '),
+                  body,
+                  textDirection: sCommTextDirection(body),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                   style: TextStyle(

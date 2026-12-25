@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/message_bar.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
 import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/s_comm/translation/translators.dart';
@@ -278,7 +279,7 @@ class MatrixState extends State<Matrix> {
           SCommScheduledSend.removeForClient(name); // s-comm
 
           if (loggedInWithMultipleClients) {
-            final snackbarContext =
+            final l10nContext =
                 FluffyChatApp
                     .router
                     .routerDelegate
@@ -286,11 +287,9 @@ class MatrixState extends State<Matrix> {
                     .currentContext ??
                 context;
 
-            if (!snackbarContext.mounted) return;
-            final l10n = L10n.of(snackbarContext);
-            ScaffoldMessenger.of(
-              snackbarContext,
-            ).showSnackBar(SnackBar(content: Text(l10n.oneClientLoggedOut)));
+            if (!l10nContext.mounted) return;
+            // s-comm: seen in wide windows too.
+            sCommShowMessage(L10n.of(l10nContext).oneClientLoggedOut);
             return;
           }
           // s-comm: whoever signs in next isn't necessarily the same person.

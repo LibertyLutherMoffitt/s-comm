@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:matrix/matrix.dart';
 
 extension VisibleInGuiExtension on List<Event> {
@@ -52,6 +53,9 @@ extension IsStateExtension on Event {
   }.contains(type);
 
   bool get isKnownHiddenStates =>
-      {PollEventContent.responseType}.contains(type) ||
+      {
+        PollEventContent.responseType,
+        SCommCallRing.declineType,
+      }.contains(type) ||
       type.startsWith('m.key.verification.');
 }

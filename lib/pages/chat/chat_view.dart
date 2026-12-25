@@ -436,9 +436,27 @@ class ChatView extends StatelessWidget {
                                               Membership.invite
                                     // s-comm: messages scheduled before that
                                     // are refused, and still to be dealt with.
-                                    ? ScheduledMessagesBar(
-                                        controller.room,
-                                        alone: true,
+                                    ? Column(
+                                        mainAxisSize: .min,
+                                        children: [
+                                          ScheduledMessagesBar(
+                                            controller.room,
+                                            alone: true,
+                                          ),
+                                          if (controller.room.membership ==
+                                              .join)
+                                            Padding(
+                                              padding: const EdgeInsets.all(12),
+                                              child: Text(
+                                                L10n.of(
+                                                  context,
+                                                ).noPermissionToWrite,
+                                                textAlign: .center,
+                                                style:
+                                                    theme.textTheme.bodySmall,
+                                              ),
+                                            ),
+                                        ],
                                       )
                                     : Material(
                                         clipBehavior: Clip.hardEdge,
