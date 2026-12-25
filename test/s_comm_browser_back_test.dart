@@ -36,5 +36,16 @@ void main() {
     expect(find.text('first'), findsNothing);
     expect(find.text('page'), findsOneWidget);
     expect(SCommBrowserBack.closePopup(), isFalse);
+
+    // A page without an address of its own.
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => const Text('editor')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('editor'), findsOneWidget);
+    expect(SCommBrowserBack.closePopup(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('editor'), findsNothing);
+    expect(SCommBrowserBack.closePopup(), isFalse);
   });
 }
