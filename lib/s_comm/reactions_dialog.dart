@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,7 +90,7 @@ class _ReactionsDialog extends StatelessWidget {
                 tabs: [
                   for (final key in keys)
                     Tab(
-                      height: 44,
+                      height: SCommTextSize.height(context, 44, fontSize: 22),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         spacing: 6,

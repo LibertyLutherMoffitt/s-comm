@@ -93,108 +93,115 @@ class SignInPage extends StatelessWidget {
                       child: RadioGroup<PublicHomeserverData>(
                         groupValue: state.selectedHomeserver,
                         onChanged: viewModel.selectHomeserver,
-                        child: ListView.builder(
-                          itemCount: publicHomeservers.length,
-                          itemBuilder: (context, i) {
-                            final server = publicHomeservers[i];
-                            final website = server.website;
-                            return RadioListTile(
-                              value: server,
-                              enabled:
-                                  state.loginLoading.connectionState !=
-                                  ConnectionState.waiting,
-                              title: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(server.name ?? 'Unknown'),
-                                  ),
-                                  if (website != null)
-                                    SizedBox.square(
-                                      dimension: 32,
-                                      child: IconButton(
-                                        tooltip: website,
-                                        icon: const Icon(
-                                          Icons.open_in_new_outlined,
-                                          size: 16,
-                                        ),
-                                        onPressed: () =>
-                                            launchUrlString(website),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              subtitle: Column(
-                                spacing: 4.0,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (server.features?.isNotEmpty == true)
-                                    Wrap(
-                                      spacing: 4.0,
-                                      runSpacing: 4.0,
+                        // s-comm: say so instead of an empty box.
+                        child: publicHomeservers.isEmpty
+                            ? Center(child: Text(L10n.of(context).nothingFound))
+                            : ListView.builder(
+                                itemCount: publicHomeservers.length,
+                                itemBuilder: (context, i) {
+                                  final server = publicHomeservers[i];
+                                  final website = server.website;
+                                  return RadioListTile(
+                                    value: server,
+                                    enabled:
+                                        state.loginLoading.connectionState !=
+                                        ConnectionState.waiting,
+                                    title: Row(
                                       children: [
-                                        ...?server.languages?.map(
-                                          (language) => Material(
-                                            borderRadius: BorderRadius.circular(
-                                              AppConfig.borderRadius,
-                                            ),
-                                            color: theme
-                                                .colorScheme
-                                                .tertiaryContainer,
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6.0,
-                                                    vertical: 3.0,
-                                                  ),
-                                              child: Text(
-                                                language,
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: theme
-                                                      .colorScheme
-                                                      .onTertiaryContainer,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
+                                        Expanded(
+                                          child: Text(server.name ?? 'Unknown'),
                                         ),
-                                        ...server.features!.map(
-                                          (feature) => Material(
-                                            borderRadius: BorderRadius.circular(
-                                              AppConfig.borderRadius,
-                                            ),
-                                            color: theme
-                                                .colorScheme
-                                                .secondaryContainer,
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6.0,
-                                                    vertical: 3.0,
-                                                  ),
-                                              child: Text(
-                                                feature,
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: theme
-                                                      .colorScheme
-                                                      .onSecondaryContainer,
-                                                ),
+                                        if (website != null)
+                                          SizedBox.square(
+                                            dimension: 32,
+                                            child: IconButton(
+                                              tooltip: website,
+                                              icon: const Icon(
+                                                Icons.open_in_new_outlined,
+                                                size: 16,
                                               ),
+                                              onPressed: () =>
+                                                  launchUrlString(website),
                                             ),
                                           ),
+                                      ],
+                                    ),
+                                    subtitle: Column(
+                                      spacing: 4.0,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (server.features?.isNotEmpty == true)
+                                          Wrap(
+                                            spacing: 4.0,
+                                            runSpacing: 4.0,
+                                            children: [
+                                              ...?server.languages?.map(
+                                                (language) => Material(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        AppConfig.borderRadius,
+                                                      ),
+                                                  color: theme
+                                                      .colorScheme
+                                                      .tertiaryContainer,
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 6.0,
+                                                          vertical: 3.0,
+                                                        ),
+                                                    child: Text(
+                                                      language,
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        color: theme
+                                                            .colorScheme
+                                                            .onTertiaryContainer,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              ...server.features!.map(
+                                                (feature) => Material(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        AppConfig.borderRadius,
+                                                      ),
+                                                  color: theme
+                                                      .colorScheme
+                                                      .secondaryContainer,
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 6.0,
+                                                          vertical: 3.0,
+                                                        ),
+                                                    child: Text(
+                                                      feature,
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        color: theme
+                                                            .colorScheme
+                                                            .onSecondaryContainer,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        Text(
+                                          server.description ??
+                                              'A matrix homeserver',
                                         ),
                                       ],
                                     ),
-                                  Text(
-                                    server.description ?? 'A matrix homeserver',
-                                  ),
-                                ],
+                                  );
+                                },
                               ),
-                            );
-                          },
-                        ),
                       ),
                     ),
                   )

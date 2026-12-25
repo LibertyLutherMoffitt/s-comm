@@ -70,7 +70,7 @@ class IntroPage extends StatelessWidget {
                   spacing: 12,
                   children: [
                     const Icon(Icons.privacy_tip_outlined),
-                    Text(L10n.of(context).privacy),
+                    Flexible(child: Text(L10n.of(context).privacy)),
                   ],
                 ),
               ),
@@ -81,7 +81,7 @@ class IntroPage extends StatelessWidget {
                   spacing: 12,
                   children: [
                     const Icon(Icons.info_outlined),
-                    Text(L10n.of(context).about),
+                    Flexible(child: Text(L10n.of(context).about)),
                   ],
                 ),
               ),

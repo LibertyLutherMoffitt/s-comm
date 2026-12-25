@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
@@ -32,7 +33,8 @@ Future<void> showLocalNotification(
   required void Function(Client client) setActiveClient,
 }) async {
   if (event.type == RtcNotificationContent.eventType &&
-      event.tryParseRtcNotificationContent()?.notificationType == .ring) {
+      event.tryParseRtcNotificationContent()?.notificationType == .ring &&
+      SCommCallRing.isRecent(event)) {
     final dialogContext =
         FluffyChatApp.router.routerDelegate.navigatorKey.currentContext ??
         context;
@@ -40,6 +42,12 @@ Future<void> showLocalNotification(
       context: dialogContext,
       builder: (_) => IncomingCallDialog(event: event),
     ).then((joinCall) {
+      if (joinCall == false) {
+        // s-comm: or the caller waits for nothing.
+        SCommCallRing.decline(event).catchError((Object e, StackTrace s) {
+          Logs().w('Unable to tell the caller about the decline', e, s);
+        });
+      }
       if (joinCall != true) return;
       if (!dialogContext.mounted) return;
       setActiveClient(event.room.client);

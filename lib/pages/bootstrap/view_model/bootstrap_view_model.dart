@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:async/async.dart' show ErrorResult;
 import 'package:file_picker/file_picker.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
@@ -15,6 +16,10 @@ import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
 
 import 'bootstrap_state.dart';
+
+/// s-comm: anything but letters and digits. A list of them missed some, such as
+/// the - and _ of many password managers.
+final sCommSpecialCharacter = RegExp(r'[^\p{L}\p{M}\p{N}]', unicode: true);
 
 class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
   final Client client;
@@ -48,10 +53,11 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
         passphrase.isNotEmpty && passphrase == repeatPassphraseController.text;
     value.newPassphraseLongEnough = passphrase.length >= 12;
     value.newPassphraseUpperAndLowerCase =
-        passphrase.contains(RegExp(r'[A-Z]')) &&
-        passphrase.contains(RegExp(r'[a-z]'));
+        // s-comm: also of other alphabets.
+        passphrase.contains(RegExp(r'\p{Lu}', unicode: true)) &&
+        passphrase.contains(RegExp(r'\p{Ll}', unicode: true));
     value.newPassphraseSpecialCharacters = passphrase.contains(
-      RegExp(r'[!@#$%^&*(),.?":{}|<>]'),
+      sCommSpecialCharacter,
     );
     value.newPassphraseNumbers = passphrase.contains(RegExp(r'\d'));
     notifyListeners();
@@ -164,8 +170,15 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
         Logs().i('Mark all megolm sessions as needing upload...');
         await client.database.markInboundGroupSessionsAsNeedingUpload();
       }
-    } catch (e, s) {
+    } catch (exception, s) {
       if (!context.mounted) return;
+      // s-comm: the SDK wraps the error, and cancelling isn't one.
+      final e = exception is ErrorResult ? exception.error : exception;
+      if (e.toString().contains('Request has been canceled')) {
+        value.isLoading = false;
+        notifyListeners();
+        return;
+      }
       ErrorReporter(
         context,
         'Unable to init crypto identity',

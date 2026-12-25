@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/main.dart' as app;
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
+import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -101,6 +102,11 @@ extension type FluffyChatTester(WidgetTester tester) {
   }
 
   Future<void> longPressOn(Object object, {int? index}) async {
+    // s-comm: a slow action before this shows its loading dialog after 300 ms,
+    // which cancels a press that has begun.
+    await tester.pump(const Duration(milliseconds: 400));
+    await waitUntilGone(find.byWidgetPredicate((w) => w is LoadingDialog));
+
     final finder = await _ensureVisible(object, index: index);
 
     _print('👇 Long pressing on "${object.describe()}"');

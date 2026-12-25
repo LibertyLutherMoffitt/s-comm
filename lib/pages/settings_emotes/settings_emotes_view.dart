@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
@@ -97,11 +98,13 @@ class EmotesSettingsView extends StatelessWidget {
         bottom: packKeys == null
             ? null
             : PreferredSize(
-                preferredSize: const Size.fromHeight(48),
+                preferredSize: Size.fromHeight(
+                  SCommTextSize.height(context, 48),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(4.0),
                   child: SizedBox(
-                    height: 40,
+                    height: SCommTextSize.height(context, 40),
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
                       itemCount: packKeys.length + 1,
@@ -312,7 +315,11 @@ class EmotesSettingsView extends StatelessWidget {
                                             true)
                                           const Icon(Icons.check_outlined),
                                         const SizedBox(width: 12),
-                                        Text(L10n.of(context).useAsSticker),
+                                        Flexible(
+                                          child: Text(
+                                            L10n.of(context).useAsSticker,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -327,7 +334,11 @@ class EmotesSettingsView extends StatelessWidget {
                                             true)
                                           const Icon(Icons.check_outlined),
                                         const SizedBox(width: 12),
-                                        Text(L10n.of(context).useAsEmoji),
+                                        Flexible(
+                                          child: Text(
+                                            L10n.of(context).useAsEmoji,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),

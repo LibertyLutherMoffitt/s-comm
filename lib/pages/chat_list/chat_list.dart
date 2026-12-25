@@ -13,6 +13,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_view.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/s_comm/default_emote_pack.dart';
 import 'package:fluffychat/s_comm/keys/history.dart';
 import 'package:fluffychat/s_comm/nix_updates.dart';
@@ -430,9 +431,8 @@ class ChatListController extends State<ChatList>
     scrollController.addListener(_onScroll);
     _waitForFirstSync();
     if (PlatformInfos.isMobile) {
-      _callEventSubscription = FlutterCallkitIncoming.onEvent.listen(
-        _onCallEvent,
-      );
+      // s-comm: shared with what rings.
+      _callEventSubscription = SCommCallRing.phoneEvents.listen(_onCallEvent);
       // To have audio session correctly configured on iOS:
       lk.AudioManager.instance.setAudioSessionManagementMode(
         lk.AudioSessionManagementMode.externalCallSystem,
@@ -580,10 +580,12 @@ class ChatListController extends State<ChatList>
                       : Icons.notifications_off,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  room.pushRuleState == PushRuleState.notify
-                      ? L10n.of(context).muteChat
-                      : L10n.of(context).unmuteChat,
+                Flexible(
+                  child: Text(
+                    room.pushRuleState == PushRuleState.notify
+                        ? L10n.of(context).muteChat
+                        : L10n.of(context).unmuteChat,
+                  ),
                 ),
               ],
             ),
@@ -599,10 +601,12 @@ class ChatListController extends State<ChatList>
                       : Icons.mark_as_unread_outlined,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  room.markedUnread
-                      ? L10n.of(context).markAsRead
-                      : L10n.of(context).markAsUnread,
+                Flexible(
+                  child: Text(
+                    room.markedUnread
+                        ? L10n.of(context).markAsRead
+                        : L10n.of(context).markAsUnread,
+                  ),
                 ),
               ],
             ),
@@ -617,10 +621,12 @@ class ChatListController extends State<ChatList>
                     room.isFavourite ? Icons.push_pin : Icons.push_pin_outlined,
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    room.isFavourite
-                        ? L10n.of(context).unpin
-                        : L10n.of(context).pin,
+                  Flexible(
+                    child: Text(
+                      room.isFavourite
+                          ? L10n.of(context).unpin
+                          : L10n.of(context).pin,
+                    ),
                   ),
                 ],
               ),
@@ -639,10 +645,12 @@ class ChatListController extends State<ChatList>
                       : Icons.low_priority_outlined,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  room.isLowPriority
-                      ? L10n.of(context).unsetLowPriority
-                      : L10n.of(context).setLowPriority,
+                Flexible(
+                  child: Text(
+                    room.isLowPriority
+                        ? L10n.of(context).unsetLowPriority
+                        : L10n.of(context).setLowPriority,
+                  ),
                 ),
               ],
             ),
@@ -655,7 +663,7 @@ class ChatListController extends State<ChatList>
               children: [
                 Icon(Icons.bookmark_add_outlined),
                 const SizedBox(width: 12),
-                Text(L10n.of(context).addTag),
+                Flexible(child: Text(L10n.of(context).addTag)),
               ],
             ),
           )
@@ -667,7 +675,7 @@ class ChatListController extends State<ChatList>
               children: [
                 Icon(Icons.bookmark_remove_outlined),
                 const SizedBox(width: 12),
-                Text(L10n.of(context).removeTag),
+                Flexible(child: Text(L10n.of(context).removeTag)),
               ],
             ),
           ),
@@ -679,7 +687,7 @@ class ChatListController extends State<ChatList>
               children: [
                 const Icon(Icons.group_work_outlined),
                 const SizedBox(width: 12),
-                Text(L10n.of(context).addToSpace),
+                Flexible(child: Text(L10n.of(context).addToSpace)),
               ],
             ),
           ),
@@ -694,12 +702,14 @@ class ChatListController extends State<ChatList>
                 color: Theme.of(context).colorScheme.onErrorContainer,
               ),
               const SizedBox(width: 12),
-              Text(
-                room.membership == Membership.invite
-                    ? L10n.of(context).delete
-                    : L10n.of(context).leave,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onErrorContainer,
+              Flexible(
+                child: Text(
+                  room.membership == Membership.invite
+                      ? L10n.of(context).delete
+                      : L10n.of(context).leave,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onErrorContainer,
+                  ),
                 ),
               ),
             ],
@@ -716,10 +726,12 @@ class ChatListController extends State<ChatList>
                   color: Theme.of(context).colorScheme.onErrorContainer,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  L10n.of(context).block,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onErrorContainer,
+                Flexible(
+                  child: Text(
+                    L10n.of(context).block,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
                   ),
                 ),
               ],
@@ -898,6 +910,9 @@ class ChatListController extends State<ChatList>
 
   bool waitForFirstSync = false;
 
+  /// s-comm: accounts already told about an unverified device.
+  static final Set<UserId> _sCommWarnedUnverified = {};
+
   Future<void> _waitForFirstSync() async {
     final router = GoRouter.of(context);
     final client = Matrix.of(context).client;
@@ -919,15 +934,22 @@ class ChatListController extends State<ChatList>
       waitForFirstSync = true;
     });
 
-    if (client.userDeviceKeys[client.userID!]?.deviceKeys.values.any(
-          (device) => !device.verified && !device.blocked,
-        ) ??
-        false) {
+    // s-comm: once per start, not each time the list opens again.
+    if (!_sCommWarnedUnverified.contains(client.userID) &&
+        (client.userDeviceKeys[client.userID!]?.deviceKeys.values.any(
+              (device) => !device.verified && !device.blocked,
+            ) ??
+            false)) {
+      _sCommWarnedUnverified.add(client.userID!);
       late final ScaffoldFeatureController controller;
       final theme = Theme.of(context);
       controller = ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 15),
+          // s-comm: with an action it would otherwise stay until closed.
+          persist: false,
+          // s-comm: above the message field, not over it.
+          margin: const EdgeInsets.only(left: 16, right: 16, bottom: 80),
           showCloseIcon: true,
           backgroundColor: theme.colorScheme.errorContainer,
           closeIconColor: theme.colorScheme.onErrorContainer,

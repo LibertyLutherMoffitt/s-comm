@@ -95,7 +95,7 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
                   children: [
                     const Icon(Icons.info_outline_rounded),
                     const SizedBox(width: 12),
-                    Text(L10n.of(context).chatDetails),
+                    Flexible(child: Text(L10n.of(context).chatDetails)),
                   ],
                 ),
               ),
@@ -106,7 +106,7 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
                   children: [
                     const Icon(Icons.search_outlined),
                     const SizedBox(width: 12),
-                    Text(L10n.of(context).search),
+                    Flexible(child: Text(L10n.of(context).search)),
                   ],
                 ),
               ),
@@ -117,7 +117,7 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
                   children: [
                     const Icon(Icons.lock_outlined),
                     const SizedBox(width: 12),
-                    Text(L10n.of(context).encryption),
+                    Flexible(child: Text(L10n.of(context).encryption)),
                   ],
                 ),
               ),
@@ -127,7 +127,7 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
                 children: [
                   const Icon(Icons.delete_outlined),
                   const SizedBox(width: 12),
-                  Text(L10n.of(context).leave),
+                  Flexible(child: Text(L10n.of(context).leave)),
                 ],
               ),
             ),

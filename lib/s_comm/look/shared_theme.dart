@@ -127,8 +127,8 @@ abstract final class SCommSharedTheme {
       await AppSettings.colorSchemeSeedInt.setItem(primary);
       await themeController.setPrimaryColor(Color(primary));
     }
-    // White text only exists in dark mode.
-    if (values['white_text'] == true) {
+    // White text and pure black only exist in dark mode.
+    if (values['white_text'] == true || values['amoled'] == true) {
       await themeController.setThemeMode(ThemeMode.dark);
     }
   }

@@ -170,7 +170,7 @@ jobs:
       - name: Prepare web
         run: ./scripts/prepare-web.sh
       - run: rm ./assets/vodozemac/.gitignore
-      - run: flutter build web --release --dart-define=FLUTTER_WEB_CANVASKIT_URL=canvaskit/ --base-href "/" ${{ needs.version.outputs.build_args }}
+      - run: flutter build web --release --no-web-resources-cdn --base-href "/" ${{ needs.version.outputs.build_args }}
       - run: tar -czf s-comm-${{ needs.version.outputs.suffix }}-web.tar.gz -C build/web .
       - uses: actions/upload-artifact@v7
         with:

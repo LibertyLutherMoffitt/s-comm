@@ -86,12 +86,23 @@ class _MessageSearchResultListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    void open() => context.go(
+      '/${Uri(pathSegments: ['rooms', event.room.id], queryParameters: {'event': event.eventId})}',
+    );
     return ListTile(
+      onTap: open, // s-comm: the whole result, not just the arrow
       title: Row(
         children: [
           Avatar(mxContent: sender.avatarUrl, name: displayname, size: 16),
           const SizedBox(width: 8),
-          Text(displayname),
+          // s-comm: a long name leaves room for the time and the chat.
+          Flexible(
+            child: Text(
+              displayname,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           Expanded(
             child: Text(
               [
@@ -112,9 +123,7 @@ class _MessageSearchResultListTile extends StatelessWidget {
       subtitle: SearchResultText(event: event, highlights: highlights),
       trailing: IconButton(
         icon: const Icon(Icons.chevron_right_outlined),
-        onPressed: () => context.go(
-          '/${Uri(pathSegments: ['rooms', event.room.id], queryParameters: {'event': event.eventId})}',
-        ),
+        onPressed: open,
       ),
     );
   }

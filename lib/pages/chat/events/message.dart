@@ -574,8 +574,10 @@ class Message extends StatelessWidget {
                                                         child: AbsorbPointer(
                                                           child: ReplyContent(
                                                             replyEvent,
+                                                            // s-comm: light text only
+                                                            // on our dark bubble.
                                                             ownMessage:
-                                                                ownMessage,
+                                                                ownBubble,
                                                             timeline: timeline,
                                                           ),
                                                         ),

@@ -38,11 +38,18 @@ class ChatSearchPage extends StatefulWidget {
   /// The query that [go] passed on.
   static String queryOf(Object? extra) => extra is String ? extra : '';
 
-  /// [uri], or if it is the search of a chat, that chat's address.
-  static Uri chatUri(Uri uri) =>
-      uri.pathSegments.length == 3 && uri.pathSegments.last == 'search'
-      ? Uri(path: uri.path.substring(0, uri.path.length - '/search'.length))
-      : uri;
+  /// The address of the chat that [uri] shows, without a search of it or
+  /// something to do there once, such as joining the call.
+  static Uri chatUri(Uri uri) {
+    if (uri.pathSegments.length == 3 && uri.pathSegments.last == 'search') {
+      return Uri(
+        path: uri.path.substring(0, uri.path.length - '/search'.length),
+      );
+    }
+    if (!uri.queryParameters.containsKey('action')) return uri;
+    final query = {...uri.queryParameters}..remove('action');
+    return Uri(path: uri.path, queryParameters: query.isEmpty ? null : query);
+  }
 
   static ChatSearchController? _open;
 

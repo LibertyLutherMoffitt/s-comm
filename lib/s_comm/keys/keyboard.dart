@@ -9,6 +9,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
+import 'package:fluffychat/s_comm/browser_back.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
@@ -116,6 +117,24 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
     final key = event.logicalKey;
     final chat = SCommChat.active;
     final isDown = event is KeyDownEvent;
+
+    final popup = SCommBrowserBack.openPopup;
+    final popupContext = popup?.subtreeContext;
+    if (popup != null && popupContext != null) {
+      // Whatever in it has a use for Escape has already had it. Flutter closes
+      // it too, but not if it has a Scaffold, which keeps Escape for a drawer.
+      if (key == LogicalKeyboardKey.escape && popup.barrierDismissible) {
+        if (isDown) SCommBrowserBack.closePopup();
+        return KeyEventResult.handled;
+      }
+      // One that opened while the messages kept the focus: its keys must not
+      // act on the chat behind it.
+      final focusContext = FocusManager.instance.primaryFocus?.context;
+      if (focusContext == null || ModalRoute.of(focusContext) != popup) {
+        FocusScope.of(popupContext).requestFocus();
+        return KeyEventResult.handled;
+      }
+    }
 
     // Shortcuts that work everywhere.
     if (isDown && keyboard.isControlPressed && !keyboard.isAltPressed) {
@@ -249,6 +268,15 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
         !_isTyping &&
         (SCommChat.cursorEventId != null || chat.selectedEvents.isNotEmpty)) {
       SCommChat.cancel(chat);
+      return KeyEventResult.handled;
+    }
+    // The emoji picker doesn't take the focus until its search is clicked.
+    if (isDown &&
+        key == LogicalKeyboardKey.escape &&
+        chat != null &&
+        chat.showEmojiPicker &&
+        !_isTyping) {
+      chat.emojiPickerAction();
       return KeyEventResult.handled;
     }
     // Escape that would do nothing else, also in the message field: back
@@ -385,7 +413,8 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
               ? const SizedBox.shrink()
               : Positioned(
                   right: 12,
-                  bottom: 12,
+                  // Above the message field and its send button.
+                  bottom: SCommChat.active == null ? 12 : 84,
                   child: IgnorePointer(
                     child: Material(
                       elevation: 2,
@@ -905,9 +934,9 @@ Everywhere
   Ctrl+K            jump to a room
   Ctrl+F            search this room (not in vim mode)
   Ctrl+Shift+F      search all rooms
-  Alt+Up / Alt+Down previous / next room in the list
-  Alt+Shift+Up/Down previous / next space
-  Alt+Left / Right  back / forward
+  Alt+Up / Down     previous / next room in the list
+  Alt+Shift+Up/Dn   previous / next space
+  Alt+Left/Right    back / forward
   Alt+R  Alt+E      reply / edit (selected, else newest message)
   Alt+S             send your draft later
   Alt+=  Alt+1..9   react / quick reaction 1..9

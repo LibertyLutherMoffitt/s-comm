@@ -71,7 +71,7 @@ Future<void> showMemberActionsPopupMenu({
             children: [
               const Icon(Icons.alternate_email_outlined),
               const SizedBox(width: 18),
-              Text(L10n.of(context).mention),
+              Flexible(child: Text(L10n.of(context).mention)),
             ],
           ),
         ),
@@ -82,7 +82,7 @@ Future<void> showMemberActionsPopupMenu({
             children: [
               const Icon(Icons.how_to_reg_outlined),
               const SizedBox(width: 18),
-              Text(L10n.of(context).approve),
+              Flexible(child: Text(L10n.of(context).approve)),
             ],
           ),
         ),
@@ -94,7 +94,7 @@ Future<void> showMemberActionsPopupMenu({
               children: [
                 const Icon(Icons.admin_panel_settings_outlined),
                 const SizedBox(width: 18),
-                Text(L10n.of(context).makeAdmin),
+                Flexible(child: Text(L10n.of(context).makeAdmin)),
               ],
             ),
           ),
@@ -105,7 +105,7 @@ Future<void> showMemberActionsPopupMenu({
               children: [
                 const Icon(Icons.add_moderator_outlined),
                 const SizedBox(width: 18),
-                Text(L10n.of(context).makeModerator),
+                Flexible(child: Text(L10n.of(context).makeModerator)),
               ],
             ),
           ),
@@ -116,7 +116,7 @@ Future<void> showMemberActionsPopupMenu({
               children: [
                 const Icon(Icons.remove_moderator_outlined),
                 const SizedBox(width: 18),
-                Text(L10n.of(context).removeAdminRights),
+                Flexible(child: Text(L10n.of(context).removeAdminRights)),
               ],
             ),
           )
@@ -127,7 +127,7 @@ Future<void> showMemberActionsPopupMenu({
               children: [
                 const Icon(Icons.remove_moderator_outlined),
                 const SizedBox(width: 18),
-                Text(L10n.of(context).removeModeratorRights),
+                Flexible(child: Text(L10n.of(context).removeModeratorRights)),
               ],
             ),
           ),
@@ -141,10 +141,12 @@ Future<void> showMemberActionsPopupMenu({
             children: [
               const Icon(Icons.manage_accounts_outlined),
               const SizedBox(width: 18),
-              Text(
-                user.canChangeUserPowerLevel
-                    ? L10n.of(context).setPowerLevel
-                    : L10n.of(context).powerLevel,
+              Flexible(
+                child: Text(
+                  user.canChangeUserPowerLevel
+                      ? L10n.of(context).setPowerLevel
+                      : L10n.of(context).powerLevel,
+                ),
               ),
               if (!defaultPowerLevels.contains(user.powerLevel.level))
                 Text(' (${user.powerLevel})'),
@@ -161,9 +163,11 @@ Future<void> showMemberActionsPopupMenu({
                 color: theme.colorScheme.onErrorContainer,
               ),
               const SizedBox(width: 18),
-              Text(
-                L10n.of(context).kickFromChat,
-                style: TextStyle(color: theme.colorScheme.onErrorContainer),
+              Flexible(
+                child: Text(
+                  L10n.of(context).kickFromChat,
+                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                ),
               ),
             ],
           ),
@@ -178,9 +182,11 @@ Future<void> showMemberActionsPopupMenu({
                 color: theme.colorScheme.onErrorContainer,
               ),
               const SizedBox(width: 18),
-              Text(
-                L10n.of(context).banFromChat,
-                style: TextStyle(color: theme.colorScheme.onErrorContainer),
+              Flexible(
+                child: Text(
+                  L10n.of(context).banFromChat,
+                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                ),
               ),
             ],
           ),
@@ -192,7 +198,7 @@ Future<void> showMemberActionsPopupMenu({
             children: [
               const Icon(Icons.warning),
               const SizedBox(width: 18),
-              Text(L10n.of(context).unbanFromChat),
+              Flexible(child: Text(L10n.of(context).unbanFromChat)),
             ],
           ),
         ),
@@ -206,9 +212,11 @@ Future<void> showMemberActionsPopupMenu({
                 color: theme.colorScheme.onErrorContainer,
               ),
               const SizedBox(width: 18),
-              Text(
-                L10n.of(context).reportUser,
-                style: TextStyle(color: theme.colorScheme.onErrorContainer),
+              Flexible(
+                child: Text(
+                  L10n.of(context).reportUser,
+                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                ),
               ),
             ],
           ),

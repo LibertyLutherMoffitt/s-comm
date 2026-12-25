@@ -8,6 +8,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/recording_input_row.dart';
 import 'package:fluffychat/pages/chat/recording_view_model.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/s_comm/wait_for_keys.dart';
@@ -33,6 +34,7 @@ class ChatInputRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final goSecure = GoSecure.of(controller.room.client); // s-comm
     final textMessageOnly =
         controller.sendController.text.isNotEmpty ||
         controller.replyEvent != null ||
@@ -323,54 +325,65 @@ class ChatInputRow extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2.0),
-                      child: InputBar(
-                        room: controller.room,
-                        minLines: 1,
-                        maxLines: 8,
-                        // s-comm: not under another page, like search, which
-                        // would then type into the chat.
-                        autofocus:
-                            !PlatformInfos.isMobile &&
-                            (ModalRoute.of(context)?.isCurrent ?? true),
-                        keyboardType: TextInputType.multiline,
-                        textInputAction:
-                            AppSettings.sendOnEnter.value == true &&
-                                PlatformInfos.isMobile
-                            ? TextInputAction.send
-                            : null,
-                        onSubmitted: controller.onInputBarSubmitted,
-                        onSubmitImage: controller.sendImageFromClipBoard,
-                        focusNode: controller.inputFocus,
-                        controller: controller.sendController,
-                        decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.only(
-                            left: 6.0,
-                            right: 6.0,
-                            bottom: 6.0,
-                            top: 3.0,
-                          ),
-                          counter: const SizedBox.shrink(),
-                          hintText: controller.room.encrypted
-                              ? L10n.of(context).encryptedMessage
-                              : L10n.of(context).unencryptedMessage,
-                          hintMaxLines: 1,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          filled: false,
-                        ),
-                        onChanged: controller.onInputBarChanged,
-                        suggestionEmojis:
-                            getDefaultEmojiLocale(
-                              AppSettings.emojiSuggestionLocale.value.isNotEmpty
-                                  ? Locale(
-                                      AppSettings.emojiSuggestionLocale.value,
-                                    )
-                                  : Localizations.localeOf(context),
-                            ).fold(
-                              [],
-                              (emojis, category) =>
-                                  emojis..addAll(category.emoji),
+                      // s-comm: the hint follows Go Secure.
+                      child: ListenableBuilder(
+                        listenable: goSecure.changes,
+                        builder: (context, _) => InputBar(
+                          room: controller.room,
+                          minLines: 1,
+                          maxLines: 8,
+                          // s-comm: not under another page, like search, which
+                          // would then type into the chat.
+                          autofocus:
+                              !PlatformInfos.hasOnScreenKeyboard &&
+                              (ModalRoute.of(context)?.isCurrent ?? true),
+                          keyboardType: TextInputType.multiline,
+                          textInputAction:
+                              AppSettings.sendOnEnter.value == true &&
+                                  PlatformInfos.isMobile
+                              ? TextInputAction.send
+                              : null,
+                          onSubmitted: controller.onInputBarSubmitted,
+                          onSubmitImage: controller.sendImageFromClipBoard,
+                          focusNode: controller.inputFocus,
+                          controller: controller.sendController,
+                          decoration: InputDecoration(
+                            contentPadding: const EdgeInsets.only(
+                              left: 6.0,
+                              right: 6.0,
+                              bottom: 6.0,
+                              top: 3.0,
                             ),
+                            counter: const SizedBox.shrink(),
+                            // s-comm: Go Secure seals it, encrypted room or not.
+                            hintText:
+                                goSecure.activeIn(controller.room.id) != null
+                                ? 'Go Secure message'
+                                : controller.room.encrypted
+                                ? L10n.of(context).encryptedMessage
+                                : L10n.of(context).unencryptedMessage,
+                            hintMaxLines: 1,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            filled: false,
+                          ),
+                          onChanged: controller.onInputBarChanged,
+                          suggestionEmojis:
+                              getDefaultEmojiLocale(
+                                AppSettings
+                                        .emojiSuggestionLocale
+                                        .value
+                                        .isNotEmpty
+                                    ? Locale(
+                                        AppSettings.emojiSuggestionLocale.value,
+                                      )
+                                    : Localizations.localeOf(context),
+                              ).fold(
+                                [],
+                                (emojis, category) =>
+                                    emojis..addAll(category.emoji),
+                              ),
+                        ),
                       ),
                     ),
                   ),

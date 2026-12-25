@@ -346,10 +346,11 @@ class SearchedEvent {
   late final String text = [
     body,
     ?filename,
-    ..._pollTexts,
+    ...pollTexts,
   ].join('\n').toLowerCase();
 
-  Iterable<String> get _pollTexts sync* {
+  /// The question of a poll and its answers. Empty for other events.
+  Iterable<String> get pollTexts sync* {
     if (event.type != PollEventContent.startType) return;
     final poll = event.content.tryGetMap<String, Object?>(
       PollEventContent.startType,

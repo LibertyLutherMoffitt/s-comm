@@ -185,7 +185,9 @@ class ChatView extends StatelessWidget {
                                 children: [
                                   const Icon(Icons.push_pin_outlined),
                                   const SizedBox(width: 12),
-                                  Text(L10n.of(context).pinMessage),
+                                  Flexible(
+                                    child: Text(L10n.of(context).pinMessage),
+                                  ),
                                 ],
                               ),
                             ),
@@ -199,7 +201,9 @@ class ChatView extends StatelessWidget {
                                 children: [
                                   const Icon(Icons.download_outlined),
                                   const SizedBox(width: 12),
-                                  Text(L10n.of(context).downloadFile),
+                                  Flexible(
+                                    child: Text(L10n.of(context).downloadFile),
+                                  ),
                                 ],
                               ),
                             ),
@@ -210,7 +214,9 @@ class ChatView extends StatelessWidget {
                               children: [
                                 const Icon(Icons.info_outlined),
                                 const SizedBox(width: 12),
-                                Text(L10n.of(context).messageInfo),
+                                Flexible(
+                                  child: Text(L10n.of(context).messageInfo),
+                                ),
                               ],
                             ),
                           ),
@@ -225,7 +231,9 @@ class ChatView extends StatelessWidget {
                                     color: Colors.red,
                                   ),
                                   const SizedBox(width: 12),
-                                  Text(L10n.of(context).reportMessage),
+                                  Flexible(
+                                    child: Text(L10n.of(context).reportMessage),
+                                  ),
                                 ],
                               ),
                             ),
@@ -237,26 +245,33 @@ class ChatView extends StatelessWidget {
                         color: theme.colorScheme.error,
                         child: Padding(
                           padding: const EdgeInsets.all(4.0),
-                          child: TextButton.icon(
-                            icon: Icon(switch (controller
-                                .room
-                                .activeMatrixRtcCallIntent) {
-                              .voice => Icons.video_call_outlined,
-                              _ => Icons.mic_outlined,
-                            }),
-                            label: Text(
-                              controller.room
-                                  .getActiveMatrixRtcMembers()
-                                  .length
-                                  .toString(),
-                            ),
-                            onPressed:
+                          child: Tooltip(
+                            message:
                                 controller.room.hasPermissionForMatrixRtcCall
-                                ? controller.startOrJoinVideoCall
-                                : null,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: theme.colorScheme.error,
-                              foregroundColor: theme.colorScheme.onError,
+                                ? L10n.of(context).enterCall
+                                : L10n.of(context).noPermission,
+                            child: TextButton.icon(
+                              icon: Icon(switch (controller
+                                  .room
+                                  .activeMatrixRtcCallIntent) {
+                                // s-comm: these two were swapped.
+                                .voice => Icons.mic_outlined,
+                                _ => Icons.video_call_outlined,
+                              }),
+                              label: Text(
+                                controller.room
+                                    .getActiveMatrixRtcMembers()
+                                    .length
+                                    .toString(),
+                              ),
+                              onPressed:
+                                  controller.room.hasPermissionForMatrixRtcCall
+                                  ? controller.startOrJoinVideoCall
+                                  : null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: theme.colorScheme.error,
+                                foregroundColor: theme.colorScheme.onError,
+                              ),
                             ),
                           ),
                         ),
@@ -264,6 +279,7 @@ class ChatView extends StatelessWidget {
                     else if (controller.room.hasPermissionForMatrixRtcCall &&
                         controller.supportLiveKitCalls)
                       IconButton(
+                        tooltip: L10n.of(context).startCall,
                         icon: Icon(Icons.call_outlined),
                         onPressed: controller.startOrJoinVideoCall,
                       ),
@@ -322,7 +338,9 @@ class ChatView extends StatelessWidget {
               ),
               floatingActionButton:
                   controller.showScrollDownButton &&
-                      controller.selectedEvents.isEmpty
+                      controller.selectedEvents.isEmpty &&
+                      // s-comm: it would cover the emojis.
+                      !controller.showEmojiPicker
                   ? Padding(
                       padding: EdgeInsets.only(
                         bottom: theme.appBarTheme.toolbarHeight ?? 56,
@@ -426,9 +444,27 @@ class ChatView extends StatelessWidget {
                                               Membership.invite
                                     // s-comm: messages scheduled before that
                                     // are refused, and still to be dealt with.
-                                    ? ScheduledMessagesBar(
-                                        controller.room,
-                                        alone: true,
+                                    ? Column(
+                                        mainAxisSize: .min,
+                                        children: [
+                                          ScheduledMessagesBar(
+                                            controller.room,
+                                            alone: true,
+                                          ),
+                                          if (controller.room.membership ==
+                                              .join)
+                                            Padding(
+                                              padding: const EdgeInsets.all(12),
+                                              child: Text(
+                                                L10n.of(
+                                                  context,
+                                                ).noPermissionToWrite,
+                                                textAlign: .center,
+                                                style:
+                                                    theme.textTheme.bodySmall,
+                                              ),
+                                            ),
+                                        ],
                                       )
                                     : Material(
                                         clipBehavior: Clip.hardEdge,

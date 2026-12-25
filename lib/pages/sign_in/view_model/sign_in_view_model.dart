@@ -43,7 +43,7 @@ class SignInViewModel extends ValueNotifier<SignInState> {
             .toList() ??
         [];
     if (filterText.length >= 3 &&
-        (filterText.contains('.') || filterText.endsWith('localhost')) &&
+        (filterText.contains('.') || filterText.contains('localhost')) &&
         Uri.tryParse(filterText) != null &&
         !filteredPublicHomeservers.any(
           (homeserver) => homeserver.name == filterText,

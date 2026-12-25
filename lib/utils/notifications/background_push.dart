@@ -15,6 +15,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/main.dart';
+import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/utils/notifications/fcm.dart';
 import 'package:fluffychat/utils/notifications/notification_background_handler.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
@@ -49,7 +50,7 @@ class BackgroundPush {
     // inspired by _lookupL10n in .dart_tool/flutter_gen/gen_l10n/l10n.dart
     l10n ??=
         (context != null && context.mounted ? L10n.of(context) : null) ??
-        (await L10n.delegate.load(PlatformDispatcher.instance.locale));
+        (await sCommSystemL10n());
   }
 
   final pendingTests = <String, Completer<void>>{};

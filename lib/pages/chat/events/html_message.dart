@@ -9,6 +9,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/code_highlight_theme.dart';
 import 'package:fluffychat/utils/event_checkbox_extension.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -128,6 +129,10 @@ class HtmlMessage extends StatelessWidget {
     final onlyElements = nodes.whereType<dom.Element>().toList();
     return [
       for (var i = 0; i < nodes.length; i++) ...[
+        // s-comm: a block after text starts on its own line, such as a list
+        // inside a list item.
+        if (_isBlock(nodes[i]) && _endsInline(nodes, i - 1))
+          const TextSpan(text: '\n'),
         // Actually render the node child:
         _renderHtml(nodes[i], context, depth: depth + 1),
         // Add linebreaks between blocks:
@@ -138,9 +143,30 @@ class HtmlMessage extends StatelessWidget {
             const TextSpan(text: '\n\n'),
           if (fullLineHtmlTag.contains((nodes[i] as dom.Element).localName))
             const TextSpan(text: '\n'),
-        ],
+        ] else if (_isBlock(nodes[i]) &&
+            nodes.skip(i + 1).any((n) => n.text?.trim().isNotEmpty == true))
+          const TextSpan(text: '\n'),
       ],
     ];
+  }
+
+  static bool _isBlock(dom.Node node) =>
+      node is dom.Element &&
+      (blockHtmlTags.contains(node.localName) ||
+          fullLineHtmlTag.contains(node.localName));
+
+  /// Whether the last thing drawn up to and including [i] is text or an
+  /// inline element, with no line break after it.
+  static bool _endsInline(dom.NodeList nodes, int i) {
+    for (; i >= 0; i--) {
+      final node = nodes[i];
+      if (node is! dom.Element) {
+        if (node.text?.trim().isNotEmpty == true) return true;
+        continue;
+      }
+      return node.localName != 'br' && !_isBlock(node);
+    }
+    return false;
   }
 
   InlineSpan _renderCodeBlockNode(dom.Node node) {
@@ -197,7 +223,7 @@ class HtmlMessage extends StatelessWidget {
             final user = room.unsafeGetUserFromMemoryOrFallback(
               UserId(matrixId),
             );
-            return WidgetSpan(
+            return SCommWidgetSpan(
               child: MatrixPill(
                 key: Key('user_pill_$matrixId'),
                 name: user.calcDisplayname(),
@@ -213,7 +239,7 @@ class HtmlMessage extends StatelessWidget {
             final room = matrixId.sigil == '!'
                 ? this.room.client.getRoomById(RoomId(matrixId))
                 : this.room.client.getRoomByAlias(RoomAlias(matrixId));
-            return WidgetSpan(
+            return SCommWidgetSpan(
               child: MatrixPill(
                 name: room?.getLocalizedDisplayname() ?? matrixId,
                 avatar: room?.avatar,
@@ -225,7 +251,7 @@ class HtmlMessage extends StatelessWidget {
             );
           }
         }
-        return WidgetSpan(
+        return SCommWidgetSpan(
           child: Tooltip(
             // s-comm: Latin letters for links and code, as runes hide capitals.
             richMessage: TextSpan(text: href, style: SCommLook.exactText),
@@ -267,7 +293,7 @@ class HtmlMessage extends StatelessWidget {
         final staticallyChecked =
             isCheckbox && node.children.first.attributes['checked'] == 'true';
 
-        return WidgetSpan(
+        return SCommWidgetSpan(
           child: Padding(
             padding: EdgeInsetsDirectional.only(start: fontSize),
             child: Text.rich(
@@ -283,7 +309,7 @@ class HtmlMessage extends StatelessWidget {
                       ),
                   ],
                   if (node.className == 'task-list-item')
-                    WidgetSpan(
+                    SCommWidgetSpan(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8.0),
                         child: SizedBox.square(
@@ -326,7 +352,7 @@ class HtmlMessage extends StatelessWidget {
           ),
         );
       case 'blockquote':
-        return WidgetSpan(
+        return SCommWidgetSpan(
           child: Container(
             padding: const EdgeInsetsDirectional.only(start: 8.0),
             decoration: BoxDecoration(
@@ -362,14 +388,18 @@ class HtmlMessage extends StatelessWidget {
                 .last ??
             'md';
         final highlightedHtml = highlight
-            .parse(node.text, language: lang)
+            // s-comm: no empty last line in a block.
+            .parse(
+              isInline ? node.text : node.text.replaceFirst(RegExp(r'\n$'), ''),
+              language: lang,
+            )
             .toHtml();
         final element = parser.parse(highlightedHtml).body;
         if (element == null) {
           return const TextSpan(text: 'Unable to render code block!');
         }
 
-        return WidgetSpan(
+        return SCommWidgetSpan(
           child: Material(
             color: atomOneBackgroundColor,
             shape: RoundedRectangleBorder(
@@ -400,7 +430,7 @@ class HtmlMessage extends StatelessWidget {
         final actualWidth = width ?? height ?? defaultDimension;
         final actualHeight = height ?? width ?? defaultDimension;
 
-        return WidgetSpan(
+        return SCommWidgetSpan(
           child: SizedBox(
             width: actualWidth,
             height: actualHeight,
@@ -413,7 +443,7 @@ class HtmlMessage extends StatelessWidget {
           ),
         );
       case 'table':
-        return WidgetSpan(
+        return SCommWidgetSpan(
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Table(
@@ -483,10 +513,10 @@ class HtmlMessage extends StatelessWidget {
           children: _renderWithLineBreaks(node.nodes, context, depth: depth),
         );
       case 'hr':
-        return const WidgetSpan(child: Divider());
+        return SCommWidgetSpan(child: Divider());
       case 'details':
         var obscure = true;
-        return WidgetSpan(
+        return SCommWidgetSpan(
           child: StatefulBuilder(
             builder: (context, setState) => InkWell(
               splashColor: Colors.transparent,
@@ -496,7 +526,7 @@ class HtmlMessage extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    WidgetSpan(
+                    SCommWidgetSpan(
                       child: Icon(
                         obscure ? Icons.arrow_right : Icons.arrow_drop_down,
                         size: fontSize * 1.2,
@@ -531,7 +561,7 @@ class HtmlMessage extends StatelessWidget {
           continue block;
         }
         var obscure = true;
-        return WidgetSpan(
+        return SCommWidgetSpan(
           child: StatefulBuilder(
             builder: (context, setState) => InkWell(
               splashColor: Colors.transparent,
@@ -715,7 +745,7 @@ class MatrixPill extends StatelessWidget {
       child: Text.rich(
         TextSpan(
           children: [
-            WidgetSpan(
+            SCommWidgetSpan(
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(end: 4.0),
                 child: Avatar(mxContent: avatar, name: name, size: 16),

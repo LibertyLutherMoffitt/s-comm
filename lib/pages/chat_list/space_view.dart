@@ -294,7 +294,7 @@ class _SpaceViewState extends State<SpaceView> {
               children: [
                 Icon(Icons.arrow_outward_outlined),
                 const SizedBox(width: 12),
-                Text(L10n.of(context).open),
+                Flexible(child: Text(L10n.of(context).open)),
               ],
             ),
           ),
@@ -305,7 +305,7 @@ class _SpaceViewState extends State<SpaceView> {
             children: [
               Icon(Icons.settings_outlined),
               const SizedBox(width: 12),
-              Text(L10n.of(context).settings),
+              Flexible(child: Text(L10n.of(context).settings)),
             ],
           ),
         ),
@@ -324,10 +324,12 @@ class _SpaceViewState extends State<SpaceView> {
                         : Icons.notifications_on_outlined,
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    room.pushRuleState == PushRuleState.notify
-                        ? L10n.of(context).muteChat
-                        : L10n.of(context).unmuteChat,
+                  Flexible(
+                    child: Text(
+                      room.pushRuleState == PushRuleState.notify
+                          ? L10n.of(context).muteChat
+                          : L10n.of(context).unmuteChat,
+                    ),
                   ),
                 ],
               ),
@@ -346,10 +348,12 @@ class _SpaceViewState extends State<SpaceView> {
                         : Icons.mark_as_unread_outlined,
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    room.isUnread
-                        ? L10n.of(context).markAsRead
-                        : L10n.of(context).markAsUnread,
+                  Flexible(
+                    child: Text(
+                      room.isUnread
+                          ? L10n.of(context).markAsRead
+                          : L10n.of(context).markAsUnread,
+                    ),
                   ),
                 ],
               ),
@@ -364,10 +368,12 @@ class _SpaceViewState extends State<SpaceView> {
                   color: Theme.of(context).colorScheme.onErrorContainer,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  L10n.of(context).leave,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onErrorContainer,
+                Flexible(
+                  child: Text(
+                    L10n.of(context).leave,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
                   ),
                 ),
               ],
@@ -385,10 +391,12 @@ class _SpaceViewState extends State<SpaceView> {
                   color: Theme.of(context).colorScheme.onErrorContainer,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  L10n.of(context).removeFromSpace,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onErrorContainer,
+                Flexible(
+                  child: Text(
+                    L10n.of(context).removeFromSpace,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
                   ),
                 ),
               ],

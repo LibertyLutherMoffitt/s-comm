@@ -11,6 +11,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/events/state_message.dart';
 import 'package:fluffychat/s_comm/look/look_settings.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/color_value.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -54,17 +55,17 @@ class SettingsStyleView extends StatelessWidget {
                 segments: [
                   ButtonSegment(
                     value: ThemeMode.light,
-                    label: Text(L10n.of(context).lightTheme),
+                    label: SCommFittedText(L10n.of(context).lightTheme),
                     icon: const Icon(Icons.light_mode_outlined),
                   ),
                   ButtonSegment(
                     value: ThemeMode.dark,
-                    label: Text(L10n.of(context).darkTheme),
+                    label: SCommFittedText(L10n.of(context).darkTheme),
                     icon: const Icon(Icons.dark_mode_outlined),
                   ),
                   ButtonSegment(
                     value: ThemeMode.system,
-                    label: Text(L10n.of(context).systemTheme),
+                    label: SCommFittedText(L10n.of(context).systemTheme),
                     icon: const Icon(Icons.auto_mode_outlined),
                   ),
                 ],
@@ -167,9 +168,8 @@ class SettingsStyleView extends StatelessWidget {
                   children: [
                     MediaQuery(
                       data: MediaQuery.of(context).copyWith(
-                        textScaler: TextScaler.linear(
-                          AppSettings.fontSizeFactor.value,
-                        ),
+                        // s-comm: keeps the size set on the device.
+                        textScaler: SCommTextSize.messages(context),
                       ),
                       child: AnimatedContainer(
                         duration: FluffyThemes.animationDuration,

@@ -139,7 +139,11 @@ enum AppSettings<T> {
     }
 
     if (store.getBool(AppSettings.sendOnEnter.key) == null) {
-      await store.setBool(AppSettings.sendOnEnter.key, !PlatformInfos.isMobile);
+      await store.setBool(
+        AppSettings.sendOnEnter.key,
+        // s-comm: phone browsers have no Shift+Enter for a new line either.
+        !PlatformInfos.hasOnScreenKeyboard,
+      );
     }
     if (store.getBool(AppSettings.doubleTapToReact.key) == null) {
       await store.setBool(

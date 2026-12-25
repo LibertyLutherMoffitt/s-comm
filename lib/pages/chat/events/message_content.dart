@@ -18,6 +18,7 @@ import 'package:fluffychat/s_comm/link_preview_cards.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/shared_theme.dart';
+import 'package:fluffychat/s_comm/text_direction.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -202,26 +203,30 @@ class MessageContent extends StatelessWidget {
 
             final text = Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: HtmlMessage(
+              // s-comm: in the message's own direction, not the app's.
+              child: SCommTextDirection(
                 html: html,
-                textColor: textColor,
-                room: event.room,
-                fontSize:
-                    AppConfig.messageFontSize *
-                    (bigEmotes ? sCommBigEmojiScale : 1),
-                linkStyle: TextStyle(
-                  // s-comm: Latin letters, as runes hide capitals.
-                  fontFamily: SCommLook.exactFont,
-                  color: linkColor,
-                  fontSize: AppConfig.messageFontSize,
-                  decoration: TextDecoration.underline,
-                  decorationColor: linkColor,
-                ),
-                onOpen: (url) => UrlLauncher(context, url.url).launchUrl(),
-                eventId: event.eventId,
-                checkboxCheckedEvents: event.aggregatedEvents(
-                  timeline,
-                  EventCheckboxRoomExtension.relationshipType,
+                child: HtmlMessage(
+                  html: html,
+                  textColor: textColor,
+                  room: event.room,
+                  fontSize:
+                      AppConfig.messageFontSize *
+                      (bigEmotes ? sCommBigEmojiScale : 1),
+                  linkStyle: TextStyle(
+                    // s-comm: Latin letters, as runes hide capitals.
+                    fontFamily: SCommLook.exactFont,
+                    color: linkColor,
+                    fontSize: AppConfig.messageFontSize,
+                    decoration: TextDecoration.underline,
+                    decorationColor: linkColor,
+                  ),
+                  onOpen: (url) => UrlLauncher(context, url.url).launchUrl(),
+                  eventId: event.eventId,
+                  checkboxCheckedEvents: event.aggregatedEvents(
+                    timeline,
+                    EventCheckboxRoomExtension.relationshipType,
+                  ),
                 ),
               ),
             );

@@ -10,6 +10,7 @@ import 'package:fluffychat/pages/chat_search/chat_search_images_tab.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_message_tab.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/s_comm/search/search_field.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,9 +67,9 @@ class ChatSearchView extends StatelessWidget {
                     TabBar(
                       controller: controller.tabController,
                       tabs: [
-                        Tab(child: Text(L10n.of(context).messages)),
-                        Tab(child: Text(L10n.of(context).gallery)),
-                        Tab(child: Text(L10n.of(context).files)),
+                        Tab(child: SCommFittedText(L10n.of(context).messages)),
+                        Tab(child: SCommFittedText(L10n.of(context).gallery)),
+                        Tab(child: SCommFittedText(L10n.of(context).files)),
                       ],
                     ),
                     Expanded(

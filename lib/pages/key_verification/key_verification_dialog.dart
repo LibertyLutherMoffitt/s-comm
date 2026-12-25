@@ -8,6 +8,7 @@ import 'dart:ui';
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -251,7 +252,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
           );
           compareWidget = TextSpan(
             children: widget.request.sasEmojis
-                .map((e) => WidgetSpan(child: _Emoji(e, sasEmoji)))
+                .map((e) => SCommWidgetSpan(child: _Emoji(e, sasEmoji)))
                 .toList(),
           );
         } else {

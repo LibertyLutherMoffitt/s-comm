@@ -9,6 +9,7 @@ import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -154,6 +155,8 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
     final favorites = _quickReactions;
     final recent = SCommSettings.recentEmojis.value;
     final results = _results;
+    // On a phone held sideways these rows would leave no room for the emojis.
+    final short = MediaQuery.sizeOf(context).height < 480;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -215,17 +218,18 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
                   ),
           )
         else ...[
-          _EmojiRow(
-            label: 'Quick reactions (right-click or long-press to remove)',
-            hint:
-                'Right-click or long-press an emoji in Recently used or '
-                'in a search to make it a quick reaction',
-            icon: Icons.bolt,
-            emojis: favorites,
-            onSelect: (emoji) => _select(null, emoji),
-            onToggleFavorite: _toggleFavorite,
-          ),
-          if (recent.isNotEmpty)
+          if (!short)
+            _EmojiRow(
+              label: 'Quick reactions (right-click or long-press to remove)',
+              hint:
+                  'Right-click or long-press an emoji in Recently used or '
+                  'in a search to make it a quick reaction',
+              icon: Icons.bolt,
+              emojis: favorites,
+              onSelect: (emoji) => _select(null, emoji),
+              onToggleFavorite: _toggleFavorite,
+            ),
+          if (recent.isNotEmpty && !short)
             _EmojiRow(
               label: 'Recently used',
               icon: Icons.history,
@@ -298,7 +302,7 @@ class _EmojiButton extends StatelessWidget {
       onLongPress: () => onToggleFavorite(emoji),
       onSecondaryTap: () => onToggleFavorite(emoji),
       child: SizedBox.square(
-        dimension: 40,
+        dimension: SCommTextSize.height(context, 40, fontSize: 24),
         child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
       ),
     ),
@@ -326,7 +330,7 @@ class _EmojiRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
-      height: 44,
+      height: SCommTextSize.height(context, 44, fontSize: 24),
       child: Row(
         children: [
           Padding(
