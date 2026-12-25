@@ -109,7 +109,7 @@ class _ShareScaffoldDialogState extends State<ShareScaffoldDialog> {
             automaticallyImplyLeading: false,
             title: TextField(
               controller: _filterController,
-              autofocus: !PlatformInfos.isMobile, // s-comm
+              autofocus: !PlatformInfos.hasOnScreenKeyboard, // s-comm
               onChanged: (_) => setState(() {}),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
