@@ -122,11 +122,17 @@ Future<void> goSecureReply(Room room, String text) async {
     ).sendText(room, text, parseCommands: false, displayPendingEvent: false);
   } on GoSecureException catch (e) {
     Logs().w('[Go Secure] Kept a reply as a draft', e);
-    final store = AppSettings.store;
-    final draft = store.getString('draft_${room.id}');
-    await store.setString(
-      'draft_${room.id}',
-      draft == null || draft.isEmpty ? text : '$draft\n$text',
-    );
+    await goSecureKeepAsDraft(room, text);
   }
+}
+
+/// Puts [text], which couldn't be sent, in the chat's composer for the next
+/// time it's opened, after what is already waiting there.
+Future<void> goSecureKeepAsDraft(Room room, String text) async {
+  final store = AppSettings.store;
+  final draft = store.getString('draft_${room.id}');
+  await store.setString(
+    'draft_${room.id}',
+    draft == null || draft.isEmpty ? text : '$draft\n$text',
+  );
 }
