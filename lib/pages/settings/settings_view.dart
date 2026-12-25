@@ -116,17 +116,19 @@ class SettingsView extends StatelessWidget {
                                                 AvatarAction.remove =>
                                                   Icons.delete_outlined,
                                               }),
-                                              Text(switch (action) {
-                                                AvatarAction.camera => L10n.of(
-                                                  context,
-                                                ).openCamera,
-                                                AvatarAction.file => L10n.of(
-                                                  context,
-                                                ).openGallery,
-                                                AvatarAction.remove => L10n.of(
-                                                  context,
-                                                ).removeYourAvatar,
-                                              }),
+                                              Flexible(
+                                                child: Text(switch (action) {
+                                                  AvatarAction.camera =>
+                                                    L10n.of(context).openCamera,
+                                                  AvatarAction.file => L10n.of(
+                                                    context,
+                                                  ).openGallery,
+                                                  AvatarAction.remove =>
+                                                    L10n.of(
+                                                      context,
+                                                    ).removeYourAvatar,
+                                                }),
+                                              ),
                                             ],
                                           ),
                                         ),

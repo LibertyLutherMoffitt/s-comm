@@ -9,6 +9,7 @@ import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -301,7 +302,7 @@ class _EmojiButton extends StatelessWidget {
       onLongPress: () => onToggleFavorite(emoji),
       onSecondaryTap: () => onToggleFavorite(emoji),
       child: SizedBox.square(
-        dimension: 40,
+        dimension: SCommTextSize.height(context, 40, fontSize: 24),
         child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
       ),
     ),
@@ -329,7 +330,7 @@ class _EmojiRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
-      height: 44,
+      height: SCommTextSize.height(context, 44, fontSize: 24),
       child: Row(
         children: [
           Padding(

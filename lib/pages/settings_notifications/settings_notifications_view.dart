@@ -8,6 +8,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/settings_notifications/push_rule_extensions.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/notifications/background_push.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -117,7 +118,7 @@ class SettingsNotificationsView extends StatelessWidget {
                                   ),
                                 ),
                                 const TextSpan(text: ' '),
-                                WidgetSpan(
+                                SCommWidgetSpan(
                                   child: InkWell(
                                     onTap: () => controller.editPushRule(
                                       rule,

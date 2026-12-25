@@ -142,7 +142,8 @@ class PollWidget extends StatelessWidget {
                   textAlign: Directionality.of(context) == .rtl
                       ? .right
                       : .left,
-                  maxLines: 1,
+                  // s-comm: people should see all of what they vote for.
+                  maxLines: 5,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: textColor,

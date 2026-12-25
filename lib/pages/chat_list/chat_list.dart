@@ -580,10 +580,12 @@ class ChatListController extends State<ChatList>
                       : Icons.notifications_off,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  room.pushRuleState == PushRuleState.notify
-                      ? L10n.of(context).muteChat
-                      : L10n.of(context).unmuteChat,
+                Flexible(
+                  child: Text(
+                    room.pushRuleState == PushRuleState.notify
+                        ? L10n.of(context).muteChat
+                        : L10n.of(context).unmuteChat,
+                  ),
                 ),
               ],
             ),
@@ -599,10 +601,12 @@ class ChatListController extends State<ChatList>
                       : Icons.mark_as_unread_outlined,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  room.markedUnread
-                      ? L10n.of(context).markAsRead
-                      : L10n.of(context).markAsUnread,
+                Flexible(
+                  child: Text(
+                    room.markedUnread
+                        ? L10n.of(context).markAsRead
+                        : L10n.of(context).markAsUnread,
+                  ),
                 ),
               ],
             ),
@@ -617,10 +621,12 @@ class ChatListController extends State<ChatList>
                     room.isFavourite ? Icons.push_pin : Icons.push_pin_outlined,
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    room.isFavourite
-                        ? L10n.of(context).unpin
-                        : L10n.of(context).pin,
+                  Flexible(
+                    child: Text(
+                      room.isFavourite
+                          ? L10n.of(context).unpin
+                          : L10n.of(context).pin,
+                    ),
                   ),
                 ],
               ),
@@ -639,10 +645,12 @@ class ChatListController extends State<ChatList>
                       : Icons.low_priority_outlined,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  room.isLowPriority
-                      ? L10n.of(context).unsetLowPriority
-                      : L10n.of(context).setLowPriority,
+                Flexible(
+                  child: Text(
+                    room.isLowPriority
+                        ? L10n.of(context).unsetLowPriority
+                        : L10n.of(context).setLowPriority,
+                  ),
                 ),
               ],
             ),
@@ -655,7 +663,7 @@ class ChatListController extends State<ChatList>
               children: [
                 Icon(Icons.bookmark_add_outlined),
                 const SizedBox(width: 12),
-                Text(L10n.of(context).addTag),
+                Flexible(child: Text(L10n.of(context).addTag)),
               ],
             ),
           )
@@ -667,7 +675,7 @@ class ChatListController extends State<ChatList>
               children: [
                 Icon(Icons.bookmark_remove_outlined),
                 const SizedBox(width: 12),
-                Text(L10n.of(context).removeTag),
+                Flexible(child: Text(L10n.of(context).removeTag)),
               ],
             ),
           ),
@@ -679,7 +687,7 @@ class ChatListController extends State<ChatList>
               children: [
                 const Icon(Icons.group_work_outlined),
                 const SizedBox(width: 12),
-                Text(L10n.of(context).addToSpace),
+                Flexible(child: Text(L10n.of(context).addToSpace)),
               ],
             ),
           ),
@@ -694,12 +702,14 @@ class ChatListController extends State<ChatList>
                 color: Theme.of(context).colorScheme.onErrorContainer,
               ),
               const SizedBox(width: 12),
-              Text(
-                room.membership == Membership.invite
-                    ? L10n.of(context).delete
-                    : L10n.of(context).leave,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onErrorContainer,
+              Flexible(
+                child: Text(
+                  room.membership == Membership.invite
+                      ? L10n.of(context).delete
+                      : L10n.of(context).leave,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onErrorContainer,
+                  ),
                 ),
               ),
             ],
@@ -716,10 +726,12 @@ class ChatListController extends State<ChatList>
                   color: Theme.of(context).colorScheme.onErrorContainer,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  L10n.of(context).block,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onErrorContainer,
+                Flexible(
+                  child: Text(
+                    L10n.of(context).block,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
                   ),
                 ),
               ],

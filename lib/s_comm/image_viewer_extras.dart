@@ -212,7 +212,11 @@ class _SCommViewerImageState extends State<SCommViewerImage>
               value: value,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: [Icon(icon), const SizedBox(width: 12), Text(label)],
+                children: [
+                  Icon(icon),
+                  const SizedBox(width: 12),
+                  Flexible(child: Text(label)),
+                ],
               ),
             ),
         ],
