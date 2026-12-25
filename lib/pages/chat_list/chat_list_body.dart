@@ -14,6 +14,7 @@ import 'package:fluffychat/pages/chat_list/space_view.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/s_comm/keys/room_list.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/public_room_dialog.dart';
@@ -137,7 +138,12 @@ class ChatListViewBody extends StatelessWidget {
                         userSearchResult == null ||
                             userSearchResult.results.isEmpty
                         ? 0
-                        : 106,
+                        : SCommTextSize.height(
+                            context,
+                            106,
+                            fontSize: 12,
+                            lines: 2,
+                          ),
                     duration: FluffyThemes.animationDuration,
                     curve: FluffyThemes.animationCurve,
                     child: userSearchResult == null
@@ -160,7 +166,7 @@ class ChatListViewBody extends StatelessWidget {
                 ],
                 if (client.rooms.isNotEmpty && !controller.isSearchMode)
                   Container(
-                    height: 36 + 8 + 8,
+                    height: SCommTextSize.height(context, 36 + 8 + 8),
                     padding: EdgeInsets.symmetric(vertical: 8),
                     child: ListView(
                       padding: const EdgeInsets.symmetric(horizontal: 12.0),
@@ -306,7 +312,9 @@ class PublicRoomsHorizontalList extends StatelessWidget {
     return AnimatedContainer(
       clipBehavior: Clip.hardEdge,
       decoration: const BoxDecoration(),
-      height: publicRooms == null || publicRooms.isEmpty ? 0 : 106,
+      height: publicRooms == null || publicRooms.isEmpty
+          ? 0
+          : SCommTextSize.height(context, 106, fontSize: 12, lines: 2),
       duration: FluffyThemes.animationDuration,
       curve: FluffyThemes.animationCurve,
       child: publicRooms == null

@@ -214,7 +214,12 @@ class _ItemRow extends StatelessWidget {
       children: [
         Icon(icon, color: color),
         const SizedBox(width: 12),
-        Text(label, style: color == null ? null : TextStyle(color: color)),
+        Flexible(
+          child: Text(
+            label,
+            style: color == null ? null : TextStyle(color: color),
+          ),
+        ),
         if (shortcut != null) ...[
           const SizedBox(width: 24),
           Opacity(opacity: 0.5, child: Text(shortcut)),

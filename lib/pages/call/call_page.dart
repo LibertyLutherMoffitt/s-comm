@@ -116,7 +116,9 @@ class CallPage extends StatelessWidget {
                             spacing: 12,
                             children: [
                               const Icon(Icons.camera_outlined),
-                              Text(L10n.of(context).selectCamera),
+                              Flexible(
+                                child: Text(L10n.of(context).selectCamera),
+                              ),
                             ],
                           ),
                         ),
@@ -127,7 +129,9 @@ class CallPage extends StatelessWidget {
                             spacing: 12,
                             children: [
                               const Icon(Icons.mic_outlined),
-                              Text(L10n.of(context).selectMicrophone),
+                              Flexible(
+                                child: Text(L10n.of(context).selectMicrophone),
+                              ),
                             ],
                           ),
                         ),
@@ -138,7 +142,9 @@ class CallPage extends StatelessWidget {
                             spacing: 12,
                             children: [
                               const Icon(Icons.speaker_phone_outlined),
-                              Text(L10n.of(context).selectSpeaker),
+                              Flexible(
+                                child: Text(L10n.of(context).selectSpeaker),
+                              ),
                             ],
                           ),
                         ),

@@ -929,6 +929,7 @@ class ChatController extends State<ChatPageWithRoom>
         : goSecureEditedFrom(sentEdit, timeline);
     final threadId = activeThreadId;
     final threadLastId = threadId == null ? null : threadLastEventId;
+    if (sentEdit == null) _sendingCount++;
     // ignore: unawaited_futures
     sendOrExplain(
       context,
@@ -967,7 +968,9 @@ class ChatController extends State<ChatPageWithRoom>
         // Stores the draft again, which sending removed.
         onDraftEdited(text);
       },
-    );
+    ).whenComplete(() {
+      if (sentEdit == null) _sendingCount--;
+    });
     sendController.value = TextEditingValue(
       text: pendingText,
       selection: const TextSelection.collapsed(offset: 0),
@@ -1666,7 +1669,8 @@ class ChatController extends State<ChatPageWithRoom>
     );
     if (client == null) return;
 
-    setSendingClient(client);
+    // s-comm: it loads the chat again, from the last read message.
+    if (client != sendingClient) setSendingClient(client);
     setState(() {
       pendingText = sendController.text;
       editEvent = event;
@@ -1698,9 +1702,13 @@ class ChatController extends State<ChatPageWithRoom>
   /// s-comm: edits [event], for the half swipe on your own message.
   void sCommEdit(Event event) => _startEditingEvent(event);
 
+  /// s-comm: messages on their way out, which may not be shown yet.
+  int _sendingCount = 0;
+
   void _editLastSentMessage() {
     final timeline = this.timeline;
-    if (timeline == null) return;
+    // s-comm: or this would edit the message before it.
+    if (timeline == null || _sendingCount > 0) return;
 
     final events = timeline.events.filterByVisibleInGui(
       threadId: activeThreadId,
