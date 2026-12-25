@@ -322,7 +322,9 @@ class ChatView extends StatelessWidget {
               ),
               floatingActionButton:
                   controller.showScrollDownButton &&
-                      controller.selectedEvents.isEmpty
+                      controller.selectedEvents.isEmpty &&
+                      // s-comm: it would cover the emojis.
+                      !controller.showEmojiPicker
                   ? Padding(
                       padding: EdgeInsets.only(
                         bottom: theme.appBarTheme.toolbarHeight ?? 56,

@@ -2039,7 +2039,7 @@
     "jump": "Jump",
     "openLinkInBrowser": "Open link in browser",
     "reportErrorDescription": "😭 Oh no. Something went wrong. If you want, you can report this bug to the developers.",
-    "report": "report",
+    "report": "Report",
     "setColorTheme": "Set color theme:",
     "invite": "Invite",
     "inviteGroupChat": "📨 Group chat invite",
@@ -2259,7 +2259,7 @@
     "changeTheChatPermissions": "Change the chat permissions",
     "changeTheVisibilityOfChatHistory": "Change the visibility of the chat history",
     "changeTheCanonicalRoomAlias": "Change the main public chat address",
-    "sendRoomNotifications": "Send a @room notifications",
+    "sendRoomNotifications": "Send @room notifications",
     "changeTheDescriptionOfTheGroup": "Change the description of the chat",
     "chatPermissionsDescription": "Define which power level is necessary for certain actions in this chat. The power levels 0, 50 and 100 are usually representing users, moderators and admins, but any gradation is possible.",
     "updateInstalled": "🎉 Update {version} installed!",
@@ -2419,7 +2419,7 @@
     "pause": "Pause",
     "resume": "Resume",
     "removeFromSpaceDescription": "The chat will be removed from the space but still appear in your chat list.",
-    "countChats": "{chats} chats",
+    "countChats": "{chats, plural, =1{1 chat} other{{chats} chats}}",
     "@countChats": {
         "type": "String",
         "placeholders": {
@@ -2680,12 +2680,13 @@
         "type": "String",
         "placeholders": {}
     },
-    "passphraseNumberRequirement": "Contains one numbers.",
+    "continueWithoutPassphrase": "Continue without a passphrase",
+    "passphraseNumberRequirement": "Contains at least one number.",
     "@passphraseNumberRequirement": {
         "type": "String",
         "placeholders": {}
     },
-    "storeRecoveryKeyDescription": "Please note down your recovery key to be able to restore your encrypted messages and your crypto identity on.",
+    "storeRecoveryKeyDescription": "Please note down your recovery key to be able to restore your encrypted messages and your crypto identity on another device.",
     "@storeRecoveryKeyDescription": {
         "type": "String",
         "placeholders": {}

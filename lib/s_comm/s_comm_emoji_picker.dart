@@ -154,6 +154,8 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
     final favorites = _quickReactions;
     final recent = SCommSettings.recentEmojis.value;
     final results = _results;
+    // On a phone held sideways these rows would leave no room for the emojis.
+    final short = MediaQuery.sizeOf(context).height < 480;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -215,17 +217,8 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
                   ),
           )
         else ...[
-          _EmojiRow(
-            label: 'Quick reactions (right-click or long-press to remove)',
-            hint:
-                'Right-click or long-press an emoji in Recently used or '
-                'in a search to make it a quick reaction',
-            icon: Icons.bolt,
-            emojis: favorites,
-            onSelect: (emoji) => _select(null, emoji),
-            onToggleFavorite: _toggleFavorite,
-          ),
-          if (recent.isNotEmpty)
+          if (!short) _quickRow(favorites),
+          if (recent.isNotEmpty && !short)
             _EmojiRow(
               label: 'Recently used',
               icon: Icons.history,
@@ -253,6 +246,17 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
       ],
     );
   }
+
+  Widget _quickRow(List<String> favorites) => _EmojiRow(
+    label: 'Quick reactions (right-click or long-press to remove)',
+    hint:
+        'Right-click or long-press an emoji in Recently used or '
+        'in a search to make it a quick reaction',
+    icon: Icons.bolt,
+    emojis: favorites,
+    onSelect: (emoji) => _select(null, emoji),
+    onToggleFavorite: _toggleFavorite,
+  );
 
   /// The emoji drawn at [position] on screen, if any.
   String? _emojiAt(Offset position) {

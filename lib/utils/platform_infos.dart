@@ -29,6 +29,14 @@ abstract class PlatformInfos {
 
   static bool get isMobile => isAndroid || isIOS;
 
+  /// s-comm: also the web app in a phone's or tablet's browser, where typing
+  /// means an on-screen keyboard.
+  static bool get hasOnScreenKeyboard =>
+      isMobile ||
+      (kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS));
+
   /// For desktops which don't support ChachedNetworkImage yet
   static bool get isBetaDesktop => isWindows || isLinux;
 

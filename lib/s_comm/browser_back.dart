@@ -1,0 +1,92 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+
+import 'package:fluffychat/s_comm/keys/chat_target.dart';
+import 'package:fluffychat/widgets/fluffy_chat_app.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Makes the browser's Back button close an open dialog, menu or picture, as
+/// Android's does, instead of changing the page underneath it. The same goes
+/// for selected messages, the emoji picker and an open thread.
+class SCommBrowserBack with WidgetsBindingObserver {
+  SCommBrowserBack._();
+
+  /// Must run before the router starts listening, as the first observer that
+  /// handles an address change keeps it from the others.
+  static void install() {
+    if (kIsWeb) WidgetsBinding.instance.addObserver(SCommBrowserBack._());
+  }
+
+  /// Dialogs, menus and sheets that are open, the newest last.
+  static final List<Route<Object?>> _popups = [];
+
+  /// An observer for one navigator. Each navigator needs its own.
+  static NavigatorObserver observer() => _PopupObserver();
+
+  /// Closes the newest popup, if one is open.
+  static bool closePopup() {
+    final navigator = _popups.lastOrNull?.navigator;
+    if (navigator == null) return false;
+    unawaited(navigator.maybePop());
+    return true;
+  }
+
+  /// Leaves whatever the chat page's own back handling (its PopScope) would.
+  static bool _stepBackInChat() {
+    final chat = SCommChat.active;
+    if (chat == null) return false;
+    if (chat.selectedEvents.isNotEmpty) {
+      chat.clearSelectedEvents();
+    } else if (chat.showEmojiPicker) {
+      chat.emojiPickerAction();
+    } else if (chat.activeThreadId != null) {
+      chat.closeThread();
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  @override
+  Future<bool> didPushRouteInformation(
+    RouteInformation routeInformation,
+  ) async {
+    if (!closePopup() && !_stepBackInChat()) return false;
+    // The browser has already gone back, so put our page's address back.
+    final shown = FluffyChatApp.router.routeInformationProvider.value;
+    await SystemNavigator.routeInformationUpdated(
+      uri: shown.uri,
+      state: shown.state,
+    );
+    return true;
+  }
+}
+
+class _PopupObserver extends NavigatorObserver {
+  void _add(Route<Object?>? route) {
+    if (route is PopupRoute) SCommBrowserBack._popups.add(route);
+  }
+
+  @override
+  void didPush(Route<Object?> route, Route<Object?>? previousRoute) =>
+      _add(route);
+
+  @override
+  void didPop(Route<Object?> route, Route<Object?>? previousRoute) =>
+      SCommBrowserBack._popups.remove(route);
+
+  @override
+  void didRemove(Route<Object?> route, Route<Object?>? previousRoute) =>
+      SCommBrowserBack._popups.remove(route);
+
+  @override
+  void didReplace({Route<Object?>? newRoute, Route<Object?>? oldRoute}) {
+    SCommBrowserBack._popups.remove(oldRoute);
+    _add(newRoute);
+  }
+}

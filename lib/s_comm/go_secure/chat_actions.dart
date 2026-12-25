@@ -77,12 +77,29 @@ Future<void> sendOrExplain(
   Future<void> Function() send, {
   VoidCallback? onRefused,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context, rootNavigator: true);
   try {
     await send();
   } on GoSecureException catch (e) {
     onRefused?.call();
-    messenger.showSnackBar(SnackBar(content: Text(_describe(e))));
+    if (!navigator.mounted) return;
+    // Not a snack bar: whoever types on without noticing it would send their
+    // secret unsealed.
+    await showDialog<void>(
+      context: navigator.context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.lock_open_outlined),
+        title: const Text('Go Secure'),
+        content: Text(_describe(e)),
+        actions: [
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          ),
+        ],
+      ).withLatinLetters(),
+    );
   }
 }
 

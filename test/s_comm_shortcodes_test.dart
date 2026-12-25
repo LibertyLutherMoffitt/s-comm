@@ -38,6 +38,12 @@ void main() {
     expect(SCommShortcodes.rankSuggestions([], 'thumbsup').first.emoji, '👍');
   });
 
+  test('the name that matches decides the order, not a shorter other one', () {
+    // 🤗 is also :hugs:, which is shorter than :smile: but isn't what :smi is.
+    final ranked = SCommShortcodes.rankSuggestions([], 'smi');
+    expect(ranked.first.emoji, '😄');
+  });
+
   test('every name shown for an emoji works when typed', () {
     for (final e in sCommEmojiShortcodes.entries) {
       final name = e.value.first;

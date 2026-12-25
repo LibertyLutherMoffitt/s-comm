@@ -251,6 +251,15 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
       SCommChat.cancel(chat);
       return KeyEventResult.handled;
     }
+    // The emoji picker doesn't take the focus until its search is clicked.
+    if (isDown &&
+        key == LogicalKeyboardKey.escape &&
+        chat != null &&
+        chat.showEmojiPicker &&
+        !_isTyping) {
+      chat.emojiPickerAction();
+      return KeyEventResult.handled;
+    }
     // Escape that would do nothing else, also in the message field: back
     // down to the newest message.
     if (isDown &&

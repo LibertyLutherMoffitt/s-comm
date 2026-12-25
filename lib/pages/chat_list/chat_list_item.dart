@@ -328,6 +328,9 @@ class ChatListItem extends StatelessWidget {
                                     ? null
                                     : sCommPicturePreview(lastEvent);
                                 if (picture != null) body = picture.text;
+                                if (lastEvent != null) {
+                                  body = sCommPollPreview(lastEvent) ?? body;
+                                }
                                 if (lastEvent != null &&
                                     body != null &&
                                     (!isDirectChat ||

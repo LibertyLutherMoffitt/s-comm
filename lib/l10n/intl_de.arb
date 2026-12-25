@@ -2606,6 +2606,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "continueWithoutPassphrase": "Ohne Passphrase fortfahren",
     "passphraseNumberRequirement": "Enthält eine Zahl.",
     "@passphraseNumberRequirement": {
         "type": "String",
