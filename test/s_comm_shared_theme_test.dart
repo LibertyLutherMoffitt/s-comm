@@ -2,11 +2,14 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/shared_theme.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Answers every lookup with nothing.
 class _NoDatabase extends Fake implements DatabaseApi {
@@ -73,5 +76,14 @@ void main() {
     expect(find.text('Use this theme'), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(BubbleShape.hexagonal.name, 'hexagonal');
+  });
+
+  test('an avatar size from elsewhere stays in reach of the slider', () async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init(loadWebConfigFile: false);
+    for (final (sent, used) in [(1.2, 1.2), (40.0, 1.6), (0.0, 0.6)]) {
+      await SCommSettings.avatarScale.setItem(sent);
+      expect(SCommLook.avatarScale, used);
+    }
   });
 }

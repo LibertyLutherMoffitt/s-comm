@@ -253,8 +253,8 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           trailing: Text('× ${SCommLook.avatarScale.toStringAsFixed(1)}'),
         ),
         Slider.adaptive(
-          min: 0.6,
-          max: 1.6,
+          min: SCommLook.minAvatarScale,
+          max: SCommLook.maxAvatarScale,
           divisions: 10,
           value: SCommLook.avatarScale,
           onChanged: (v) async {
