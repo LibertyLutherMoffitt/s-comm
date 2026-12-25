@@ -10,6 +10,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
+import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/s_comm/translation/translators.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
@@ -291,7 +292,12 @@ class MatrixState extends State<Matrix> {
     onUiaRequest[name] ??= c.onUiaRequest.stream.listen(uiaRequestHandler);
     final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
     if (PlatformInfos.isWeb || PlatformInfos.isDesktop) {
-      c.onSync.stream.first.then((s) {
+      // s-comm: the sync that catches up is usually over by now. The next one
+      // would be the first new message, which then never got a notification.
+      final caughtUp = c.onSync.value != null
+          ? Future<void>.value()
+          : c.onSync.stream.first;
+      caughtUp.then((_) {
         if (kIsWeb) {
           WebFlutterLocalNotificationsPlugin().requestNotificationsPermission();
         }
@@ -370,9 +376,7 @@ class MatrixState extends State<Matrix> {
           windows: ClientManager.windowsNotificationSettings,
           macOS: DarwinInitializationSettings(
             notificationCategories: [
-              messageNotificationCategory(
-                await lookupL10n(PlatformDispatcher.instance.locale),
-              ),
+              messageNotificationCategory(await sCommSystemL10n()),
             ],
           ),
           iOS: const DarwinInitializationSettings(),

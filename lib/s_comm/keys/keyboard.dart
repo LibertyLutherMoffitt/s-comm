@@ -394,7 +394,8 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
               ? const SizedBox.shrink()
               : Positioned(
                   right: 12,
-                  bottom: 12,
+                  // Above the message field and its send button.
+                  bottom: SCommChat.active == null ? 12 : 84,
                   child: IgnorePointer(
                     child: Material(
                       elevation: 2,
@@ -914,9 +915,9 @@ Everywhere
   Ctrl+K            jump to a room
   Ctrl+F            search this room (not in vim mode)
   Ctrl+Shift+F      search all rooms
-  Alt+Up / Alt+Down previous / next room in the list
-  Alt+Shift+Up/Down previous / next space
-  Alt+Left / Right  back / forward
+  Alt+Up / Down     previous / next room in the list
+  Alt+Shift+Up/Dn   previous / next space
+  Alt+Left/Right    back / forward
   Alt+R  Alt+E      reply / edit (selected, else newest message)
   Alt+S             send your draft later
   Alt+=  Alt+1..9   react / quick reaction 1..9

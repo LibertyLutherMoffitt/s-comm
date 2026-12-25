@@ -12,6 +12,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
+import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -130,7 +131,7 @@ Future<void> notificationTap(
   updateSummaryNotification(
     flutterLocalNotificationsPlugin: FlutterLocalNotificationsPlugin(),
     clientName: client.clientName,
-    l10n: await lookupL10n(PlatformDispatcher.instance.locale),
+    l10n: await sCommSystemL10n(),
   );
 
   switch (notificationResponse.notificationResponseType) {

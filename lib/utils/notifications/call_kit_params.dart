@@ -3,10 +3,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:ui';
-
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/notifications/notification_avatar_extension.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart';
@@ -19,7 +18,7 @@ Future<CallKitParams> buildFluffyChatCallKitParams(
   MatrixRtcCallIntent intent = .video,
   Duration timeout = RtcNotificationContent.defaultLifetime,
 }) async {
-  l10n ??= await lookupL10n(PlatformDispatcher.instance.locale);
+  l10n ??= await sCommSystemL10n();
   final avatarUrl = await room.avatar?.getThumbnailUri(
     room.client,
     width: notificationAvatarDimension,
