@@ -423,8 +423,19 @@ class SearchedEvent {
     ...event.mentions.userIds,
     if (!event.content.containsKey('m.mentions'))
       for (final match in _userLink.allMatches(event.formattedText))
-        Uri.decodeComponent(match[1]!),
+        ?_decoded(match[1]!),
   };
+
+  /// Null if it's not a proper link: anyone can send one.
+  static String? _decoded(String component) {
+    try {
+      return Uri.decodeComponent(component);
+    } on ArgumentError {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
 
   /// [original] with the text of [edit], still at its own place and time.
   factory SearchedEvent.edited(Event original, Event edit) {

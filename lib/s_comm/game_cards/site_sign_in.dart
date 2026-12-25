@@ -7,6 +7,7 @@ import 'package:fluffychat/utils/sign_in_flows/calc_redirect_url.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 /// Offers to sign in to rhysfuller.com, for a game that needs it.
 class SiteSignInPrompt extends StatefulWidget {
@@ -52,6 +53,9 @@ class _SiteSignInPromptState extends State<SiteSignInPrompt> {
       if (e.code != 'CANCELED') problem = e.message ?? e.code;
     } on SiteSignInException catch (e) {
       problem = e.message;
+    } catch (e, s) {
+      Logs().w('s-comm: unable to sign in to the site', e, s);
+      problem = "That didn't work. Please try again.";
     }
     if (!mounted) return;
     setState(() {

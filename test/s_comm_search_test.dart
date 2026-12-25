@@ -432,6 +432,13 @@ void main() {
       });
       expect(finds('mentions:me', linked), isTrue);
       expect(finds('has:link', linked), isFalse);
+      final broken = message(room, {
+        'msgtype': 'm.text',
+        'body': 'hi',
+        'format': 'org.matrix.custom.html',
+        'formatted_body': '<a href="https://matrix.to/#/@me%zz:example.org">hi',
+      });
+      expect(finds('mentions:me', broken), isFalse);
     });
 
     test('has, filename and ext', () {
