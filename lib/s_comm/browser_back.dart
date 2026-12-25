@@ -56,6 +56,9 @@ class SCommBrowserBack with WidgetsBindingObserver {
   Future<bool> didPushRouteInformation(
     RouteInformation routeInformation,
   ) async {
+    // Pages visited before come with the state the router saved for them. An
+    // address without one was typed or is a bookmark: go there.
+    if (routeInformation.state == null) return false;
     if (!closePopup() && !_stepBackInChat()) return false;
     // The browser has already gone back, so put our page's address back.
     final shown = FluffyChatApp.router.routeInformationProvider.value;

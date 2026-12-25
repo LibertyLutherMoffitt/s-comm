@@ -356,6 +356,8 @@ class ChatController extends State<ChatPageWithRoom>
     final draft = prefs.getString('draft_$roomId');
     if (draft != null && draft.isNotEmpty) {
       sendController.text = draft;
+      // s-comm: or emptying it wouldn't bring back the + button.
+      _inputTextIsEmpty = false;
     }
   }
 
