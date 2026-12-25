@@ -845,7 +845,8 @@ class ChatController extends State<ChatPageWithRoom>
     if (!await confirmOutsideBubble(context, room) || !mounted) return;
     _storeInputTimeoutTimer?.cancel();
     final prefs = Matrix.of(context).store;
-    prefs.remove('draft_$roomId');
+    final draftKey = 'draft_$roomId';
+    prefs.remove(draftKey);
 
     // s-comm: expand :shortcodes: that typing hasn't paused on yet.
     _shortcodeTimer?.cancel();
@@ -883,7 +884,11 @@ class ChatController extends State<ChatPageWithRoom>
         okLabel: l10n.sendAsText,
         cancelLabel: l10n.cancel,
       );
-      if (dialogResult == OkCancelResult.cancel || !mounted) return;
+      if (dialogResult == OkCancelResult.cancel || !mounted) {
+        // s-comm: it wasn't sent, so it's still a draft.
+        prefs.setString(draftKey, sendController.text);
+        return;
+      }
       parseCommands = false;
     }
 
@@ -928,13 +933,19 @@ class ChatController extends State<ChatPageWithRoom>
         ),
       ),
       onRefused: () {
-        if (!mounted || sendController.text.isNotEmpty) return;
+        if (!mounted) {
+          // An edit would come back as a new message.
+          if (sentEdit == null) goSecureKeepAsDraft(sentRoom, text);
+          return;
+        }
+        if (sendController.text.isNotEmpty) return;
         setState(() {
           sendController.text = text;
-          _inputTextIsEmpty = false;
           replyEvent = sentReply;
           editEvent = sentEdit;
         });
+        // Stores the draft again, which sending removed.
+        onDraftEdited(text);
       },
     );
     sendController.value = TextEditingValue(
