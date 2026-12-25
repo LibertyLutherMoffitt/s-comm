@@ -2732,7 +2732,7 @@
         }
     },
     "toggleMicrophone": "تشغيل/إيقاف الميكروفون",
-    "countParticipants": "{count}{count, plural, =1{مشارك واحد} other{{count} مشاركين}}",
+    "countParticipants": "{count, plural, =1{مشارك واحد} other{{count} مشاركين}}",
     "@countParticipants": {
         "type": "String",
         "placeholders": {

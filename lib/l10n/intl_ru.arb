@@ -1483,7 +1483,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "userAndOthersAreTyping": "{username} и ещё {count, plural, one{# участник} few{# участника} other{# участников} =1{один участник} =2{двое}} печатают…",
+    "userAndOthersAreTyping": "{username} и ещё {count, plural, one{{count} участник} few{{count} участника} other{{count} участников} =1{один участник} =2{двое}} печатают…",
     "@userAndOthersAreTyping": {
         "type": "String",
         "placeholders": {
@@ -2174,7 +2174,7 @@
     "name": "Имя",
     "version": "Версия",
     "website": "Сайт",
-    "sendImages": "Отправить {count, plural, one{# изображение} few{# изображения} other{# изображений} =1{изображение}}",
+    "sendImages": "Отправить {count, plural, one{{count} изображение} few{{count} изображения} other{{count} изображений} =1{изображение}}",
     "@sendImages": {
         "type": "String",
         "placeholders": {
@@ -2414,7 +2414,7 @@
         "type": "String",
         "count": {}
     },
-    "countVotes": "{count, plural, one{# голос} few{# голоса} other{# голосов}}",
+    "countVotes": "{count, plural, one{{count} голос} few{{count} голоса} other{{count} голосов}}",
     "@countVotes": {
         "type": "int",
         "placeholders": {
@@ -2423,7 +2423,7 @@
             }
         }
     },
-    "countReplies": "{count, plural, one{# ответ} few{# ответа} other{# ответов}}",
+    "countReplies": "{count, plural, one{{count} ответ} few{{count} ответа} other{{count} ответов}}",
     "@countReplies": {
         "type": "int",
         "placeholders": {
@@ -2707,7 +2707,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendingFilesDoNotExit": "Передача {count, plural, one{# файл} few{# файла} other{# файлов}}... Пожалуйста не выходите!",
+    "sendingFilesDoNotExit": "Передача {count, plural, one{{count} файл} few{{count} файла} other{{count} файлов}}... Пожалуйста не выходите!",
     "@sendingFilesDoNotExit": {
         "type": "String",
         "placeholders": {
@@ -2743,7 +2743,7 @@
     "doubleTapReaction": "Двойное касание реакции",
     "shareCrashReports": "Делиться отчетами о сбоях",
     "shareCrashReportsDescription": "Автоматически отправлять отчеты о сбоях разработчикам?",
-    "countActiveCallMembers": "{count, plural, one{# активный участник} few{# активных участника} other{# активных участников}} звонка",
+    "countActiveCallMembers": "{count, plural, one{{count} активный участник} few{{count} активных участника} other{{count} активных участников}} звонка",
     "@countActiveCallMembers": {
         "placeholders": {
             "count": {

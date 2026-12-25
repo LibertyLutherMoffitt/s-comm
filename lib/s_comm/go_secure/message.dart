@@ -13,6 +13,7 @@ import 'package:fluffychat/s_comm/go_secure/signal_view.dart';
 import 'package:fluffychat/s_comm/go_secure/style.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/text_direction.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -71,20 +72,23 @@ class GoSecureMessage extends StatelessWidget {
     final link = GoSecureStyle.current == GoSecureStyle.bubble
         ? linkColor
         : color;
-    return HtmlMessage(
+    return SCommTextDirection(
       html: html,
-      textColor: color,
-      room: room,
-      fontSize: AppConfig.messageFontSize,
-      linkStyle: TextStyle(
-        // Latin letters, as runes hide capitals.
-        fontFamily: SCommLook.exactFont,
-        color: link,
+      child: HtmlMessage(
+        html: html,
+        textColor: color,
+        room: room,
         fontSize: AppConfig.messageFontSize,
-        decoration: TextDecoration.underline,
-        decorationColor: link,
+        linkStyle: TextStyle(
+          // Latin letters, as runes hide capitals.
+          fontFamily: SCommLook.exactFont,
+          color: link,
+          fontSize: AppConfig.messageFontSize,
+          decoration: TextDecoration.underline,
+          decorationColor: link,
+        ),
+        onOpen: (url) => UrlLauncher(context, url.url).launchUrl(),
       ),
-      onOpen: (url) => UrlLauncher(context, url.url).launchUrl(),
     );
   }
 }
