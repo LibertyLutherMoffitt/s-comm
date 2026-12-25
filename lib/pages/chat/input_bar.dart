@@ -341,9 +341,10 @@ class InputBar extends StatelessWidget {
         : controller!.selection.baseOffset;
     final replaceText = controller!.text.substring(0, cursor);
     var startText = '';
-    final afterText = replaceText == controller!.text
-        ? ''
-        : controller!.text.substring(cursor + 1);
+    // s-comm: what's inserted ends in a space, so only a space after the cursor
+    // is one too many. A line break or a letter there has to stay.
+    var afterText = controller!.text.substring(cursor);
+    if (afterText.startsWith(' ')) afterText = afterText.substring(1);
     var insertText = '';
     if (suggestion['type'] == 'command') {
       insertText = '${suggestion['name']!} ';
@@ -354,10 +355,13 @@ class InputBar extends StatelessWidget {
     }
     if (suggestion['type'] == 'emoji') {
       insertText = '${suggestion['emoji']!} ';
-      startText = replaceText.replaceAllMapped(
-        suggestion['current_word']!,
-        (Match m) => insertText,
-      );
+      // s-comm: only the word at the cursor, not the same letters before it,
+      // like the :3 in "1:30 :3".
+      final word = suggestion['current_word']!;
+      startText = replaceText.endsWith(word)
+          ? replaceText.substring(0, replaceText.length - word.length) +
+                insertText
+          : replaceText;
     }
     if (suggestion['type'] == 'emote') {
       var isUnique = true;
@@ -380,7 +384,11 @@ class InputBar extends StatelessWidget {
       }
       insertText = ':${isUnique ? '' : '${insertPack!}~'}$insertEmote: ';
       startText = replaceText.replaceAllMapped(
-        RegExp(r'(\s\+?|^\+?)(:(?:[-\w]+~)?[-\w]+)$'),
+        // s-comm: the letters that getSuggestions finds emotes by.
+        RegExp(
+          r'(\s\+?|^\+?)(:(?:[\p{L}\p{N}_-]+~)?[\p{L}\p{N}_-]+)$',
+          unicode: true,
+        ),
         (Match m) => '${m[1]}$insertText',
       );
     }
