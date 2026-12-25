@@ -83,6 +83,10 @@ choose is visible to anyone with its link. Acquire uses your rhysfuller.com
 account, and asks you to sign in first. That sign-in stays on your device
 until you sign out in the game's menu.
 
+"Share an article" uses the same account and sign-in to show your Feed and
+search it. Nothing is asked before you open it, and the articles' own sites
+are not contacted until you open or send one.
+
 ## On your device
 
 Your session, encryption keys (also those of Go Secure), settings and cached messages are stored on

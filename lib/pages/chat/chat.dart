@@ -21,6 +21,7 @@ import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/feed_share/feed_share_sheet.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
@@ -389,7 +390,18 @@ class ChatController extends State<ChatPageWithRoom>
       // s-comm: through Go Secure, which seals text if a bubble is on.
       final goSecure = GoSecure.of(room.client);
       if (item is TextShareItem) {
-        sendOrExplain(context, () => goSecure.sendText(room, item.value));
+        // Links shared from other apps get a preview too.
+        sendOrExplain(
+          context,
+          () => SCommLinkPreviews.send(
+            room,
+            item.value,
+            withPreviews:
+                !item.value.startsWith('/') && !goSecureKeepsDraft(room),
+            deliver: (previews) =>
+                goSecure.sendText(room, item.value, linkPreviews: previews),
+          ),
+        );
       }
       if (item is ContentShareItem) {
         sendOrExplain(
@@ -1773,6 +1785,9 @@ class ChatController extends State<ChatPageWithRoom>
       case AddPopupMenuActions.game: // s-comm
         StartGameSheet.start(context, room, threadRootEventId: activeThreadId);
         return;
+      case AddPopupMenuActions.article: // s-comm
+        FeedShareSheet.open(context, room, threadRootEventId: activeThreadId);
+        return;
       case AddPopupMenuActions.photoCamera:
         openCameraAction();
         return;
@@ -2013,6 +2028,7 @@ enum AddPopupMenuActions {
   file,
   poll,
   game,
+  article,
   photoCamera,
   videoCamera,
   location,

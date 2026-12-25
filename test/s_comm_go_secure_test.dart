@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/feed_share/feed_article.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/cipher.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
@@ -14,6 +15,8 @@ import 'package:fluffychat/s_comm/scheduled_send.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/markdown.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -560,6 +563,41 @@ void main() {
     await syncAll();
     expect(alice.goSecure.activeIn(roomId), isNull);
     expect(alice.goSecure.endedByOther(roomId), isTrue);
+  });
+
+  test('an article is sealed, with its title taken literally', () async {
+    final alice = await join('alice');
+    final bob = await join('bob');
+    final carol = await join('carol');
+    final roomId = await roomOf([alice, bob, carol]);
+    final room = alice.room(roomId);
+    final article = FeedArticle(
+      id: 'a1',
+      title: '@room [Big] *news* <b> Q&A it\'s for ${carol.id}',
+      source: 'S',
+    );
+    await alice.goSecure.sendText(room, 'Go secure ${bob.id}');
+    await syncAll();
+    await article.send(room);
+    await syncAll();
+
+    final overheard = await carol.last(roomId);
+    expect(GoSecure.isSignal(overheard), isTrue);
+    expect(overheard.content.toString(), isNot(contains('news')));
+    expect(overheard.content['m.mentions'], isNull);
+    final received = bob.goSecure.open(await bob.last(roomId))!.text;
+    expect(
+      markdown(received, getMention: bob.room(roomId).getMention),
+      '<a href="${article.link}">'
+      '@room [Big] *news* &lt;b&gt; Q&amp;A it\'s for ${carol.id}</a>',
+    );
+
+    await bob.goSecure.sendText(bob.room(roomId), 'Go insecure');
+    await syncAll();
+    await expectLater(
+      article.send(room),
+      _problem(GoSecureProblem.bubbleEnded),
+    );
   });
 
   group('messages to send later', () {

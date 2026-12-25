@@ -9,7 +9,7 @@ import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
-String _describe(GoSecureException e) => switch (e.problem) {
+String describeGoSecureProblem(GoSecureException e) => switch (e.problem) {
   GoSecureProblem.nobodyMentioned =>
     'Say who with, for example: Go secure @alice @bob',
   GoSecureProblem.unknownPerson => '${e.detail} isn\'t in this chat',
@@ -82,7 +82,7 @@ Future<void> sendOrExplain(
     await send();
   } on GoSecureException catch (e) {
     onRefused?.call();
-    messenger.showSnackBar(SnackBar(content: Text(_describe(e))));
+    messenger.showSnackBar(SnackBar(content: Text(describeGoSecureProblem(e))));
   }
 }
 

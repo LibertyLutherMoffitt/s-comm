@@ -16,6 +16,7 @@ import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/hover_builder.dart';
 import 'package:fluffychat/widgets/matrix.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -197,6 +198,23 @@ class ChatInputRow extends StatelessWidget {
                                 child: const Icon(Icons.casino_outlined),
                               ),
                               title: const Text('Start a game'),
+                              contentPadding: const EdgeInsets.all(0),
+                            ),
+                          ),
+                        // s-comm: send an article from your rhysfuller.com
+                        // feed. The web version can't sign in there.
+                        if (!kIsWeb)
+                          PopupMenuItem(
+                            value: AddPopupMenuActions.article,
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    theme.colorScheme.onPrimaryContainer,
+                                foregroundColor:
+                                    theme.colorScheme.primaryContainer,
+                                child: const Icon(Icons.article_outlined),
+                              ),
+                              title: const Text('Share an article'),
                               contentPadding: const EdgeInsets.all(0),
                             ),
                           ),
