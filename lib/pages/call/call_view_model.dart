@@ -560,7 +560,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
             notifyListeners();
             _createKeyAndShare();
             _endIfLeftAlone();
-            _stayListed(intent, credentials.foci);
+            stayListed(intent, credentials.foci);
           });
       await _createKeyAndShare();
 
@@ -611,7 +611,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       if (liveKitRoom.remoteParticipants.isNotEmpty || !playWaitingSound) {
         _hadCompany = true;
       }
-      _stayListed(intent, credentials.foci);
+      stayListed(intent, credentials.foci);
 
       if (PlatformInfos.isMobile) {
         final activeCalls = await FlutterCallkitIncoming.activeCalls();
@@ -673,7 +673,8 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   /// in it. That happens when the leave that was scheduled before a reload or
   /// by a computer that then slept is sent. Without it the others neither see
   /// us nor share their keys.
-  Future<void> _stayListed(
+  @visibleForTesting
+  Future<void> stayListed(
     MatrixRtcCallIntent intent,
     List<MatrixRtcFocusPreferred> foci,
   ) async {
@@ -698,8 +699,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         delayedLeave?.restartTimer.cancel();
         _delayedLeave = await room.scheduleDelayedMatrixRtcLeave();
       }
-      if (_closed || _disposed) return await _leaveCall();
+      if (_hungUp) return await _leaveCall();
       await room.setMatrixRtcMembershipState(foci, intent: intent);
+      // Hung up in the meantime: that found nothing to leave yet.
+      if (_hungUp) await _leaveCall(joined: true);
     } catch (e, s) {
       Logs().w('Unable to join the call again', e, s);
     } finally {

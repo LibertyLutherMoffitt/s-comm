@@ -107,4 +107,37 @@ void main() {
     call.dispose();
     await expectNotJoined(call);
   });
+
+  test('hanging up while being listed again leaves the call', () async {
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('FlutterWebRTC.Method'),
+      (call) async => {'keyProviderId': 'k'},
+    );
+    List<Object?> sent() => [
+      for (final MapEntry(:key, :value)
+          in FakeMatrixApi.calledEndpoints.entries)
+        if (key.contains(MatrixRtcCallMember.eventType)) ...value,
+    ];
+    final call = CallViewModel(room: room);
+    // Let the call that starts by itself fail, as there is no server for it.
+    await Future<void>.delayed(const Duration(seconds: 1));
+    final path = FakeMatrixApi.calledEndpoints.keys.singleWhere(
+      (path) => path.contains(MatrixRtcCallMember.eventType),
+    );
+    var hungUp = false;
+    FakeMatrixApi.currentApi!.api['PUT']![path] = (_) {
+      // Hangs up while the server is still answering.
+      if (!hungUp) call.dispose();
+      hungUp = true;
+      return {'event_id': r'$own'};
+    };
+    FakeMatrixApi.calledEndpoints.clear();
+    // Without a call server it would count as lost.
+    call.value.isLoading = true;
+    call.value.error = null;
+    call.startTime = DateTime.now();
+    await call.stayListed(.voice, const []);
+    expect(sent(), hasLength(2));
+    expect('${sent().last}', '{}');
+  });
 }
