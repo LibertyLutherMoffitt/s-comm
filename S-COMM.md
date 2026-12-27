@@ -381,6 +381,78 @@ Started as a joke about Enigma. It looks like Enigma, but the encryption is real
   reveal" display mode, which protects against someone glancing at your screen.
   Matrix's standard spoiler tag also lets other clients hide spoiler text.
 
+### 9. Android Auto: messages, a car screen and Kaktovik time (researched 2026-12-27)
+
+The ask: message notifications in the car, an s-comm screen on the Android Auto
+display, some good graphics, Kaktovik time and "cron time". Nothing here is built
+or tried in a car or in Google's Desktop Head Unit (DHU) yet.
+
+**What we have.** FluffyChat already declares Android Auto notification support
+(`res/xml/automotive_app_desc.xml`), and `push_helper.dart` sends
+`MessagingStyle` notifications with reply and mark-as-read actions, which is what
+Android Auto needs to show a message, read it out and take a spoken reply.
+
+**Step A: make notifications reliable in the car (small).**
+
+- Pictures use `BigPictureStyle` in place of `MessagingStyle`
+  (`sCommNotificationPictureStyle`), so expect Android Auto to skip them. Use
+  `MessagingStyle` there too, with the picture attached to the message.
+- The fallback "new message" notification (when the push helper fails) has no
+  `MessagingStyle` either.
+- Replies go through flutter_local_notifications' broadcast receiver, which
+  starts Dart in the background. Google's guide asks for a service. Test in the
+  DHU that a spoken reply arrives with s-comm closed, encrypted rooms included.
+- Sideloaded builds: turn on "Unknown sources" in Android Auto's developer
+  settings (from third-party guides, not checked against Google's).
+
+**Step B: an s-comm screen in the car (large).** Android Auto doesn't show
+Flutter screens. A messaging app gets Google's templates: a list of
+conversations with recent messages, avatars and voice reply, built in Kotlin
+with the Car App Library (`androidx.car.app` 1.8.0).
+
+- Needs a `CarAppService` in the `MESSAGING` category, `minCarApiLevel` 7,
+  `<uses name="template" />`, and step A.
+- Most of the work is the data: Kotlin can't read the Matrix database or decrypt.
+  Dart has to keep a small encrypted snapshot of recent conversations for it, and
+  replies have to go back through Dart (and Go Secure and notification hooks).
+- **Distribution is the catch.** Templated messaging is in beta: Play internal
+  and closed testing tracks only. Third-party guides say "Unknown sources" does
+  not cover Car App Library apps, so our GitHub APK wouldn't show it. It would
+  take a Play build without the self-updater (`REQUEST_INSTALL_PACKAGES`,
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION`) and with `USE_EXACT_ALARM` reconsidered.
+
+**Graphics.** Messaging apps may not animate, auto-scroll text or draw their own
+screen; drawing is for navigation apps, and claiming to be one would fail review.
+We can choose avatars, icons, wording and a little colour.
+
+**Kaktovik time** ([rhysfuller.com/kaktovik](https://rhysfuller.com/kaktovik/)).
+The local day in base 20, four digits: ikarraq (72 min), mein (3 min 36 s), tick
+(10.8 s), kick (0.54 s). Compute it on the phone:
+`kicks = msSinceLocalMidnight * 160000 ~/ 86400000`, then take four base-20
+digits. No need to call `/ktv/`, which takes whole-hour offsets only.
+
+- In notifications (step A): the message time in Kaktovik digits. Android Auto
+  may lack the glyphs (U+1D2C0–1D2D3) and would read them aloud badly, so this
+  needs a DHU test.
+- In the car screen (step B): draw the digits into icons, from the site's
+  `/static/img/Kaktovik_digit_N.svg`. Show two or three digits; no live ticking.
+  A clock in a messaging app might not pass Play review.
+- Android Auto home-screen widgets would suit a clock better. Press reports say
+  they are announced but not released, and we found no developer documentation.
+  Look again later.
+
+**Cron time: unknown.** joshhammer.xyz did not answer (2026-12-27) and nothing
+else found describes it. We need the definition or a working address.
+
+**Suggested order:** A, try it in a real car, then decide whether B is worth a
+Play listing.
+
+Sources: Google's
+[notification messaging](https://developer.android.com/training/cars/communication/notification-messaging),
+[templated messaging](https://developer.android.com/training/cars/communication/templated-messaging)
+and [car app quality](https://developer.android.com/docs/quality-guidelines/car-app-quality)
+pages.
+
 ### Priority order
 
 1. Foundations: rename, CI and builds, push notifications.
