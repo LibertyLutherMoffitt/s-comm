@@ -75,6 +75,9 @@ keep the app awake while they are handled (lib/s_comm/push_awake.dart), and
 a notification that could only say "New message" shows the real message
 once its key arrives (lib/s_comm/late_decryption.dart).
 
+Also done: a browser for your rhysfuller.com Feed ([6d](#6d-feed-articles)) and a bar for
+the games in a chat ([6c](#6c-game-cards)).
+
 Still open: auto-translating whole rooms, Muninn.
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
@@ -306,14 +309,36 @@ Translate in the desktop right-click menu.
     in the site's `qttt_game.html`, so a change there has to be made here too.
   - Acquire uses your rhysfuller.com account. You sign in once in the browser (OAuth
     with PKCE, `site_account.dart`) and get a token with the site's `play` and `feed`
-    scopes, which only open Acquire and your Feed (6d). The web version can't sign in, so it opens the browser.
+    scopes, which only open Acquire and your Feed's articles (6d). The web version can't sign in, so it opens the browser.
 - **Still played in the browser:** the other games. The ones with accounts need the site
   to let the `play` scope into their API, and a board here. MMM needs no account, but its
   battle rules only exist in the site's JavaScript.
 - A switch in the chat settings turns cards off, since loading one shows the site
   your IP address.
+- **Games bar** (`game_bar.dart`): a game link scrolls away, so a bar floats at the top of
+  a chat until its game is over. It has a light on it when it's your turn. One game
+  opens with a tap, and several open a menu, yours first. The X takes a game off the bar
+  on this device only.
+  - The device remembers the games it has seen in each chat (`games_in_chat.dart`), from
+    links up to 30 days old, and follows the newest five. It asks the site every 10 to 40
+    seconds while the chat is open, so a chat that isn't open doesn't show a light.
+  - In group chats it leaves out games between other people that you can't join.
+  - Hnefatafl and Senet say whose turn it is but never light up: the app doesn't know
+    your name on the site. They need a "you" in the site's public state.
 
 ### 6d. Feed articles
+
+- **The Feed browser** (`lib/s_comm/feed/`) is off until you turn on Feed in the chat
+  settings. Then it's in the rail with your spaces and in the menu behind your profile
+  picture. It has your ranked articles, Trending, Read later, a search, and filters for
+  unread and category. Articles open in the app, where you can star them, save them for
+  later or send them to a chat. Reading one marks it read.
+  - It uses the same sign-in as Acquire, with the site's `feed` scope. The site has to
+    let that scope do more than list articles. Until it does, articles show their summary and
+    a button for the browser, and the rest says it isn't available yet.
+  - Pictures have their own switch, off by default: they come from each article's own
+    site, which would see your IP address.
+  - Weights, modes, keywords and sources stay on the site.
 
 - "Share an article" in the composer's + menu lists your rhysfuller.com Feed, with a
   search, and sends the article you pick (`lib/s_comm/feed_share/`). It uses the same
