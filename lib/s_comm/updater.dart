@@ -87,6 +87,9 @@ abstract class SCommUpdater {
   static L10n? _l10n;
   static DateTime? _nextCheck;
   static bool _busy = false;
+
+  /// Asked for while a check ran: look again once it's done.
+  static bool _checkAgain = false;
   static Future<File?>? _downloading;
 
   /// What to offer; null hides the banner. There's only ever one banner, and
@@ -153,7 +156,11 @@ abstract class SCommUpdater {
   static Future<String?> check({bool byUser = false}) async {
     final current = _current;
     final suffix = _assetSuffix;
-    if (_busy || current == null || suffix == null) return null;
+    if (current == null || suffix == null) return null;
+    if (_busy) {
+      if (byUser) _checkAgain = true;
+      return null;
+    }
     _busy = true;
     // The audio player clears all banners, waiting ones too, so ask again.
     _bannerQueued = false;
@@ -165,11 +172,10 @@ abstract class SCommUpdater {
       final now = DateTime.now();
       _nextCheck = now.add(_checkEvery);
       await AppSettings.lastUpdateCheckDate.setItem(now.toIso8601String());
-      // Turned off while the check ran.
-      final wanted =
-          release != null &&
-          (!release.version.isUnstable || SCommSettings.unstableUpdates.value);
-      if (release == null || !wanted || !(release.version > current)) {
+      // Unstable updates may have been turned off while it ran.
+      if (release == null ||
+          !_wanted(release) ||
+          !(release.version > current)) {
         await _deleteDownloads();
         return 's-comm $current is up to date.';
       }
@@ -181,7 +187,28 @@ abstract class SCommUpdater {
       return 'Unable to check for updates.';
     } finally {
       _busy = false;
+      if (_checkAgain) {
+        _checkAgain = false;
+        unawaited(check(byUser: true));
+      }
     }
+  }
+
+  /// Whether to offer [release]: an unstable build only while unstable
+  /// updates are on, which can change while it downloads.
+  static bool _wanted(SCommRelease release) =>
+      !release.version.isUnstable || SCommSettings.unstableUpdates.value;
+
+  /// Takes back the offer of an unstable build after unstable updates were
+  /// turned off.
+  static Future<void> _withdraw() async {
+    final messenger = _messenger;
+    if (messenger != null && messenger.mounted) {
+      _hide(messenger);
+    } else {
+      _offer.value = null;
+    }
+    await _deleteDownloads();
   }
 
   static Future<void> _offerRelease(
@@ -197,6 +224,7 @@ abstract class SCommUpdater {
       // Installs even when put off: it changes nothing until a restart.
       if (_waitingForRestart != release.version) {
         final file = await _tryDownload(release, suffix);
+        if (!_wanted(release)) return _withdraw();
         if (file == null || !await _bundle.install(file)) {
           if (!dismissed) _show(_downloadOffer(release));
           return;
@@ -241,6 +269,7 @@ abstract class SCommUpdater {
     final version = release.version.toString();
     if (!quietly) _show(_Offer(version, 'Downloading s-comm $version…'));
     final file = await _tryDownload(release, suffix);
+    if (!_wanted(release)) return _withdraw();
     _show(
       file == null
           ? _downloadOffer(release)
@@ -337,25 +366,27 @@ abstract class SCommUpdater {
     return null;
   }
 
-  /// Turns unstable updates on or off. On, looks for one now. Off, drops an
-  /// unstable build that's waiting to be installed.
+  /// Turns unstable updates on or off. On, looks for one soon (where
+  /// update checks are on). Off, takes back an unstable build that's waiting
+  /// to be installed; on Linux it's in the app's folder already, and starts
+  /// next time.
   static Future<void> setUnstableUpdates(bool on) async {
     await SCommSettings.unstableUpdates.setItem(on);
     _nextCheck = null;
     if (on) {
-      await check(byUser: true);
+      if (AppSettings.checkForUpdates.value) unawaited(check(byUser: true));
       return;
     }
     final offered = SCommVersion.tryParse(_offer.value?.version ?? '');
     if (offered == null || !offered.isUnstable) return;
+    // A download that's still running is dropped when it ends.
+    if (_downloading == null && !_isLinux) return _withdraw();
     final messenger = _messenger;
     if (messenger != null && messenger.mounted) {
       _hide(messenger);
     } else {
       _offer.value = null;
     }
-    // On Linux it's already in the app's folder, and starts next time.
-    if (!_isLinux && _downloading == null) await _deleteDownloads();
   }
 
   static Future<Directory> _downloads() async =>
@@ -600,6 +631,7 @@ abstract class SCommUpdater {
     _messenger = null;
     _nextCheck = null;
     _busy = false;
+    _checkAgain = false;
     _downloading = null;
     _bannerQueued = false;
     _offer.value = null;
@@ -776,15 +808,9 @@ class SCommUnstableUpdatesTile extends StatefulWidget {
 }
 
 class _SCommUnstableUpdatesTileState extends State<SCommUnstableUpdatesTile> {
-  bool _changing = false;
-
   Future<void> _set(bool on) async {
-    setState(() => _changing = true);
-    try {
-      await SCommUpdater.setUnstableUpdates(on);
-    } finally {
-      if (mounted) setState(() => _changing = false);
-    }
+    await SCommUpdater.setUnstableUpdates(on);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -800,7 +826,7 @@ class _SCommUnstableUpdatesTileState extends State<SCommUnstableUpdatesTile> {
             ? 'This unstable build stays until the next release.'
             : "Test builds of big changes, before they're released.",
       ),
-      onChanged: _changing ? null : _set,
+      onChanged: _set,
     );
   }
 }

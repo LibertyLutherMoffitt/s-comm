@@ -36,16 +36,21 @@ elif [ "$unstable" = true ]; then
 else
   # Apps update to the release marked latest. Run again late, an old one must
   # not take that from a newer one.
-  newest=$( (gh release list --exclude-drafts --exclude-pre-releases --limit 100 \
-    --json tagName --jq '.[].tagName'; echo "$TAG") | sort -V | tail -n 1)
+  releases=$( (gh release list --exclude-drafts --exclude-pre-releases --limit 100 \
+    --json tagName --jq '.[].tagName'; echo "$TAG") | sort -uV)
+  newest=$(tail -n 1 <<< "$releases")
   latest=true
   if [ "$newest" != "$TAG" ]; then latest=false; fi
+  # What's new since the last release, not since its unstable builds.
+  previous=$(grep -B 1 -xF -- "$TAG" <<< "$releases" | head -n 1)
+  notes_from=()
+  if [ "$previous" != "$TAG" ]; then notes_from=(--notes-start-tag "$previous"); fi
   # Creates the tag, unless it was pushed. Uploads to a draft first, so nobody
   # sees a release without its files.
   gh release create "$TAG" dist/* \
     --target "$SHA" \
     --title "s-comm $version" \
-    --generate-notes \
+    --generate-notes "${notes_from[@]}" \
     --latest="$latest"
 fi
 

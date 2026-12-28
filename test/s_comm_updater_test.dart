@@ -5,6 +5,7 @@
 @TestOn('linux')
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -37,6 +38,9 @@ class _GitHub {
   bool supportsRange = true;
   final List<String?> ranges = [];
   final List<String> apiPaths = [];
+
+  /// Holds downloads back until it completes.
+  Completer<void>? hold;
 
   Map<String, Object?> _release(String version, {bool prerelease = false}) => {
     'tag_name': 'v$version',
@@ -73,6 +77,7 @@ class _GitHub {
             ];
       return _response(utf8.encode(jsonEncode(json)));
     }
+    await hold?.future;
     final range = request.headers['Range'];
     ranges.add(range);
     final offset = range == null || !supportsRange
@@ -564,6 +569,15 @@ void main() {
       expect(find.text('s-comm 0.2.1 is ready to install.'), findsWidgets);
     });
 
+    unstable('turned on with update checks off: no check', (tester) async {
+      await AppSettings.checkForUpdates.setItem(false);
+      await pump(tester);
+      await flip(tester);
+      expect(SCommSettings.unstableUpdates.value, isTrue);
+      expect(gitHub.apiPaths, isEmpty);
+      expect(find.byType(MaterialBanner), findsNothing);
+    });
+
     unstable('turned off: the waiting build goes', (tester) async {
       await pump(tester);
       await flip(tester);
@@ -572,6 +586,17 @@ void main() {
       expect(SCommSettings.unstableUpdates.value, isFalse);
       expect(find.byType(MaterialBanner), findsNothing);
       expect(find.text(unstableReady), findsNothing);
+      expect(downloaded('s-comm-0.2.1-unstable.2.apk').existsSync(), isFalse);
+    });
+
+    unstable('turned off during the download: not offered', (tester) async {
+      await pump(tester);
+      gitHub.hold = Completer();
+      await flip(tester);
+      await flip(tester);
+      gitHub.hold!.complete();
+      await settle(tester);
+      expect(find.byType(MaterialBanner), findsNothing);
       expect(downloaded('s-comm-0.2.1-unstable.2.apk').existsSync(), isFalse);
     });
 
