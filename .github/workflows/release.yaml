@@ -111,6 +111,9 @@ jobs:
           cache: true
       - uses: dtolnay/rust-toolchain@stable
       - run: flutter pub get
+      # s-comm: before the tests, which run side by side. Each would fetch it
+      # when it's missing, and one can find the folder before the file is in.
+      - run: ./scripts/prepare_vodozemac.sh
       - run: flutter test
 
   build:
