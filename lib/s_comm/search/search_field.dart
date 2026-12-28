@@ -104,7 +104,7 @@ class _SearchFieldState extends State<SearchField> {
 
   /// The text that the suggestions were closed for with Escape.
   String? _dismissed;
-  String _lastText = '';
+  TextEditingValue _lastValue = TextEditingValue.empty;
   final _scroll = ScrollController();
 
   @override
@@ -123,10 +123,15 @@ class _SearchFieldState extends State<SearchField> {
   }
 
   void _onChanged() => setState(() {
-    if (widget.controller.text == _lastText) return;
-    _lastText = widget.controller.text;
+    final value = widget.controller.value;
+    if (value.text == _lastValue.text &&
+        value.selection == _lastValue.selection) {
+      return;
+    }
+    // Moving to another filter shows other suggestions.
     _highlight = null;
-    _dismissed = null;
+    if (value.text != _lastValue.text) _dismissed = null;
+    _lastValue = value;
   });
 
   String _nameOf(Room room) =>
@@ -193,6 +198,8 @@ class _SearchFieldState extends State<SearchField> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final suggestions = _suggestions;
+    // The list can also change without typing, e.g. once members load.
+    if ((_highlight ?? 0) >= suggestions.length) _highlight = null;
     final problem = widget.problem;
     return Column(
       children: [

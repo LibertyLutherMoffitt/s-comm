@@ -395,6 +395,26 @@ void main() {
       }
     });
 
+    test('someone called exactly that in one room changes no other', () {
+      final a = addRoom('A', members: {'@alfred:example.org': 'Alfred'});
+      final b = addRoom('B', members: {'@al:example.org': 'Al'});
+      final filter = filterFor('from:al', [a, b]);
+      bool from(Room where, String id) =>
+          filter.matches(SearchedEvent(message(where, 'x', from: id)));
+      expect(from(a, '@alfred:example.org'), isTrue);
+      expect(from(b, '@al:example.org'), isTrue);
+      expect(from(a, '@alfred:example.org'), isTrue);
+    });
+
+    test('me and whole IDs load no members', () {
+      expect(filterFor('from:me', [room]).needsMembers, isFalse);
+      expect(
+        filterFor('mentions:@bob:example.org', [room]).needsMembers,
+        isFalse,
+      );
+      expect(filterFor('from:bob', [room]).needsMembers, isTrue);
+    });
+
     test('me is not someone called that', () {
       final other = addRoom(
         'Other',
@@ -458,6 +478,27 @@ void main() {
       expect(finds('ext:pdf', text), isFalse);
       expect(finds('filename:a', text), isFalse);
       expect(finds('has:sticker', text), isFalse);
+      // Some apps send files with no name at all.
+      final nameless = message(room, {
+        'msgtype': 'm.file',
+        'url': 'mxc://example.org/x',
+      });
+      expect(finds('ext:pdf', nameless), isFalse);
+      expect(finds('has:gif', nameless), isFalse);
+      expect(finds('has:file', nameless), isTrue);
+    });
+
+    test('a broken mention link is skipped', () {
+      final event = message(room, {
+        'msgtype': 'm.text',
+        'body': 'hi',
+        'format': 'org.matrix.custom.html',
+        'formatted_body':
+            '<a href="https://matrix.to/#/%40bob%zz">x</a> '
+            '<a href="https://matrix.to/#/%40bob%3Aexample.org">Bob</a>',
+      });
+      expect(finds('mentions:bob', event), isTrue);
+      expect(finds('mentions:alice', event), isFalse);
     });
 
     test('polls', () {
