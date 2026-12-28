@@ -195,6 +195,12 @@ class _GridPainter extends CustomPainter {
             Paint()..color = gamePlayerColor(cell.player ?? 0, colors),
           );
         }
+        cell.house?.paint(
+          canvas,
+          square.center,
+          side * (cell.piece ? 0.46 : 0.62),
+          cell.piece ? colors.surface : colors.onSurface,
+        );
         if (cell.mark.isNotEmpty) _mark(canvas, square, cell);
       }
     }

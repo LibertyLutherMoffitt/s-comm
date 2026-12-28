@@ -40,9 +40,12 @@ enum GameKind {
   final GameSnapshot Function(Map<String, Object?> json)? parse;
 
   /// Whether s-comm can play it itself. The other games open in the browser.
-  /// Acquire needs signing in to the site, which only knows the addresses of
-  /// the installed apps to return to, so the web version can't do that.
-  bool get playsInApp => hasSeats || (this == acquire && !kIsWeb);
+  /// The web version can't sign in to the site, which only knows the addresses
+  /// of the installed apps to return to.
+  bool get playsInApp => hasSeats || (needsAccount && !kIsWeb);
+
+  /// Whether you play as your account on the site.
+  bool get needsAccount => const {acquire, hnef, senet}.contains(this);
 
   /// Whether you play from a seat taken on one device (GameSeats), not with an
   /// account.
@@ -73,6 +76,9 @@ class GameLink {
 
   /// Where to send a move and the like.
   Uri action(String name) => Uri.parse('$_site/api/${kind.name}/$id/$name/');
+
+  /// Your account, and the Matrix name linked to it.
+  static final me = Uri.parse('$_site/api/play/me/');
 
   static Uri create(GameKind kind) =>
       Uri.parse('$_site/api/${kind.name}/create/');
@@ -123,9 +129,10 @@ class GameLink {
       .take(max)
       .toList();
 
-  /// Whether [text] is a game link and nothing else.
+  /// Whether [text] is a game link and nothing else. The Matrix SDK puts a
+  /// chain in front of links in formatted messages.
   static bool isOnlyLink(String text) {
-    final trimmed = text.trim();
+    final trimmed = text.trim().replaceFirst(RegExp('^🔗'), '');
     return _url.matchAsPrefix(trimmed)?.end == trimmed.length &&
         parseUrl(trimmed) != null;
   }

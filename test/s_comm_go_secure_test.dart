@@ -541,6 +541,11 @@ void main() {
       expect(p.goSecure.parentOf(outer), isNull);
     }
 
+    // Opening the innermost is enough, as closing it leads to the others.
+    expect(bob.goSecure.unopenedIn(roomId)?.thread, inner);
+    await bob.goSecure.markOpened(roomId, inner);
+    expect(bob.goSecure.unopenedIn(roomId), isNull);
+
     // The server takes it, as it isn't a real thread in a thread, and s-comm
     // shows it in there.
     final timeline = await room.getTimeline();

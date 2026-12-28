@@ -148,11 +148,14 @@ class GoSecure {
       .lastOrNull;
 
   Future<void> markOpened(String roomId, String thread) async {
-    if (activeIn(roomId, thread)?.opened ?? true) return;
+    final session = activeIn(roomId, thread);
+    if (session == null || session.opened) return;
     await _change(() {
       _sessions = [
         for (final s in _sessions)
-          s.roomId == roomId && s.thread == thread
+          // The ones around it are where closing this leads.
+          s.id == session.id ||
+                  s.roomId == roomId && _isInside(session, s.thread)
               ? s.copyWith(opened: true)
               : s,
       ];

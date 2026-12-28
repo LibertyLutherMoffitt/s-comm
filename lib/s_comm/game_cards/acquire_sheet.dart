@@ -7,23 +7,28 @@ import 'dart:math';
 import 'package:fluffychat/s_comm/game_cards/acquire_game.dart';
 import 'package:fluffychat/s_comm/game_cards/game_board.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
+import 'package:fluffychat/s_comm/game_cards/site_link.dart';
 import 'package:fluffychat/s_comm/game_cards/site_sign_in.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 /// Plays Acquire without leaving the chat.
 class AcquireSheet extends StatefulWidget {
   final GameLink link;
 
-  const AcquireSheet(this.link, {super.key});
+  /// The chat it's in, whose people are shown by their Matrix names.
+  final Room? room;
+
+  const AcquireSheet(this.link, {super.key, this.room});
 
   @override
   State<AcquireSheet> createState() => _AcquireSheetState();
 }
 
 class _AcquireSheetState extends State<AcquireSheet> {
-  late final _session = AcquireSession(widget.link);
+  late final _session = AcquireSession(widget.link, room: widget.room);
   late final AppLifecycleListener _lifecycle;
   String? _tile;
 
@@ -65,21 +70,16 @@ class _AcquireSheetState extends State<AcquireSheet> {
               onPressed: () =>
                   UrlLauncher(context, widget.link.page.toString()).launchUrl(),
             ),
-            if (signIn == null)
-              PopupMenuButton<void>(
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    onTap: _session.signOut,
-                    child: const Text('Sign out of rhysfuller.com'),
-                  ),
-                ],
-              ),
+            if (signIn == null) SiteAccountMenu(onSignOut: _session.signOut),
           ],
         ),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (state != null)
+                if (widget.room?.client case final client?)
+                  SiteLinkPrompt(client: client),
               if (signIn != null)
                 SiteSignInPrompt(
                   what: 'Acquire',
@@ -158,7 +158,7 @@ class _Table extends StatelessWidget {
               ? 'Sending…'
               : state.yourTurn
               ? _yourTurn[state.phase] ?? 'Your turn'
-              : state.game.status,
+              : state.status,
           textAlign: TextAlign.center,
           style: theme.textTheme.titleMedium,
         ),
@@ -187,7 +187,9 @@ class _Table extends StatelessWidget {
             dense: true,
             contentPadding: EdgeInsets.zero,
             title: Text(
-              i == state.you ? '${player.name} (you)' : player.name,
+              i == state.you
+                  ? '${state.nameOf(player)} (you)'
+                  : state.nameOf(player),
               style: i == state.game.turn
                   ? const TextStyle(fontWeight: FontWeight.bold)
                   : null,

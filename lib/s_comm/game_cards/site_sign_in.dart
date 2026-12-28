@@ -98,3 +98,19 @@ class _SiteSignInPromptState extends State<SiteSignInPrompt> {
     );
   }
 }
+
+class SiteAccountMenu extends StatelessWidget {
+  final VoidCallback onSignOut;
+
+  const SiteAccountMenu({super.key, required this.onSignOut});
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<void>(
+    itemBuilder: (context) => [
+      PopupMenuItem(
+        onTap: onSignOut,
+        child: const Text('Sign out of rhysfuller.com'),
+      ),
+    ],
+  );
+}

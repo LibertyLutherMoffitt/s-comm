@@ -5,6 +5,7 @@
 import 'dart:math';
 
 import 'package:fluffychat/s_comm/game_cards/quantum_ttt.dart';
+import 'package:fluffychat/s_comm/game_cards/senet_house.dart';
 
 /// One square of a board.
 class GameCell {
@@ -23,12 +24,16 @@ class GameCell {
   /// A playing piece: a disc in the player's colour, with [mark] on it.
   final bool piece;
 
+  /// Its symbol in Senet, which a piece on it wears too.
+  final SenetHouse? house;
+
   const GameCell({
     this.mark = '',
     this.player,
     this.fill,
     this.faint = false,
     this.piece = false,
+    this.house,
   });
 }
 
@@ -147,6 +152,30 @@ class GameSnapshot {
     this.canJoin = false,
     List<GameGrid>? wholeGrids,
   }) : _wholeGrids = wholeGrids;
+
+  /// The same with other names for some players.
+  GameSnapshot named(Map<String, String> names) {
+    if (names.isEmpty) return this;
+    var status = this.status;
+    for (final player in players) {
+      final name = names[player.name];
+      if (name == null) continue;
+      if (this.status == "${player.name}'s turn") status = "$name's turn";
+      if (this.status == '${player.name} won') status = '$name won';
+    }
+    return GameSnapshot(
+      players: [
+        for (final player in players)
+          GamePlayer(names[player.name] ?? player.name, player.mark),
+      ],
+      grids: grids,
+      status: status,
+      turn: turn,
+      finished: finished,
+      canJoin: canJoin,
+      wholeGrids: _wholeGrids,
+    );
+  }
 
   factory GameSnapshot._of({
     required List<GamePlayer> players,
@@ -427,6 +456,10 @@ GameSnapshot parseHnefatafl(GameJson json) {
   );
 }
 
+/// Where the site's number for a square of Senet is on the board.
+(int column, int row) senetSquare(int number) =>
+    (number ~/ 10 == 1 ? 19 - number : number % 10, number ~/ 10);
+
 /// The 30 squares in path order: right, back left, then right again. L is the
 /// first player, D the second.
 GameSnapshot parseSenet(GameJson json) {
@@ -442,16 +475,17 @@ GameSnapshot parseSenet(GameJson json) {
       label: 'Off the board: ${off['L']} and ${off['D']}',
       cells: {
         for (final (i, square) in squares.indexed)
-          // The House of Rebirth, and the last five houses.
-          if (square != ' ' || i == 14 || i >= 25)
-            (i ~/ 10 == 1 ? 19 - i : i % 10, i ~/ 10): GameCell(
+          if (SenetHouse.on(i + 1) case final house
+              when house != null || square != ' ')
+            senetSquare(i): GameCell(
               player: switch (square) {
                 'L' => 0,
                 'D' => 1,
                 _ => null,
               },
               piece: square != ' ',
-              fill: i == 14 || i >= 25 ? _specialSquare : null,
+              fill: house != null ? _specialSquare : null,
+              house: house,
             ),
       },
     ),

@@ -7,16 +7,15 @@ import 'dart:async';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/game_cards/game_api.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
+import 'package:fluffychat/s_comm/game_cards/game_people.dart';
 import 'package:fluffychat/s_comm/game_cards/game_play_sheet.dart';
-import 'package:fluffychat/s_comm/game_cards/game_seats.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
+import 'package:fluffychat/s_comm/game_cards/game_state.dart';
 import 'package:fluffychat/s_comm/game_cards/games_in_chat.dart';
-import 'package:fluffychat/s_comm/game_cards/site_account.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -33,7 +32,12 @@ class SCommGameBar extends StatefulWidget {
   State<SCommGameBar> createState() => _SCommGameBarState();
 }
 
-typedef _Game = ({GameLink link, GameSnapshot game, bool yourTurn});
+typedef _Game = ({
+  GameLink link,
+  GameSnapshot game,
+  bool yourTurn,
+  bool notYours,
+});
 
 class _SCommGameBarState extends State<SCommGameBar> {
   static const _fastest = Duration(seconds: 10);
@@ -140,20 +144,26 @@ class _SCommGameBarState extends State<SCommGameBar> {
   }
 
   String get _summary => [
-    for (final (:link, :game, :yourTurn) in _shown)
+    for (final (:link, :game, :yourTurn, notYours: _) in _shown)
       '${link.kind.name}/${link.id} ${game.status} $yourTurn',
   ].join('\n');
 
   Future<void> _ask(GamesInChat games, GameLink link) async {
     try {
-      final (json, you) = await _state(link);
-      final game = link.kind.parse!(json);
+      final state = await GameState.load(link);
+      final GameState(:json, :you) = state;
+      final game = link.kind.parse!(json).named(
+        GamePeople.namesOf(link, json, widget.room),
+      );
       if (game.finished) return games.over(link);
       if (!mounted || games != _games) return;
       _known[link] = (
         link: link,
         game: game,
         yourTurn: you != null && you == game.turn,
+        notYours:
+            state.notYours ||
+            link.kind.hasSeats && you == null && !game.canJoin,
       );
     } on GameApiException catch (e, s) {
       Logs().w('Unable to load a game for the bar', e, s);
@@ -164,36 +174,13 @@ class _SCommGameBarState extends State<SCommGameBar> {
     }
   }
 
-  /// How a game stands, and which player you are if that's known: from the
-  /// seat you took on this device, or for Acquire from your account.
-  static Future<(GameJson, int?)> _state(GameLink link) async {
-    if (link.kind == GameKind.acquire &&
-        !kIsWeb &&
-        await SiteAccount.isSignedIn()) {
-      try {
-        final json = await SiteAccount.get(link.action('state'));
-        final names = (json['turn_order'] as List).cast<Object?>();
-        final you = names.indexOf(json['me']);
-        return (json, you < 0 ? null : you);
-      } on SiteSignInNeeded {
-        // Anyone can look.
-      } on GameApiException catch (e) {
-        if (e.status >= 500) rethrow;
-      }
-    }
-    return (await GameApi.get(link.state!), GameSeats.of(link)?.index);
-  }
-
-  /// The games to show, those waiting for you first. In a group, not the ones
-  /// between others with no place left for you.
+  /// The games to show, those waiting for you first. Not the ones between
+  /// others, though in a direct chat a game may be yours from another device.
   List<_Game> get _shown {
     final games = [
       for (final link in _games.going)
         if (_known[link] case final known?)
-          if (widget.room.isDirectChat ||
-              !link.kind.hasSeats ||
-              known.game.canJoin ||
-              GameSeats.of(link) != null)
+          if (!known.notYours || widget.room.isDirectChat && link.kind.hasSeats)
             known,
     ];
     return [
@@ -204,7 +191,7 @@ class _SCommGameBarState extends State<SCommGameBar> {
 
   Future<void> _open(BuildContext context, GameLink link) =>
       link.kind.playsInApp
-      ? GamePlaySheet.open(context, link)
+      ? GamePlaySheet.open(context, link, room: widget.room)
       : UrlLauncher(context, '${link.page}').launchUrl();
 
   void _hide(GameLink link) {

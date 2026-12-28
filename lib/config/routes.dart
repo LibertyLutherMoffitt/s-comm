@@ -34,6 +34,8 @@ import 'package:fluffychat/pages/settings_security/settings_security.dart';
 import 'package:fluffychat/pages/settings_style/settings_style.dart';
 import 'package:fluffychat/pages/sign_in/sign_in_page.dart';
 import 'package:fluffychat/s_comm/browser_back.dart';
+import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
+import 'package:fluffychat/s_comm/daily_games/daily_game_page.dart';
 import 'package:fluffychat/s_comm/feed/feed_page.dart';
 import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
 import 'package:fluffychat/s_comm/page_route.dart';
@@ -401,6 +403,14 @@ abstract class AppRoutes {
                   defaultPageBuilder(context, state, const FeedPage()),
               redirect: loggedOutRedirect,
             ),
+            // s-comm: rhysfuller.com's daily games.
+            for (final game in DailyGame.values)
+              GoRoute(
+                path: game.name,
+                pageBuilder: (context, state) =>
+                    defaultPageBuilder(context, state, DailyGamePage(game)),
+                redirect: loggedOutRedirect,
+              ),
             // s-comm: search in all chats.
             GoRoute(
               path: 'search',

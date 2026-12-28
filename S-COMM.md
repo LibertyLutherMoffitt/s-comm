@@ -300,16 +300,28 @@ Translate in the desktop right-click menu.
 - **No board yet:** Power Grid, Valhalla, Strait, Diplomacy and Ravenletters, whose state the site only gives signed-in players, and MMM. Their
   cards have the name and a Play button. A board needs a public read-only endpoint
   on the site, like `/api/hnef/<id>/public/`.
-- **Played in the app:** the three Tic-Tac-Toe games and Acquire. Play on a card opens the board
-  over the chat, and "Start a game" in the composer's + menu makes a game and sends its
+- **Played in the app:** the three Tic-Tac-Toe games, Acquire, Hnefatafl and Senet. Play
+  on a card opens the board over the chat, and "Start a game" in the composer's + menu makes a game and sends its
   link. People on other apps, or with cards off, play the same game in the browser.
   - The site has no accounts for Tic-Tac-Toe. A seat is a secret kept on the device
     that took it (`game_seats.dart`), so a game can't move to another device.
   - Quantum Tic-Tac-Toe has no rules on the server. `quantum_ttt.dart` copies the ones
     in the site's `qttt_game.html`, so a change there has to be made here too.
-  - Acquire uses your rhysfuller.com account. You sign in once in the browser (OAuth
-    with PKCE, `site_account.dart`) and get a token with the site's `play` and `feed`
-    scopes, which only open Acquire and your Feed's articles (6d). The web version can't sign in, so it opens the browser.
+  - Acquire, Hnefatafl and Senet use your rhysfuller.com account. You sign in once in
+    the browser (OAuth with PKCE, `site_account.dart`) and get a token with the site's
+    `play` and `feed` scopes, which only open these games and your Feed's articles (6d).
+    The web version can't sign in, so it opens the browser. The site says which moves are
+    legal, so s-comm has no rules for them.
+  - Senet's special squares have the site's symbols (`senet_house.dart`), and a piece on
+    one wears it too.
+- **Who is who** (`game_people.dart`, `site_link.dart`): people can link their Matrix ID to
+  their rhysfuller.com account. Then the games show their Matrix names, and you start a
+  game by picking people from the chat. s-comm offers to link yours, and never does it by
+  itself.
+  - The site gives a hash of each player's linked name, and s-comm compares it with the
+    chat's members. So the site doesn't learn who is in a chat, except the ones you pick
+    as opponents, and nobody learns a stranger's Matrix ID.
+  - The site doesn't check that a Matrix ID is really yours.
 - **Still played in the browser:** the other games. The ones with accounts need the site
   to let the `play` scope into their API, and a board here. MMM needs no account, but its
   battle rules only exist in the site's JavaScript.
@@ -323,8 +335,7 @@ Translate in the desktop right-click menu.
     links up to 30 days old, and follows the newest five. It asks the site every 10 to 40
     seconds while the chat is open, so a chat that isn't open doesn't show a light.
   - In group chats it leaves out games between other people that you can't join.
-  - Hnefatafl and Senet say whose turn it is but never light up: the app doesn't know
-    your name on the site. They need a "you" in the site's public state.
+  - In Acquire, Hnefatafl and Senet it only knows your turn when you're signed in.
 
 ### 6d. Feed articles
 
@@ -348,6 +359,19 @@ Translate in the desktop right-click menu.
   ordinary sender-made link preview, so there is nothing special to receive.
 - From the site: the Feed's share button opens the phone's share sheet, with s-comm in
   it. Links shared into s-comm from any app get a preview too.
+
+### 6e. Wordle and Quotes
+
+- rhysfuller.com's two daily games (`lib/s_comm/daily_games/`). Each has its own switch in
+  the chat settings, off at first. Then it's in the rail with your spaces and in the menu
+  behind your profile picture, like the Feed.
+- They use the same sign-in as Acquire, through the site's `/api/play/wordle/` and
+  `/api/play/quotes/`. It's the same round you'd play on the site or with the Matrix bot,
+  and it counts for the same streaks.
+- A guess says which day it's for, so the site can refuse one that came after midnight.
+  When an answer gets lost, s-comm asks how the round stands before you can guess again.
+- Wordle's Hint button is the site's solver, filled in with your guesses: it lists the
+  words that still fit, and tapping one types it.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 

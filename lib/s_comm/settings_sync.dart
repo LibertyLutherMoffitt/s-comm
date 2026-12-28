@@ -68,6 +68,8 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.gameCards,
     SCommSettings.feed,
     SCommSettings.feedPictures,
+    SCommSettings.wordle,
+    SCommSettings.quotes,
     SCommSettings.vimMode,
     SCommSettings.vimMacros,
     SCommSettings.notificationHooks,

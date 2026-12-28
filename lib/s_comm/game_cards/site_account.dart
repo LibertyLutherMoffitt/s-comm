@@ -175,6 +175,7 @@ abstract class SiteAccount {
     }
     await signOut();
     await _save(tokens);
+    _changes++;
   }
 
   static Future<bool> isSignedIn() async => await _load() != null;
@@ -184,6 +185,7 @@ abstract class SiteAccount {
     final tokens = await _load();
     if (tokens == null) return;
     await _save(null);
+    _changes++;
     try {
       await _post('revoke_token/', {'token': tokens.refresh});
     } catch (e, s) {
@@ -223,6 +225,10 @@ abstract class SiteAccount {
     }
     return null;
   }
+
+  /// Goes up when you sign in or out.
+  static int get changes => _changes;
+  static int _changes = 0;
 
   static Future<void> _save(_Tokens? tokens) async {
     final value = tokens == null ? null : jsonEncode(tokens.toJson());

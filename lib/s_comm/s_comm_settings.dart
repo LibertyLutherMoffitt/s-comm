@@ -98,6 +98,10 @@ abstract class SCommSettings {
   /// Load articles' pictures, from their own sites.
   static const feedPictures = SCommSetting<bool>('$_p.feed.pictures', false);
 
+  // Daily games (lib/s_comm/daily_games/)
+  static const wordle = SCommSetting<bool>('$_p.daily_games.wordle', false);
+  static const quotes = SCommSetting<bool>('$_p.daily_games.quotes', false);
+
   // Emoji
   static const recentEmojis = SCommSetting<List<String>>(
     '$_p.emoji.recent',

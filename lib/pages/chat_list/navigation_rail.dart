@@ -8,6 +8,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/navi_rail_item.dart';
 import 'package:fluffychat/pages/chat_list/start_chat_fab.dart';
+import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
 import 'package:fluffychat/s_comm/feed/feed_entry.dart';
 import 'package:fluffychat/s_comm/nix_updates.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -91,9 +92,13 @@ class SpacesNavigationRail extends StatelessWidget {
                             toolTip: L10n.of(context).chats,
                             unreadBadgeFilter: (room) => true,
                           );
-                          // s-comm: the Feed, if it's on.
+                          // s-comm: the Feed and daily games that are on.
                           return Column(
-                            children: [chats, const SCommFeedRailItem()],
+                            children: [
+                              chats,
+                              const SCommFeedRailItem(),
+                              const SCommDailyRailItems(),
+                            ],
                           );
                         }
                         i--;
