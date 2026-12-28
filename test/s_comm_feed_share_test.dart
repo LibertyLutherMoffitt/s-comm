@@ -209,6 +209,20 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
+  testWidgets('asks to sign in again when signed in only for games', (
+    tester,
+  ) async {
+    answer = (_) => http.Response(
+      '{"error": "x"}',
+      403,
+      headers: {
+        'www-authenticate': 'Bearer error="insufficient_scope", scope="feed"',
+      },
+    );
+    await open(tester);
+    expect(find.text('Sign in'), findsOneWidget);
+  });
+
   testWidgets('stays open when something fails', (tester) async {
     answer = (_) => json(null, 502);
     await open(tester, onSend: (_) async => throw Exception('offline'));

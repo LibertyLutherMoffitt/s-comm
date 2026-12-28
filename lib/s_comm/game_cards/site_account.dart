@@ -69,11 +69,22 @@ abstract class SiteAccount {
       final renewed = await _renew(tokens);
       if (renewed != null) response = await attempt(renewed);
     }
-    if (response.statusCode == 401) {
-      throw SiteSignInNeeded(possible: response.body.contains('"sign_in"'));
+    if (response.statusCode == 401 || _lacksScope(response)) {
+      throw SiteSignInNeeded(
+        possible:
+            response.statusCode == 403 || response.body.contains('"sign_in"'),
+      );
     }
     return GameApi.read(response);
   }
+
+  /// Whether the sign-in is from before s-comm asked for this permission too.
+  static bool _lacksScope(http.Response response) =>
+      response.statusCode == 403 &&
+      (response.body.contains('"sign_in"') ||
+          (response.headers['www-authenticate'] ?? '').contains(
+            'insufficient_scope',
+          ));
 
   static Future<_Tokens?>? _renewing;
 
