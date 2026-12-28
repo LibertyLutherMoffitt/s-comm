@@ -103,6 +103,7 @@ dependencies:
   video_player: ^2.14.1
   video_player_media_kit: ^2.0.0
   wakelock_plus: ^1.8.0
+  webcrypto: ^0.6.1
   window_manager: ^0.5.1
 
 dev_dependencies:

@@ -373,6 +373,27 @@ Translate in the desktop right-click menu.
 - Wordle's Hint button is the site's solver, filled in with your guesses: it lists the
   words that still fit, and tapping one types it.
 
+### 6f. Shared code (a test, off by default)
+
+One file per encrypted chat that everyone in it can edit at once, in
+`lib/s_comm/code_editor/`. Switch it on under About > Advanced configurations >
+Shared code (test); it's then in the chat's menu. It's the first step
+towards code rooms: chats for working on a project together.
+
+- **Merging:** `SharedText` on [crdt_lf](https://pub.dev/packages/crdt_lf). Undo only
+  takes back your own edits.
+- **Sending:** `CodeConnection` has a LiveKit room of its own beside a call's, by
+  asking lk-jwt-service's `/get_token` for another slot. On Android it keeps LiveKit
+  from touching the phone's sound, which belongs to the call.
+- **Encryption:** every device has its own AES-GCM key, sent to the others' devices
+  as an encrypted to-device message, and a new one once somebody leaves the room. The
+  server sees who has the file open and how much they send.
+- **Not there yet:** saving (the file is gone once everyone has closed s-comm), more
+  than one file, languages other than Dart for the colours, and people on other
+  homeservers, whose LiveKit is another one.
+- **For VS Code:** its side of the link, with tests, is in commit `dabafbd`
+  (`extensions/vscode/`, `editor_link.dart`), taken out until something uses it.
+
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 
 [Muninn](https://github.com/libertyLutherMoffitt/muninn) is encrypted chat over

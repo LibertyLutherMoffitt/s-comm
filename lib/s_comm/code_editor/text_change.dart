@@ -8,28 +8,7 @@ import 'package:fluffychat/s_comm/code_editor/shared_text.dart';
 
 /// A change to a whole text, from its start to its end: a positive number keeps
 /// that many UTF-16 units, a negative one removes them, and a string is put in.
-///
-/// It goes to VS Code as JSON. `extensions/vscode/text_change.js` has the same
-/// functions, and the two have to agree on every case.
 typedef TextChange = List<Object>;
-
-/// Checks a change that came from outside, for a text of [length].
-TextChange parseTextChange(Object? json, int length) {
-  if (json is! List) throw const FormatException('Not a change');
-  final change = <Object>[];
-  var covered = 0;
-  for (final part in json) {
-    if (part is! String && part is! int) {
-      throw const FormatException('Not a change');
-    }
-    if (part is int) covered += part.abs();
-    _add(change, part as Object);
-  }
-  if (covered != length) {
-    throw const FormatException('The change is for another text');
-  }
-  return change;
-}
 
 TextChange textChangeOf(TextEdit edit, int length) {
   final change = <Object>[];

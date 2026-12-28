@@ -34,6 +34,7 @@ import 'package:fluffychat/pages/settings_security/settings_security.dart';
 import 'package:fluffychat/pages/settings_style/settings_style.dart';
 import 'package:fluffychat/pages/sign_in/sign_in_page.dart';
 import 'package:fluffychat/s_comm/browser_back.dart';
+import 'package:fluffychat/s_comm/code_editor/code_page.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_game_page.dart';
 import 'package:fluffychat/s_comm/feed/feed_page.dart';
@@ -459,6 +460,16 @@ abstract class AppRoutes {
                       roomId: state.pathParameters['roomid'],
                       query: ChatSearchPage.queryOf(state.extra),
                     ),
+                  ),
+                  redirect: loggedOutRedirect,
+                ),
+                // s-comm: a file to edit together, a test.
+                GoRoute(
+                  path: 'code',
+                  pageBuilder: (context, state) => defaultPageBuilder(
+                    context,
+                    state,
+                    CodePage(roomId: state.pathParameters['roomid']!),
                   ),
                   redirect: loggedOutRedirect,
                 ),

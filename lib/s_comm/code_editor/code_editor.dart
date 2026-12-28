@@ -63,12 +63,10 @@ class _CodeEditorState extends State<CodeEditor> {
   }
 
   RenderEditable? get _editable {
-    final field = _field.currentState;
+    // The field's state has the key of the part that draws the text.
+    final Object? field = _field.currentState;
     return field is TextSelectionGestureDetectorBuilderDelegate
-        ? (field as TextSelectionGestureDetectorBuilderDelegate)
-              .editableTextKey
-              .currentState
-              ?.renderEditable
+        ? field.editableTextKey.currentState?.renderEditable
         : null;
   }
 

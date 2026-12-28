@@ -6,6 +6,8 @@
 import 'dart:async';
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/code_editor/code_page.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:go_router/go_router.dart';
@@ -14,7 +16,7 @@ import 'package:matrix/matrix.dart';
 
 import 'matrix.dart';
 
-enum ChatPopupMenuActions { details, encryption, leave, search }
+enum ChatPopupMenuActions { details, encryption, leave, search, code }
 
 class ChatSettingsPopupMenu extends StatefulWidget {
   final Room room;
@@ -82,6 +84,10 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
               case ChatPopupMenuActions.search:
                 context.go('/rooms/${widget.room.id}/search');
                 break;
+              // s-comm: a file to edit together, a test.
+              case ChatPopupMenuActions.code:
+                context.go('/rooms/${widget.room.id}/code');
+                break;
               case ChatPopupMenuActions.encryption:
                 context.go('/rooms/${widget.room.id}/encryption');
                 break;
@@ -120,6 +126,14 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
                     Flexible(child: Text(L10n.of(context).encryption)),
                   ],
                 ),
+              ),
+            // s-comm
+            if (SCommSettings.sharedCode.value &&
+                widget.room.membership == .join &&
+                widget.room.encrypted)
+              const PopupMenuItem<ChatPopupMenuActions>(
+                value: ChatPopupMenuActions.code,
+                child: CodeMenuEntry(),
               ),
             PopupMenuItem<ChatPopupMenuActions>(
               value: ChatPopupMenuActions.leave,

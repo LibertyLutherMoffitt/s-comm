@@ -2,13 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:fluffychat/s_comm/code_editor/editor_link.dart';
 import 'package:fluffychat/s_comm/code_editor/shared_text.dart';
 import 'package:fluffychat/s_comm/code_editor/text_change.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,113 +145,6 @@ void main() {
           people.first.text,
           reason: 'seed $seed',
         );
-      }
-    });
-  });
-
-  group('EditorLink', () {
-    test('refuses changes for another text or version', () {
-      final link = EditorLink(
-        SharedText()..edit((start: 0, end: 0, text: 'four')),
-        toEditor: (_) {},
-        toOthers: (_) {},
-      );
-      for (final message in <Map<String, Object?>>[
-        {
-          'version': 1,
-          'change': [4],
-        },
-        {
-          'version': 0,
-          'change': [5],
-        },
-        {
-          'version': 0,
-          'change': [4, null],
-        },
-        {'version': 0},
-        {},
-      ]) {
-        expect(() => link.fromEditor(message), throwsFormatException);
-      }
-    });
-
-    test('keeps the VS Code side in JavaScript on the same text', () async {
-      // Each line to the script is one step, and it answers each with a line.
-      final script = await Process.start('node', [
-        'extensions/vscode/test/editor.js',
-      ]);
-      addTearDown(script.kill);
-      script.stderr.transform(utf8.decoder).listen(fail);
-      final answers = StreamIterator(
-        script.stdout.transform(utf8.decoder).transform(const LineSplitter()),
-      );
-      Future<Map<String, Object?>> ask(Map<String, Object?> step) async {
-        script.stdin.writeln(jsonEncode(step));
-        expect(await answers.moveNext(), isTrue);
-        return jsonDecode(answers.current) as Map<String, Object?>;
-      }
-
-      for (var seed = 0; seed < 100; seed++) {
-        final random = Random(seed);
-        final ann = SharedText()
-          ..edit((start: 0, end: 0, text: 'void main() {}\n'));
-        final bo = SharedText.open(ann.save());
-        final toEditor = <Map<String, Object?>>[];
-        final fromEditor = <Map<String, Object?>>[];
-        final toBo = <Uint8List>[];
-        final toAnn = <Uint8List>[];
-        // Ann has the file open in VS Code and in s-comm.
-        final link = EditorLink(
-          ann,
-          toEditor: toEditor.add,
-          toOthers: toBo.add,
-        );
-        Future<void> step(Map<String, Object?> what) async {
-          final answer = await ask(what);
-          fromEditor.addAll(
-            (answer['sent'] as List).cast<Map<String, Object?>>(),
-          );
-        }
-
-        Future<void> deliver(int which) async {
-          if (which == 0 && toEditor.isNotEmpty) {
-            await step({'message': toEditor.removeAt(0)});
-          } else if (which == 1 && fromEditor.isNotEmpty) {
-            link.fromEditor(fromEditor.removeAt(0));
-          } else if (which == 2 && toBo.isNotEmpty) {
-            bo.receive(toBo.removeAt(0));
-          } else if (which == 3 && toAnn.isNotEmpty) {
-            final length = ann.text.length;
-            link.changed(ann.receive(toAnn.removeAt(0)), lengthBefore: length);
-          }
-        }
-
-        await deliver(0);
-        for (var i = 0; i < 150; i++) {
-          switch (random.nextInt(8)) {
-            case 0 || 1:
-              await step({
-                'type': [random.nextDouble(), random.nextDouble()],
-                'text': _pieces[random.nextInt(_pieces.length)],
-              });
-            case 2:
-              toAnn.add(bo.edit(_randomEdit(random, bo.text)));
-            case 3:
-              final before = ann.text;
-              final edit = _randomEdit(random, before);
-              toBo.add(ann.edit(edit));
-              link.changed([edit], lengthBefore: before.length);
-            default:
-              await deliver(random.nextInt(4));
-          }
-        }
-        while ([toEditor, fromEditor, toBo, toAnn].any((l) => l.isNotEmpty)) {
-          await deliver(random.nextInt(4));
-        }
-        final shown = (await ask({}))['text'];
-        expect(shown, ann.text, reason: 'seed $seed');
-        expect(bo.text, ann.text, reason: 'seed $seed');
       }
     });
   });
