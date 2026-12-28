@@ -161,8 +161,8 @@ nix build .#s-comm-linux   # the Linux app, the way NixOS gets it
 For the web, run `./scripts/prepare-web.sh` once first, or `nix build .#s-comm-web`.
 
 Pushing a `vX.Y.Z` tag builds every platform, publishes the release and moves `stable`.
-Merging a PR labelled `unstable` publishes an unstable pre-release instead
-([S-COMM.md](../S-COMM.md) says when).
+So does merging a PR labelled `release`, and one labelled `unstable` publishes an
+unstable pre-release instead ([S-COMM.md](../S-COMM.md) says when).
 s-comm's own code lives in `lib/s_comm/`; FluffyChat's files only get small hooks
 marked `// s-comm:`, so the weekly upstream merge stays painless.
 [S-COMM.md](../S-COMM.md) has the plans and the reasons behind them.

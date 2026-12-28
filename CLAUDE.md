@@ -11,4 +11,8 @@ it has the conventions, the plans and the reasons behind them.
   change that nobody tested on an Android phone, add the label `unstable` to it and
   say so in the PR. Merging it then publishes an unstable build, which only apps with
   "Get unstable updates" on take. Leave the label off small fixes and changes
-  tested on Android. Releases are made by a person, never by a merge.
+  tested on Android.
+- **Releases:** you can't push tags or run workflows. When the user asks for a
+  release, add the label `release` (or `release:minor`, `release:major`) to the PR
+  that will be merged, and merge only on their yes: the merge then releases. Never
+  add it otherwise.

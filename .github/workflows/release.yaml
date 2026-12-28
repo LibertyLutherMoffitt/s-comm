@@ -8,11 +8,15 @@
 # - Run by hand (Actions > Release > Run workflow), it releases s-comm as the
 #   next patch, minor or major version, or publishes an unstable build.
 # - Pushing a tag like v0.3.0 releases that.
+# - A merge to s-comm whose pull request has the label `release` releases the
+#   next patch version (`release:minor` and `release:major` the next minor or
+#   major one). So does a label added to a merged pull request, on the next
+#   merge. Claude sessions can't push tags, but can merge.
 # - A merge to s-comm whose pull request has the label `unstable` publishes
 #   the next unstable build, like v0.2.1-unstable.3, as a pre-release. Only
 #   apps with "Get unstable updates" on take those, and `stable` stays where
-#   it is. Other merges publish nothing. When to use it: S-COMM.md, under
-#   "Unstable builds".
+#   it is. When to use it: S-COMM.md, under "Unstable builds".
+# - Other merges publish nothing.
 #
 # The tag is only made once everything has built, so a failed run leaves
 # nothing behind.
@@ -65,22 +69,29 @@ jobs:
           elif [ -n "$BUMP" ]; then
             tag=$(./scripts/next-release.sh "$BUMP")
           else
-            # A merge: an unstable build if one of the pull requests merged
-            # since the last release or unstable build has the label
-            # `unstable`. Not only this push's, as a newer run that waits
-            # replaces an older one.
-            tag=""
+            # A merge: what the pull requests merged since the last release
+            # or unstable build ask for with a label, a release first. Not
+            # only this push's, as a newer run that waits replaces an older
+            # one.
+            labels=""
             for commit in $(git log --first-parent --format=%H -n 30 HEAD); do
               if git tag --points-at "$commit" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-unstable\.[0-9]+)?$'; then
                 break
               fi
-              labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" \
-                --jq '.[] | select(.merged_at != null) | .labels[].name')
-              if grep -qx unstable <<< "$labels"; then
-                tag=$(./scripts/next-release.sh unstable)
-                break
-              fi
+              labels+=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" \
+                --jq '.[] | select(.merged_at != null) | .labels[].name')$'\n'
             done
+            bump=""
+            for wanted in release:major release:minor release unstable; do
+              if grep -qxF "$wanted" <<< "$labels"; then bump="$wanted"; break; fi
+            done
+            case "$bump" in
+              release:major) bump=major ;;
+              release:minor) bump=minor ;;
+              release) bump=patch ;;
+            esac
+            tag=""
+            if [ -n "$bump" ]; then tag=$(./scripts/next-release.sh "$bump"); fi
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "${tag:-No release}" >> "$GITHUB_STEP_SUMMARY"

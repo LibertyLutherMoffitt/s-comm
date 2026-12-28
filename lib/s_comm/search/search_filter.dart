@@ -238,7 +238,10 @@ class MessageFilter {
       (until == null || time.isBefore(until));
 
   /// Whether people's names matter, so that a room's members have to be known.
-  bool get needsMembers => query.filters.any((t) => t.key!.isPerson);
+  /// `me` and whole IDs don't need them.
+  bool get needsMembers => query.filters.any(
+    (t) => t.key!.isPerson && !SearchPerson.isExact(t.value),
+  );
 
   bool matches(SearchedEvent event) =>
       _within(event.event.originServerTs, after, before) &&
@@ -248,53 +251,57 @@ class MessageFilter {
 
 /// Who `from:` or `mentions:` means.
 class SearchPerson {
-  /// The people with exactly this name or ID.
-  final Set<String> ids;
+  /// For `me` or a whole ID: exactly these, in every room.
+  final Set<String>? _exact;
 
-  /// Without such people, everyone with this in their name.
+  /// Without anyone called exactly this in a room, everyone there with this
+  /// in their name.
   final String partOfName;
 
-  /// Whether [ids] is all there is to it, and not whoever has the name.
-  final bool _isExact;
+  /// For each room, its members called exactly [partOfName]. Kept per room,
+  /// so that someone called that in one room doesn't change who matches in
+  /// the others.
+  final Map<Room, Set<String>> _calledIn = {};
 
-  /// Rooms whose members were compared with the name.
-  final Set<Room> _known = {};
+  SearchPerson._(this._exact, this.partOfName);
 
-  SearchPerson._(this.ids, this.partOfName, {bool isExact = false})
-    : _isExact = isExact;
+  /// Whether [value] names someone without looking at room members.
+  static bool isExact(String value) {
+    final lower = value.toLowerCase();
+    return lower == 'me' ||
+        lower == '@me' ||
+        (value.startsWith('@') && value.contains(':'));
+  }
 
   factory SearchPerson.find(String value, Client client, List<Room> rooms) {
     var name = value.toLowerCase();
     final own = client.userID;
     if (name.startsWith('@')) name = name.substring(1);
-    if (name == 'me' && own != null) {
-      return SearchPerson._({own}, name, isExact: true);
-    }
+    if (name == 'me' && own != null) return SearchPerson._({own}, name);
     // A whole ID, also of someone who has left.
     if (value.startsWith('@') && value.contains(':')) {
-      return SearchPerson._({value}, name, isExact: true);
+      return SearchPerson._({value}, name);
     }
-    final person = SearchPerson._({}, name);
-    rooms.forEach(person._lookIn);
-    return person;
+    return SearchPerson._(null, name);
   }
 
-  void _lookIn(Room room) {
-    for (final user in room.getParticipants(Membership.values)) {
-      if (user.id.localpart.toLowerCase() == partOfName ||
-          user.displayName?.toLowerCase() == partOfName) {
-        ids.add(user.id);
-      }
-    }
-  }
+  Set<String> _namedIn(Room room) => _calledIn.putIfAbsent(room, () {
+    // By now the search has loaded all of the room's members.
+    return {
+      for (final user in room.getParticipants(Membership.values))
+        if (user.id.localpart.toLowerCase() == partOfName ||
+            user.displayName?.toLowerCase() == partOfName)
+          user.id,
+    };
+  });
 
   /// Whether this is [id], as they are called in [room].
   bool matches(String id, Room room) {
-    // By now the search has loaded all of the room's members. Someone else
-    // can have the same name there.
-    if (!_isExact && _known.add(room)) _lookIn(room);
-    return ids.isNotEmpty
-        ? ids.contains(id)
+    final exact = _exact;
+    if (exact != null) return exact.contains(id);
+    final named = _namedIn(room);
+    return named.isNotEmpty
+        ? named.contains(id)
         : isCalled(
             room.unsafeGetUserFromMemoryOrFallback(UserId(id)),
             partOfName,
@@ -384,7 +391,8 @@ class SearchedEvent {
   /// By file name, else by what the sender's app says it is.
   bool isType(String extension) {
     if (!isAttachment) return false;
-    final name = filename!.toLowerCase();
+    // Some apps send files without a name.
+    final name = filename?.toLowerCase() ?? '';
     if (name.endsWith('.$extension')) return true;
     final mimetype = event.content
         .tryGetMap<String, Object?>('info')
@@ -423,8 +431,19 @@ class SearchedEvent {
     ...event.mentions.userIds,
     if (!event.content.containsKey('m.mentions'))
       for (final match in _userLink.allMatches(event.formattedText))
-        Uri.decodeComponent(match[1]!),
+        ?_decoded(match[1]!),
   };
+
+  /// Null for a link that isn't encoded properly, which anyone can send.
+  static String? _decoded(String part) {
+    try {
+      return Uri.decodeComponent(part);
+    } on ArgumentError {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
 
   /// [original] with the text of [edit], still at its own place and time.
   factory SearchedEvent.edited(Event original, Event edit) {
