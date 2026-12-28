@@ -8,14 +8,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Offers to sign in to rhysfuller.com, for a game that needs it.
+/// Offers to sign in to rhysfuller.com, for what needs it.
 class SiteSignInPrompt extends StatefulWidget {
+  /// What needs it, to start a sentence.
+  final String what;
+
   /// Whether the site takes s-comm's sign-in, as [SiteSignInNeeded] says.
   final bool possible;
   final VoidCallback onSignedIn;
 
   const SiteSignInPrompt({
     super.key,
+    required this.what,
     required this.possible,
     required this.onSignedIn,
   });
@@ -69,10 +73,10 @@ class _SiteSignInPromptState extends State<SiteSignInPrompt> {
       children: [
         Text(
           widget.possible
-              ? 'Acquire needs your rhysfuller.com account. You sign in once, '
-                    'in your browser.'
-              : "rhysfuller.com can't sign s-comm in for games yet. You can "
-                    'play in your browser.',
+              ? '${widget.what} needs your rhysfuller.com account. You sign '
+                    'in once, in your browser.'
+              : "rhysfuller.com can't sign s-comm in for this yet. You can "
+                    'use your browser instead.',
           textAlign: TextAlign.center,
         ),
         if (_problem case final problem?)

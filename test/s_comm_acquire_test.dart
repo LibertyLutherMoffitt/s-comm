@@ -92,7 +92,7 @@ void main() {
     redirectUrl: Uri.parse('s-comm:/login'),
     openBrowser: (url, redirectUrl) async {
       expect(url.origin + url.path, 'https://rhysfuller.com/o/authorize/');
-      expect(url.queryParameters['scope'], 'play');
+      expect(url.queryParameters['scope'], 'play feed');
       expect(url.queryParameters['code_challenge_method'], 'S256');
       return redirectUrl.replace(
         queryParameters: {
@@ -272,7 +272,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: AcquireSheet(_link)));
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsNothing);
-    expect(find.textContaining('play in your browser'), findsOneWidget);
+    expect(find.textContaining('use your browser'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

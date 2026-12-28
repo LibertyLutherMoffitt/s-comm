@@ -25,6 +25,9 @@ String _describe(GoSecureException e) => switch (e.problem) {
   GoSecureProblem.notEnded => 'Couldn\'t go insecure, the bubble is still on',
 };
 
+/// What went wrong, for places that show it themselves.
+String describeGoSecureProblem(GoSecureException e) => _describe(e);
+
 /// Asks before sending if somebody ended the bubble while this was being
 /// written, as it may have been meant for the bubble only.
 Future<bool> confirmOutsideBubble(BuildContext context, Room room) async {

@@ -211,7 +211,11 @@ class _StartGameSheetState extends State<StartGameSheet> {
                 ),
               ),
             if (_signIn case final signIn?)
-              SiteSignInPrompt(possible: signIn.possible, onSignedIn: _start)
+              SiteSignInPrompt(
+                what: 'Acquire',
+                possible: signIn.possible,
+                onSignedIn: _start,
+              )
             else
               ListenableBuilder(
                 listenable: Listenable.merge([_name, _opponents]),
