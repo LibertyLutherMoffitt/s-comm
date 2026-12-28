@@ -28,6 +28,7 @@ import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/go_secure/phrases.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
@@ -226,19 +227,57 @@ class ChatController extends State<ChatPageWithRoom>
     if (threadId == null) return null;
     return timeline?.events
         .filterByVisibleInGui(threadId: threadId)
+        // s-comm: that one is shown here, but isn't in this thread.
+        .where((e) => e.eventId == threadId || GoSecure.hiddenRoot(e) == null)
         .firstOrNull
         ?.eventId;
   }
 
-  void enterThread(EventId eventId) => setState(() {
-    activeThreadId = eventId;
-    selectedEvents.clear();
-  });
+  void enterThread(EventId eventId) => sCommSetThread(eventId);
 
-  void closeThread() => setState(() {
-    activeThreadId = null;
-    selectedEvents.clear();
-  });
+  // s-comm: a secure thread goes back to the one it was started in.
+  void closeThread() {
+    final threadId = activeThreadId;
+    final parent = threadId == null
+        ? null
+        : GoSecure.of(room.client).parentOf(threadId);
+    sCommSetThread(parent == null ? null : EventId(parent));
+  }
+
+  /// s-comm: opens a thread, or the main timeline. A secure thread keeps its
+  /// own draft, so its text can't end up in the open. With [takeText], what's
+  /// in the composer goes along.
+  void sCommSetThread(EventId? threadId, {bool takeText = false}) {
+    if (threadId == activeThreadId) return;
+    final root = timeline?.events.firstWhereOrNull(
+      (e) => e.eventId == threadId,
+    );
+    if (root != null) GoSecure.of(room.client).learn(root);
+    final before = goSecureDraftKey(room, activeThreadId);
+    final after = goSecureDraftKey(room, threadId);
+    if (before != after) {
+      if (editEvent != null) cancelReplyEventAction();
+      _storeInputTimeoutTimer?.cancel();
+      _shortcodeTimer?.cancel();
+      final prefs = Matrix.of(context).store;
+      final text = sendController.text;
+      prefs.setString(before, takeText ? '' : text);
+      if (!takeText) {
+        final draft = prefs.getString(after) ?? '';
+        sendController.text = draft;
+        _inputTextIsEmpty = draft.isEmpty;
+      }
+    }
+    setState(() {
+      if (before != after) replyEvent = null;
+      activeThreadId = threadId;
+      selectedEvents.clear();
+    });
+  }
+
+  /// s-comm: while "Go secure" is on its way, the thread it starts. What's
+  /// sent until then goes there too.
+  Future<EventId?>? _goingSecure;
 
   Future<void> recreateChat() async {
     final room = this.room;
@@ -385,26 +424,19 @@ class ChatController extends State<ChatPageWithRoom>
     }
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
-    // s-comm: files aren't sealed anyway, but text may be meant for a bubble.
-    if (shareItems.any((item) => item is! FileShareItem) &&
-        (!await confirmOutsideBubble(context, room) || !mounted)) {
-      return;
-    }
     for (final item in shareItems) {
       if (item is FileShareItem) continue;
-      // s-comm: through Go Secure, which seals text if a bubble is on.
-      final goSecure = GoSecure.of(room.client);
       if (item is TextShareItem) {
-        // Links shared from other apps get a preview too.
+        // s-comm: links shared from other apps get a preview too.
         sendOrExplain(
           context,
           () => SCommLinkPreviews.send(
             room,
             item.value,
-            withPreviews:
-                !item.value.startsWith('/') && !goSecureKeepsDraft(room),
-            deliver: (previews) =>
-                goSecure.sendText(room, item.value, linkPreviews: previews),
+            withPreviews: !item.value.startsWith('/'),
+            deliver: (previews) => GoSecure.of(
+              room.client,
+            ).sendText(room, item.value, linkPreviews: previews),
           ),
         );
       }
@@ -413,10 +445,7 @@ class ChatController extends State<ChatPageWithRoom>
         sendOrExplain(context, () => item.article.send(room));
       }
       if (item is ContentShareItem) {
-        sendOrExplain(
-          context,
-          () => goSecure.sendForwarded(room, item.value.copy()),
-        );
+        room.sendEvent(item.value.copy());
       }
     }
     final files = shareItems
@@ -829,7 +858,10 @@ class ChatController extends State<ChatPageWithRoom>
     timeline = null;
     // s-comm: don't lose what was typed just before leaving the room.
     if (_storeInputTimeoutTimer?.isActive == true) {
-      AppSettings.store.setString('draft_$roomId', sendController.text);
+      AppSettings.store.setString(
+        goSecureDraftKey(room, activeThreadId),
+        sendController.text,
+      );
     }
     _storeInputTimeoutTimer?.cancel();
     _shortcodeTimer?.cancel();
@@ -880,10 +912,15 @@ class ChatController extends State<ChatPageWithRoom>
     if (!mounted || !proceed) return;
     if (sendController.text.trim().isEmpty) return;
     // s-comm: somebody may have gone insecure while this was being typed.
-    if (!await confirmOutsideBubble(context, room) || !mounted) return;
+    final confirmed = await confirmOutsideBubble(
+      context,
+      room,
+      thread: activeThreadId,
+    );
+    if (!mounted || !confirmed) return;
     _storeInputTimeoutTimer?.cancel();
     final prefs = Matrix.of(context).store;
-    final draftKey = 'draft_$roomId';
+    final draftKey = goSecureDraftKey(room, activeThreadId);
     prefs.remove(draftKey);
 
     // s-comm: expand :shortcodes: that typing hasn't paused on yet.
@@ -945,8 +982,14 @@ class ChatController extends State<ChatPageWithRoom>
     final sentEditedFrom = sentEdit == null
         ? null
         : goSecureEditedFrom(sentEdit, timeline);
-    final threadId = activeThreadId;
+    // It's a different one once "Go secure" before it has started one.
+    final openThreadId = activeThreadId;
+    var threadId = openThreadId;
     final threadLastId = threadId == null ? null : threadLastEventId;
+    final starts = sentEdit == null && GoSecurePhrases.parseStart(text) != null;
+    final goingSecure = _goingSecure;
+    final started = Completer<EventId?>();
+    if (starts) _goingSecure = started.future;
     if (sentEdit == null) _sendingCount++;
     // ignore: unawaited_futures
     sendOrExplain(
@@ -958,23 +1001,42 @@ class ChatController extends State<ChatPageWithRoom>
             sentEdit == null &&
             parseCommands &&
             !text.startsWith('/') &&
-            !goSecureKeepsDraft(sentRoom),
-        deliver: (previews) => GoSecure.of(sentRoom.client).sendText(
-          sentRoom,
-          text,
-          inReplyTo: sentReply,
-          editEventId: sentEdit?.eventId,
-          editedFrom: sentEditedFrom,
-          parseCommands: parseCommands,
-          threadRootEventId: threadId,
-          threadLastEventId: previews.isEmpty ? null : threadLastId,
-          linkPreviews: previews,
-        ),
+            goingSecure == null &&
+            !goSecureKeepsDraft(sentRoom, thread: threadId),
+        deliver: (previews) async {
+          final secured = await goingSecure;
+          if (goingSecure != null && secured == null) {
+            throw const GoSecureException(GoSecureProblem.notStarted);
+          }
+          threadId = secured ?? threadId;
+          final eventId = await GoSecure.of(sentRoom.client).sendText(
+            sentRoom,
+            text,
+            inReplyTo: secured == null ? sentReply : null,
+            editEventId: sentEdit?.eventId,
+            editedFrom: sentEditedFrom,
+            parseCommands: parseCommands,
+            threadRootEventId: threadId,
+            threadLastEventId: previews.isEmpty ? null : threadLastId,
+            linkPreviews: previews,
+          );
+          if (starts) {
+            started.complete(eventId == null ? null : EventId(eventId));
+            if (mounted && eventId != null && activeThreadId == openThreadId) {
+              sCommSetThread(EventId(eventId), takeText: true);
+            }
+          } else if (mounted) {
+            sCommLeaveIfEnded(text, threadId);
+          }
+        },
       ),
       onRefused: () {
-        if (!mounted) {
+        // Not in the composer if that is somewhere else by now.
+        if (!mounted || activeThreadId != threadId) {
           // An edit would come back as a new message.
-          if (sentEdit == null) goSecureKeepAsDraft(sentRoom, text);
+          if (sentEdit == null) {
+            goSecureKeepAsDraft(sentRoom, text, thread: threadId);
+          }
           return;
         }
         if (sendController.text.isNotEmpty) return;
@@ -987,6 +1049,8 @@ class ChatController extends State<ChatPageWithRoom>
         onDraftEdited(text);
       },
     ).whenComplete(() {
+      if (!started.isCompleted) started.complete(null);
+      if (_goingSecure == started.future) _goingSecure = null;
       if (sentEdit == null) _sendingCount--;
     });
     sendController.value = TextEditingValue(
@@ -1005,6 +1069,15 @@ class ChatController extends State<ChatPageWithRoom>
     if (sentEdit == null) sCommScrollToNewest();
   }
 
+  /// s-comm: out of a secure thread once "Go insecure" has ended it.
+  void sCommLeaveIfEnded(String text, String? threadId) {
+    if (GoSecurePhrases.isEnd(text) &&
+        activeThreadId == threadId &&
+        GoSecure.of(room.client).noKeyFor(room.id, threadId)) {
+      closeThread();
+    }
+  }
+
   /// s-comm: scrolls all the way down, if not there already.
   void sCommScrollToNewest() {
     if (!mounted) return;
@@ -1020,8 +1093,11 @@ class ChatController extends State<ChatPageWithRoom>
     if (editEvent != null || sendController.text.trim().isEmpty) return;
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
-    if (!await goSecureReady(context, room) || !mounted) return;
-    final bubble = await GoSecure.of(room.client).readersIn(room.id);
+    final ready = await goSecureReady(context, room, thread: activeThreadId);
+    if (!mounted || !ready) return;
+    final bubble = await GoSecure.of(
+      room.client,
+    ).readersIn(room.id, activeThreadId);
     if (!mounted) return;
     _shortcodeTimer?.cancel();
     final expanded = SCommShortcodes.expand(sendController.value, room);
@@ -1038,7 +1114,7 @@ class ChatController extends State<ChatPageWithRoom>
     );
     if (!mounted || !scheduled) return;
     _storeInputTimeoutTimer?.cancel();
-    Matrix.of(context).store.remove('draft_$roomId');
+    Matrix.of(context).store.remove(goSecureDraftKey(room, activeThreadId));
     if (currentlyTyping) {
       typingCoolDown?.cancel();
       currentlyTyping = false;
@@ -1549,7 +1625,10 @@ class ChatController extends State<ChatPageWithRoom>
     final threadRootId =
         foundEvent?.relationshipType == RelationshipTypes.thread
         ? foundEvent?.relationshipEventId
-        : null;
+        // s-comm: or the one a secure thread was started in.
+        : foundEvent == null
+        ? null
+        : GoSecure.hiddenRoot(foundEvent);
     if (activeThreadId == null && threadRootId != null) {
       return scrollToEventId(threadRootId, highlightEvent: highlightEvent);
     }
@@ -1908,8 +1987,12 @@ class ChatController extends State<ChatPageWithRoom>
     SCommLinkPreviews.prefetch(
       room,
       text,
-      allowed: () =>
-          !goSecureKeepsDraft(room, editEvent: editEvent, timeline: timeline),
+      allowed: () => !goSecureKeepsDraft(
+        room,
+        thread: activeThreadId,
+        editEvent: editEvent,
+        timeline: timeline,
+      ),
     );
     // s-comm: finished :shortcodes: turn into emoji once typing pauses.
     _shortcodeTimer?.cancel();
@@ -1967,7 +2050,7 @@ class ChatController extends State<ChatPageWithRoom>
     _storeInputTimeoutTimer?.cancel();
     _storeInputTimeoutTimer = Timer(_storeInputTimeout, () async {
       final prefs = Matrix.of(context).store;
-      await prefs.setString('draft_$roomId', text);
+      await prefs.setString(goSecureDraftKey(room, activeThreadId), text);
     });
   }
 

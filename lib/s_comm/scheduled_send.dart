@@ -489,6 +489,7 @@ abstract class SCommScheduledSend {
       emote: command == 'me',
       inReplyTo: inReplyTo,
       onlyFor: message.bubble,
+      thread: threadRoot,
     );
     if (sealed != null) {
       final eventId = await room.sendEvent(

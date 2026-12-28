@@ -198,7 +198,7 @@ class FeedArticle {
   /// a title isn't Markdown and shouldn't mention anyone. Sealed, without a
   /// preview, if a Go Secure bubble is on.
   Future<void> send(Room room, {EventId? threadRootEventId}) async {
-    final previews = goSecureKeepsDraft(room)
+    final previews = goSecureKeepsDraft(room, thread: threadRootEventId)
         ? null
         : await SCommLinkPreviews.previewsFor(room, '$link');
     // Go Secure messages are always Markdown. The SDK escapes < and > itself.
@@ -206,9 +206,12 @@ class FeedArticle {
       RegExp(r'[!-%\x27-/:;=?@\[-`{-~]'),
       (m) => '\\${m[0]}',
     );
-    final sealed = await GoSecure.of(
-      room.client,
-    ).seal(room, '[$literal]($link)', mentions: false);
+    final sealed = await GoSecure.of(room.client).seal(
+      room,
+      '[$literal]($link)',
+      mentions: false,
+      thread: threadRootEventId,
+    );
     if (sealed != null) {
       await room.sendEvent(sealed, threadRootEventId: threadRootEventId);
       return;

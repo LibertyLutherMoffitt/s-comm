@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:fluffychat/s_comm/go_secure/glyphs.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/rotors.dart';
+import 'package:fluffychat/s_comm/go_secure/session.dart';
 import 'package:fluffychat/s_comm/go_secure/style.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,8 +17,9 @@ import 'package:matrix/matrix.dart';
 /// run and lock onto the key's three letters, or the key goes up in flames.
 class GoSecureCeremony extends StatefulWidget {
   final Room room;
+  final String? thread;
 
-  const GoSecureCeremony({super.key, required this.room});
+  const GoSecureCeremony({super.key, required this.room, this.thread});
 
   @override
   State<GoSecureCeremony> createState() => _GoSecureCeremonyState();
@@ -25,6 +27,9 @@ class GoSecureCeremony extends StatefulWidget {
 
 class _GoSecureCeremonyState extends State<GoSecureCeremony>
     with SingleTickerProviderStateMixin {
+  /// The bubbles that had theirs, as a thread can be opened again.
+  static final _shown = <String>{};
+
   late final _controller = AnimationController(vsync: this)
     ..addStatusListener((status) {
       if (status.isCompleted) setState(() => _letters = null);
@@ -46,33 +51,45 @@ class _GoSecureCeremonyState extends State<GoSecureCeremony>
   @override
   void didUpdateWidget(GoSecureCeremony old) {
     super.didUpdateWidget(old);
-    if (old.room.client == widget.room.client &&
-        old.room.id == widget.room.id) {
-      return;
-    }
+    final sameRoom =
+        old.room.client == widget.room.client && old.room.id == widget.room.id;
+    if (sameRoom && old.thread == widget.thread) return;
     _goSecure.changes.removeListener(_onChange);
-    _letters = null;
-    _controller.stop();
+    // Going insecure closes the thread, but its key still burns.
+    if (!sameRoom || !_burning) {
+      _letters = null;
+      _controller.stop();
+    }
     _follow();
   }
 
   void _follow() {
     _goSecure = GoSecure.of(widget.room.client);
-    final session = _goSecure.activeIn(widget.room.id);
+    _goSecure.changes.addListener(_onChange);
+    final session = _goSecure.activeIn(widget.room.id, widget.thread);
     _sessionId = session?.id;
     _keyGroup = session?.keyGroup;
-    _goSecure.changes.addListener(_onChange);
+    if (session == null) return;
+    // Its thread opens right after it has started.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _sessionId == session.id) _play(session, null);
+    });
   }
 
   void _onChange() {
-    final session = _goSecure.activeIn(widget.room.id);
+    final session = _goSecure.activeIn(widget.room.id, widget.thread);
     if (session?.id == _sessionId) return;
     final burned = _keyGroup;
     _sessionId = session?.id;
     _keyGroup = session?.keyGroup;
-    // Not for one that was only just loaded from storage.
+    _play(session, burned);
+  }
+
+  void _play(GoSecureSession? session, String? burned) {
+    // Not for one that has been on for a while.
     if (session != null &&
-        DateTime.now().difference(session.created).inMinutes.abs() > 1) {
+        (DateTime.now().difference(session.created).inMinutes.abs() > 1 ||
+            !_shown.add(session.id))) {
       return;
     }
     HapticFeedback.mediumImpact();

@@ -601,6 +601,11 @@ class ChatView extends StatelessWidget {
                                                     room: controller.room,
                                                     composer: controller
                                                         .sendController,
+                                                    thread: activeThreadId,
+                                                    onOpen: controller
+                                                        .sCommSetThread,
+                                                    onEnded:
+                                                        controller.closeThread,
                                                   ),
                                                   ReplyDisplay(controller),
                                                   ChatInputRow(controller),
@@ -614,7 +619,10 @@ class ChatView extends StatelessWidget {
                         ),
                         // s-comm: a bubble starting or ending.
                         Positioned.fill(
-                          child: GoSecureCeremony(room: controller.room),
+                          child: GoSecureCeremony(
+                            room: controller.room,
+                            thread: activeThreadId,
+                          ),
                         ),
                         if (controller.dragging)
                           Container(

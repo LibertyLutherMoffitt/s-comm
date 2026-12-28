@@ -30,7 +30,10 @@ class StartGameSheet extends StatefulWidget {
     EventId? threadRootEventId,
   }) async {
     if (!await showTrustUserInRoomDialog(context, room)) return;
-    if (!context.mounted || !await goSecureReady(context, room)) return;
+    if (!context.mounted ||
+        !await goSecureReady(context, room, thread: threadRootEventId)) {
+      return;
+    }
     if (!context.mounted) return;
     final name = GameNameField.suggest(room.client);
     final link = await showAdaptiveBottomSheet<GameLink>(
@@ -48,7 +51,11 @@ class StartGameSheet extends StatefulWidget {
       try {
         return await send();
       } on GoSecureException {
-        return goSecureKeepAsDraft(room, link.page.toString());
+        return goSecureKeepAsDraft(
+          room,
+          link.page.toString(),
+          thread: threadRootEventId,
+        );
       }
     }
     // ignore: unawaited_futures

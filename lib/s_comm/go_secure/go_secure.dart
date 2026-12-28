@@ -26,6 +26,10 @@ const _keyEventType = 'top.ws42.scomm.go_secure.key';
 const _joinedEventType = 'top.ws42.scomm.go_secure.joined';
 const _endEventType = 'top.ws42.scomm.go_secure.end';
 
+/// Which thread a bubble is for. The announcement says so too, but a server
+/// could make that up in rooms without encryption.
+const _threadEventType = 'top.ws42.scomm.go_secure.thread';
+
 /// Why a message wasn't sent. Nothing leaves the device in the clear when
 /// one of these is thrown.
 enum GoSecureProblem {
@@ -41,6 +45,9 @@ enum GoSecureProblem {
 
   /// The bubble is on, but this device has lost its key.
   keyLost,
+
+  /// The announcement, whose thread the bubble is for, didn't get sent.
+  notStarted,
 
   /// "Go insecure" didn't reach the server, so the bubble is still on.
   notEnded,
@@ -67,8 +74,13 @@ class GoSecureException implements Exception {
 /// Go Secure for one account: hands out keys, keeps them, seals and opens
 /// messages, and burns the keys when a bubble ends.
 ///
+/// "Go secure" starts a thread, and only that is secure. In a thread it starts
+/// another one off that. Matrix has no threads in threads, so the new one's
+/// root is a message in the main timeline that names its [parentOf], and
+/// s-comm shows it in that thread instead ([hiddenRoot]).
+///
 /// The keys are stored in the same encrypted database as the account's
-/// Matrix keys. Which rooms have a bubble on is also noted outside of it, so
+/// Matrix keys. Which threads have a bubble on is also noted outside of it, so
 /// that losing a key blocks sending instead of quietly sending in the clear.
 class GoSecure {
   static final Expando<GoSecure> _instances = Expando();
@@ -76,7 +88,7 @@ class GoSecure {
   final Client _client;
   final _lock = Lock();
   List<GoSecureSession> _sessions = [];
-  Set<String> _roomsOn = {};
+  Set<String> _on = {};
   Set<String> _endedByOthers = {};
 
   /// Bubbles this device is ending right now, whose end comes back from the
@@ -84,7 +96,14 @@ class GoSecure {
   final _ending = <String>{};
 
   /// When bubbles were announced whose key hasn't arrived yet.
-  final _announced = <(String, String), DateTime>{};
+  final _announced = <(String, String), (DateTime, String)>{};
+
+  /// Roots of secure threads seen since the app started, whether or not this
+  /// device has their key, with the thread each was started in.
+  final _roots = <String, String?>{};
+
+  /// Threads without a key here that somebody wants to write in anyway.
+  final _acknowledged = <String>{};
 
   /// Goes up whenever a bubble starts, ends or changes.
   final ValueNotifier<int> changes = ValueNotifier(0);
@@ -116,44 +135,125 @@ class GoSecure {
 
   // Reading
 
-  /// The bubble that what is typed in the room goes into.
-  GoSecureSession? activeIn(String roomId) =>
-      _sessions.where((s) => s.roomId == roomId && s.active).firstOrNull;
+  /// The bubble that what is typed in [thread] goes into.
+  GoSecureSession? activeIn(String roomId, String? thread) => thread == null
+      ? null
+      : _sessions
+            .where((s) => s.roomId == roomId && s.thread == thread)
+            .firstOrNull;
 
-  /// A bubble somebody else started that includes this account, but would
-  /// let more people read along than the current one.
-  GoSecureSession? offeredIn(String roomId) {
-    final current = activeIn(roomId);
-    return _sessions
-        .where(
-          (s) =>
-              s.roomId == roomId &&
-              !s.active &&
-              (current == null || s.started.isAfter(current.started)),
-        )
-        .lastOrNull;
+  /// The newest secure thread in the room that hasn't been open here yet.
+  GoSecureSession? unopenedIn(String roomId) => _sessions
+      .where((s) => s.roomId == roomId && s.thread != null && !s.opened)
+      .lastOrNull;
+
+  Future<void> markOpened(String roomId, String thread) async {
+    if (activeIn(roomId, thread)?.opened ?? true) return;
+    await _change(() {
+      _sessions = [
+        for (final s in _sessions)
+          s.roomId == roomId && s.thread == thread
+              ? s.copyWith(opened: true)
+              : s,
+      ];
+    });
   }
 
+  /// The thread that the one off [root] was started in.
+  String? parentOf(String root) =>
+      _roots[root] ??
+      _sessions.where((s) => s.thread == root).firstOrNull?.parent;
+
+  static Map<String, Object?>? _infoOf(Event event) =>
+      event.type == EventTypes.Message
+      ? event.content.tryGetMap<String, Object?>(goSecureContentKey)
+      : null;
+
+  /// Whether [event] starts a secure thread.
+  static bool startsThread(Event event) {
+    final info = _infoOf(event);
+    return info?.tryGet<String>('start') != null &&
+        info!['thread'] == true &&
+        event.relationshipType == null;
+  }
+
+  /// The thread that [event], the root of a secure one, is shown in instead of
+  /// the main timeline. Null for everything else.
+  static String? hiddenRoot(Event event) {
+    final parent = _infoOf(event)?.tryGet<String>('parent');
+    return parent != null &&
+            parent.startsWith(r'$') &&
+            parent != event.eventId &&
+            startsThread(event)
+        ? parent
+        : null;
+  }
+
+  /// Notes the root of a secure thread that's on screen. It may have arrived
+  /// in a part of the history that no sync handed over.
+  void learn(Event event) {
+    if (!startsThread(event) || !event.status.isSynced) return;
+    _roots[event.eventId] = hiddenRoot(event);
+    final id = _infoOf(event)!.tryGet<String>('start')!;
+    if (_sessions.any(
+      (s) => s.id == id && s.thread == null && s.startedBy == event.senderId,
+    )) {
+      _onAnnounced(event, id).catchError(_logError);
+    }
+  }
+
+  /// Whether [thread] was started as a secure one but isn't for this device:
+  /// its key is burned, or never came.
+  bool noKeyFor(String roomId, String? thread) =>
+      thread != null &&
+      _roots.containsKey(thread) &&
+      activeIn(roomId, thread) == null;
+
+  /// Whether writing in [thread], see [noKeyFor], has to be confirmed first.
+  bool asksFirst(String roomId, String? thread) =>
+      noKeyFor(roomId, thread) && !_acknowledged.contains(thread);
+
+  /// Whether the room has any secure thread, open to this device or not.
+  bool hasThreads(String roomId) =>
+      {..._on, ..._endedByOthers}.any((scope) => scope.startsWith('$roomId '));
+
+  /// Whether [thread] is, or was, a secure one. What's written in it is then
+  /// kept apart from the draft of the chat.
+  bool isSecureThread(String roomId, String thread) =>
+      _roots.containsKey(thread) ||
+      _on.contains(_scope(roomId, thread)) ||
+      _endedByOthers.contains(_scope(roomId, thread)) ||
+      activeIn(roomId, thread) != null;
+
+  /// What [_on] and [_endedByOthers] hold.
+  static String _scope(String roomId, String thread) => '$roomId $thread';
+
   /// Whether the bubble is on but the key is gone from this device.
-  bool keyLostIn(String roomId) =>
-      _roomsOn.contains(roomId) && activeIn(roomId) == null;
+  bool keyLostIn(String roomId, String? thread) =>
+      thread != null &&
+      _on.contains(_scope(roomId, thread)) &&
+      activeIn(roomId, thread) == null;
 
   /// Whether the bubble was ended by somebody else, or from another device,
   /// so what's in the composer may have been meant for the bubble only.
-  /// Nothing is sent until [acknowledgeEnd] or a new bubble.
-  bool endedByOther(String roomId) => _endedByOthers.contains(roomId);
+  /// Nothing is sent until [acknowledgeEnd].
+  bool endedByOther(String roomId, String? thread) =>
+      thread != null && _endedByOthers.contains(_scope(roomId, thread));
 
-  /// Whether what is being written in the room may be meant for a bubble only:
-  /// one is on, with or without its key, or was ended by somebody else and
-  /// that hasn't been confirmed. Until it's sent, such text mustn't leave the
-  /// device in any other way either, such as for a translation.
-  bool keepsDraft(String roomId) =>
-      _roomsOn.contains(roomId) ||
-      activeIn(roomId) != null ||
-      endedByOther(roomId);
+  /// Whether what is being written may be meant for a bubble only: one is on,
+  /// with or without its key, or was ended by somebody else and that hasn't
+  /// been confirmed. Until it's sent, such text mustn't leave the device in
+  /// any other way either, such as for a translation.
+  bool keepsDraft(String roomId, String? thread) =>
+      activeIn(roomId, thread) != null ||
+      keyLostIn(roomId, thread) ||
+      endedByOther(roomId, thread) ||
+      asksFirst(roomId, thread);
 
-  Future<void> acknowledgeEnd(String roomId) =>
-      _change(() => _endedByOthers.remove(roomId));
+  Future<void> acknowledgeEnd(String roomId, String thread) async {
+    _acknowledged.add(thread);
+    await _change(() => _endedByOthers.remove(_scope(roomId, thread)));
+  }
 
   static bool isSignal(Event event) =>
       !event.redacted &&
@@ -192,7 +292,8 @@ class GoSecure {
 
   /// Sends what somebody typed, and is the only way typed text may leave
   /// s-comm: in the clear without a bubble, sealed with one, and starting or
-  /// ending one if that's what it says.
+  /// ending one if that's what it says. Starting one returns the root of its
+  /// thread.
   ///
   /// An edit also needs [editedFrom], the message with the content that was
   /// edited. If that's sealed, the edit is sealed with the same key.
@@ -217,7 +318,10 @@ class GoSecure {
     await reload();
 
     if (editEventId == null) {
-      if (GoSecurePhrases.isEnd(text) && _roomsOn.contains(room.id)) {
+      if (GoSecurePhrases.isEnd(text) &&
+          (threadRootEventId == null
+              ? _sessions.any((s) => s.roomId == room.id) || hasThreads(room.id)
+              : _on.contains(_scope(room.id, threadRootEventId)))) {
         return _end(room, text, threadRootEventId: threadRootEventId);
       }
       final mentions = GoSecurePhrases.parseStart(text);
@@ -238,7 +342,7 @@ class GoSecure {
         throw const GoSecureException(GoSecureProblem.editBurned);
       }
     } else {
-      session = _sessionForText(room.id);
+      session = _sessionForText(room.id, threadRootEventId);
     }
     if (session == null && linkPreviews.isNotEmpty) {
       return SCommLinkPreviews.sendText(
@@ -292,14 +396,14 @@ class GoSecure {
     );
   }
 
-  /// Who will be able to read what is sent to the room now, or null if that's
-  /// everybody in it. Fails if nothing can be sent.
-  Future<Set<String>?> readersIn(String roomId) async {
+  /// Who will be able to read what is sent now, or null if that's everybody in
+  /// the room. Fails if nothing can be sent.
+  Future<Set<String>?> readersIn(String roomId, String? thread) async {
     await reload();
-    return _sessionForText(roomId)?.members;
+    return _sessionForText(roomId, thread)?.members;
   }
 
-  /// The content of a message with [text] for the bubble in the room, for
+  /// The content of a message with [text] for the bubble in [thread], for
   /// whatever can't go through [sendText]. Null if there's none, and it may
   /// go out in the clear.
   ///
@@ -312,9 +416,10 @@ class GoSecure {
     Event? inReplyTo,
     bool mentions = true,
     Set<String>? onlyFor,
+    required String? thread,
   }) async {
     await reload();
-    final session = _sessionForText(room.id);
+    final session = _sessionForText(room.id, thread);
     if (onlyFor != null &&
         (session == null || !onlyFor.containsAll(session.members))) {
       throw const GoSecureException(GoSecureProblem.bubbleEnded);
@@ -332,40 +437,15 @@ class GoSecure {
 
   /// The bubble that new text goes into, or null if it may go out in the
   /// clear.
-  GoSecureSession? _sessionForText(String roomId) {
-    if (keyLostIn(roomId)) {
+  GoSecureSession? _sessionForText(String roomId, String? thread) {
+    if (keyLostIn(roomId, thread)) {
       throw const GoSecureException(GoSecureProblem.keyLost);
     }
-    final session = activeIn(roomId);
-    if (session == null && endedByOther(roomId)) {
+    final session = activeIn(roomId, thread);
+    if (session == null && endedByOther(roomId, thread)) {
       throw const GoSecureException(GoSecureProblem.bubbleEnded);
     }
     return session;
-  }
-
-  /// Sends a forwarded message. Text is sealed if there's a bubble; files
-  /// aren't, as everywhere in Go Secure.
-  Future<String?> sendForwarded(Room room, Map<String, dynamic> content) async {
-    final isText = const {
-      MessageTypes.Text,
-      MessageTypes.Notice,
-      MessageTypes.Emote,
-    }.contains(content['msgtype']);
-    if (isText) {
-      await reload();
-      final session = _sessionForText(room.id);
-      if (session != null) {
-        return room.sendEvent(
-          sealContent(
-            session,
-            room,
-            content.tryGet<String>('body') ?? '',
-            emote: content['msgtype'] == MessageTypes.Emote,
-          ),
-        );
-      }
-    }
-    return room.sendEvent(content);
   }
 
   @visibleForTesting
@@ -445,11 +525,16 @@ class GoSecure {
     final inRoom = room.getParticipants([Membership.join]).map((u) => u.id);
     final others = <String>{};
     if (mentions.isEmpty) {
+      final around = activeIn(room.id, threadRootEventId);
       final partner = room.directChatMatrixID;
-      if (partner == null) {
+      if (around != null) {
+        // In a secure thread: the same people again, if they're still here.
+        others.addAll(around.members.where(inRoom.contains));
+      } else if (partner != null) {
+        others.add(partner);
+      } else {
         throw const GoSecureException(GoSecureProblem.nobodyMentioned);
       }
-      others.add(partner);
     }
     for (final mention in mentions) {
       final userId = _resolve(room, mention);
@@ -484,116 +569,169 @@ class GoSecure {
       startedBy: self,
       created: DateTime.now(),
       joined: {self},
-      active: true,
+      parent: threadRootEventId,
     );
     // Keys first: once everyone sees the announcement, they can take part.
     await _sendToMembers(session, _keyEventType, session.toKeyContent());
-    await _change(() => _activate(session));
+    await _change(() => _sessions = [..._sessions, session]);
 
-    final content = _announcement(room, text, {'start': session.id});
-    return room.sendEvent(content, threadRootEventId: threadRootEventId);
+    EventId? root;
+    try {
+      // Servers refuse threads off a message that is in a thread itself.
+      root = await room.sendEvent(
+        _announcement(room, text, {
+          'start': session.id,
+          'thread': true,
+          'parent': ?threadRootEventId,
+        }),
+        displayPendingEvent: false,
+      );
+    } catch (e, s) {
+      Logs().w('[Go Secure] Unable to announce the bubble', e, s);
+    }
+    // The bubble stays: if only the answer got lost, it's bound to its thread
+    // once the announcement comes back.
+    if (root == null) throw const GoSecureException(GoSecureProblem.notStarted);
+    final thread = root;
+    _roots[thread] = threadRootEventId;
+    await _change(() => _bind(session.id, thread));
+    try {
+      await _sendToMembers(session, _threadEventType, {
+        'session_id': session.id,
+        'thread_id': thread,
+      });
+    } catch (e, s) {
+      Logs().w('[Go Secure] Unable to send the thread to devices', e, s);
+    }
+    return root;
   }
 
-  /// Takes part in a bubble from [offeredIn].
-  Future<void> accept(GoSecureSession session) =>
-      _change(() => _activate(session.copyWith(active: true)));
-
-  void _activate(GoSecureSession session) {
-    // Older bubbles in the room keep their keys until one of their members
-    // says "Go insecure", so their messages stay readable.
+  /// Puts a bubble in the thread off [thread], from when on it can be used.
+  void _bind(String sessionId, String thread) {
+    final before = _sessions.where((s) => s.id == sessionId).firstOrNull;
+    if (before == null || before.thread == thread) return;
+    final wrong = before.thread;
+    if (wrong != null) _on.remove(_scope(before.roomId, wrong));
+    _on.add(_scope(before.roomId, thread));
     _sessions = [
       for (final s in _sessions)
-        if (s.id != session.id)
-          s.roomId == session.roomId ? s.copyWith(active: false) : s,
-      session,
+        s.id == sessionId ? s.copyWith(thread: thread) : s,
     ];
-    _roomsOn.add(session.roomId);
-    _endedByOthers.remove(session.roomId);
   }
 
   // Ending
 
+  /// In a thread, ends its bubble. In the main timeline, ends every bubble in
+  /// the room. Either way the ones started inside end too.
   Future<String?> _end(
     Room room,
     String text, {
     EventId? threadRootEventId,
   }) async {
-    final session = activeIn(room.id);
-    if (session == null) {
-      // The key is lost: this device can only stop waiting for it.
-      final eventId = await room.sendEvent(
-        _announcement(room, text, {'end': ''}),
-        threadRootEventId: threadRootEventId,
-      );
-      await _change(() => _roomsOn.remove(room.id));
-      return eventId;
-    }
+    final self = _client.userID!.toString();
+    final named = activeIn(room.id, threadRootEventId);
+    final ending = _sessions
+        .where(
+          (s) => _ends(
+            s,
+            room.id,
+            by: self,
+            named: named,
+            at: named == null ? DateTime(9999) : null,
+            thread: threadRootEventId,
+          ),
+        )
+        .toList();
+    // Without one, the key is lost: this device can only stop waiting for it.
     // Without the message, others would go on in a bubble that this device
     // has left.
-    _ending.add(session.id);
-    final String? eventId;
+    final ids = {for (final s in ending) s.id};
+    _ending.addAll(ids);
+    final EventId? eventId;
     try {
       eventId = await room.sendEvent(
-        _announcement(room, text, {'end': session.id}),
+        // Without a name it ends all that began before it.
+        _announcement(room, text, {'end': named?.id ?? ''}),
         threadRootEventId: threadRootEventId,
       );
+      if (eventId == null) throw StateError('Not sent');
     } catch (e, s) {
       Logs().w('[Go Secure] Unable to end the bubble', e, s);
-      _ending.remove(session.id);
+      _ending.removeAll(ids);
       throw const GoSecureException(GoSecureProblem.notEnded);
     }
-    if (eventId == null) {
-      _ending.remove(session.id);
-      throw const GoSecureException(GoSecureProblem.notEnded);
+    for (final session in ending) {
+      try {
+        // For devices that miss the message in the room, for example because
+        // they were offline for long.
+        await _sendToMembers(session, _endEventType, {
+          'room_id': room.id,
+          'session_id': session.id,
+        });
+      } catch (e, s) {
+        Logs().w('[Go Secure] Unable to send the end to devices', e, s);
+      }
     }
-    try {
-      // For devices that miss the message in the room, for example because
-      // they were offline for long.
-      await _sendToMembers(session, _endEventType, {
-        'room_id': room.id,
-        'session_id': session.id,
-      });
-    } catch (e, s) {
-      Logs().w('[Go Secure] Unable to send the end to devices', e, s);
-    }
-    await _burn(room.id, by: _client.userID!, sessionId: session.id);
-    _ending.remove(session.id);
+    await _burn((s) => ids.contains(s.id));
+    await _change(
+      () => threadRootEventId == null
+          ? _on.removeWhere((scope) => scope.startsWith('${room.id} '))
+          : _on.remove(_scope(room.id, threadRootEventId)),
+    );
+    _ending.removeAll(ids);
     return eventId;
   }
 
-  /// Deletes the keys of [sessionId] and of every older bubble in the room
-  /// that [by] is in. Only members can end a bubble.
-  Future<void> _burn(
+  /// Whether [s] ends when [by] says so. Only members can end a bubble.
+  ///
+  /// With [named], that's the one, with those started in its thread. Otherwise
+  /// what began before [at]: the bubble of the [thread] it was said in and
+  /// those inside, or all of them.
+  bool _ends(
+    GoSecureSession s,
     String roomId, {
     required String by,
-    String? sessionId,
+    GoSecureSession? named,
     DateTime? at,
-  }) async {
-    final named = _sessions
-        .where(
-          (s) =>
-              s.id == sessionId && s.roomId == roomId && s.members.contains(by),
-        )
-        .firstOrNull;
-    final until = named?.started ?? at;
-    if (until == null) return;
-    bool ends(GoSecureSession s) =>
-        s.roomId == roomId &&
-        s.members.contains(by) &&
-        !s.started.isAfter(until);
+    String? thread,
+  }) {
+    if (s.roomId != roomId || !s.members.contains(by)) return false;
+    if (named != null) return s.id == named.id || _isInside(s, named.thread);
+    if (at == null || s.started.isAfter(at)) return false;
+    return thread == null || s.thread == thread || _isInside(s, thread);
+  }
+
+  /// Whether [s] was started in [thread], or in one off that, and so on.
+  bool _isInside(GoSecureSession s, String? thread) {
+    if (thread == null) return false;
+    final seen = <String>{};
+    var parent = s.parent;
+    while (parent != null && seen.add(parent)) {
+      if (parent == thread) return true;
+      parent = parentOf(parent);
+    }
+    return false;
+  }
+
+  /// Deletes the keys of the bubbles that [ends] picks.
+  Future<void> _burn(bool Function(GoSecureSession) ends) async {
     if (!_sessions.any(ends)) return;
     await _change(() {
-      final wasActive = _sessions.any((s) => ends(s) && s.active);
-      for (final s in _sessions.where(ends)) {
+      final burning = _sessions.where(ends).toList();
+      _sessions = _sessions.where((s) => !burning.contains(s)).toList();
+      for (final s in burning) {
         s.key.fillRange(0, s.key.length, 0);
-      }
-      _sessions = _sessions.where((s) => !ends(s)).toList();
-      if (wasActive) {
-        _roomsOn.remove(roomId);
-        if (!_ending.contains(sessionId)) _endedByOthers.add(roomId);
+        final thread = s.thread;
+        if (thread == null) continue;
+        final scope = _scope(s.roomId, thread);
+        _on.remove(scope);
+        if (!_ending.contains(s.id)) _endedByOthers.add(scope);
       }
     });
   }
+
+  GoSecureSession? _byId(String roomId, String? id) =>
+      _sessions.where((s) => s.id == id && s.roomId == roomId).firstOrNull;
 
   // Receiving
 
@@ -602,6 +740,7 @@ class GoSecure {
       _keyEventType,
       _joinedEventType,
       _endEventType,
+      _threadEventType,
     }.contains(event.type)) {
       return;
     }
@@ -625,11 +764,19 @@ class GoSecure {
         });
       case _endEventType:
         await reload();
-        await _burn(
-          event.content.tryGet<String>('room_id') ?? '',
-          by: sender,
-          sessionId: event.content.tryGet<String>('session_id'),
-        );
+        final roomId = event.content.tryGet<String>('room_id') ?? '';
+        final named = _byId(roomId, event.content.tryGet<String>('session_id'));
+        if (named == null || !named.members.contains(sender)) return;
+        await _burn((s) => _ends(s, roomId, by: sender, named: named));
+      case _threadEventType:
+        final id = event.content.tryGet<String>('session_id');
+        final thread = event.content.tryGet<String>('thread_id');
+        if (id == null || thread == null) return;
+        await _change(() {
+          if (_sessions.any((s) => s.id == id && s.startedBy == sender)) {
+            _bind(id, thread);
+          }
+        });
     }
   }
 
@@ -667,19 +814,13 @@ class GoSecure {
     await _change(() {
       if (_sessions.any((s) => s.id == session.id)) return;
       added = true;
+      final announced = _announced.remove((sender, session.id));
       final received = session.copyWith(
         joined: {sender, self},
-        announced: _announced.remove((sender, session.id)),
+        announced: announced?.$1,
       );
-      final current = activeIn(session.roomId);
-      // Never let new people read along without asking.
-      if (sender == self ||
-          current == null ||
-          current.members.containsAll(session.members)) {
-        _activate(received.copyWith(active: true));
-      } else {
-        _sessions = [..._sessions, received];
-      }
+      _sessions = [..._sessions, received];
+      if (announced != null) _bind(session.id, announced.$2);
     });
     if (added) {
       await _sendToMembers(session, _joinedEventType, {
@@ -688,11 +829,11 @@ class GoSecure {
     }
   }
 
-  /// Notes the server's time of a bubble's announcement.
+  /// Notes the server's time of a bubble's announcement, and its thread.
   Future<void> _onAnnounced(Event event, String id) => _change(() {
     final sender = event.senderId.toString();
     if (!_sessions.any((s) => s.id == id)) {
-      _announced[(sender, id)] = event.originServerTs;
+      _announced[(sender, id)] = (event.originServerTs, event.eventId);
     }
     _sessions = [
       for (final s in _sessions)
@@ -700,6 +841,11 @@ class GoSecure {
             ? s.copyWith(announced: event.originServerTs)
             : s,
     ];
+    if (_sessions.any(
+      (s) => s.id == id && s.startedBy == sender && s.thread == null,
+    )) {
+      _bind(id, event.eventId);
+    }
   });
 
   /// Ends the bubble when a member says so, also from another client.
@@ -711,7 +857,11 @@ class GoSecure {
     }
     final info = event.content.tryGetMap<String, Object?>(goSecureContentKey);
     final started = info?.tryGet<String>('start');
-    if (started != null) return _onAnnounced(event, started);
+    if (started != null) {
+      if (!startsThread(event)) return;
+      _roots[event.eventId] = hiddenRoot(event);
+      return _onAnnounced(event, started);
+    }
     final named = info?.tryGet<String>('end');
     if (named == null && !GoSecurePhrases.isEnd(event.body)) return;
     await reload();
@@ -730,13 +880,26 @@ class GoSecure {
           );
       await reload();
     }
+    final roomId = event.room.id;
+    // An end that names a bubble ends that one only, so its echo can't end
+    // the next one. Typed elsewhere, or without the key, it has no name.
+    final unnamed = named == null || named.isEmpty;
+    final bubble = unnamed ? null : _byId(roomId, named);
+    if (!unnamed &&
+        (bubble == null || !bubble.members.contains(event.senderId))) {
+      return;
+    }
     await _burn(
-      event.room.id,
-      by: event.senderId,
-      sessionId: named,
-      // An end that names a bubble ends that one only, so its echo can't end
-      // the next one. Typed elsewhere, or without the key, it has no name.
-      at: named == null || named.isEmpty ? event.originServerTs : null,
+      (s) => _ends(
+        s,
+        roomId,
+        by: event.senderId,
+        named: bubble,
+        at: unnamed ? event.originServerTs : null,
+        thread: event.relationshipType == RelationshipTypes.thread
+            ? event.relationshipEventId
+            : null,
+      ),
     );
   }
 
@@ -745,7 +908,7 @@ class GoSecure {
   Map<String, dynamic> _announcement(
     Room room,
     String text,
-    Map<String, String> info,
+    Map<String, Object?> info,
   ) {
     final mentioned = {
       for (final match in GoSecurePhrases.mentionsIn(text))
@@ -784,15 +947,15 @@ class GoSecure {
 
   // Storage
 
-  String get _roomsOnKey =>
-      'top.ws42.scomm.go_secure.rooms.${_client.clientName}';
+  String get _threadsKey =>
+      'top.ws42.scomm.go_secure.threads.${_client.clientName}';
 
   String get _endedKey =>
-      'top.ws42.scomm.go_secure.ended.${_client.clientName}';
+      'top.ws42.scomm.go_secure.ended_threads.${_client.clientName}';
 
-  Future<void> _saveRooms() async {
+  Future<void> _saveThreads() async {
     final prefs = AppSettings.store;
-    await prefs.setStringList(_roomsOnKey, _roomsOn.toList());
+    await prefs.setStringList(_threadsKey, _on.toList());
     await prefs.setStringList(_endedKey, _endedByOthers.toList());
   }
 
@@ -802,10 +965,12 @@ class GoSecure {
   Future<void> _forget() async {
     await _lock.synchronized(() async {
       _sessions = [];
-      _roomsOn = {};
+      _on = {};
       _loaded = false;
       _endedByOthers = {};
-      await AppSettings.store.remove(_roomsOnKey);
+      _roots.clear();
+      _acknowledged.clear();
+      await AppSettings.store.remove(_threadsKey);
       await AppSettings.store.remove(_endedKey);
     });
     changes.value++;
@@ -834,7 +999,7 @@ class GoSecure {
     // as this reloads every setting and could undo one that's being saved.
     final prefs = AppSettings.store;
     await prefs.reload();
-    _roomsOn = prefs.getStringList(_roomsOnKey)?.toSet() ?? {};
+    _on = prefs.getStringList(_threadsKey)?.toSet() ?? {};
     _endedByOthers = prefs.getStringList(_endedKey)?.toSet() ?? {};
     _lastJson = json;
     _loaded = true;
@@ -848,9 +1013,9 @@ class GoSecure {
       if (!_client.isLogged()) throw StateError('Not signed in');
       await _load();
       change();
-      // The rooms first: other isolates look at them when they see that the
+      // The threads first: other isolates look at them when they see that the
       // sessions have changed.
-      await _saveRooms();
+      await _saveThreads();
       final json = jsonEncode([for (final s in _sessions) s.toJson()]);
       await _client.database.storeSSSSCache(
         goSecureContentKey,

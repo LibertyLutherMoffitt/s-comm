@@ -11,6 +11,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
+import 'package:fluffychat/s_comm/go_secure/thread_button.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/name_beside.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
@@ -924,6 +925,13 @@ class Message extends StatelessWidget {
                   ),
                 ],
               ),
+              // s-comm: the way into a secure thread nobody has written in.
+              if (enterThread != null && threadChildren.isEmpty)
+                GoSecureThreadButton(
+                  event,
+                  onOpen: enterThread,
+                  indent: avatarSize + 8,
+                ),
               if (enterThread != null)
                 AnimatedSize(
                   duration: FluffyThemes.animationDuration,

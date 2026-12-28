@@ -394,18 +394,33 @@ Started as a joke about Enigma. It looks like Enigma, but the encryption is real
   > Go secure @alice @bob
 
   In a direct chat, `Go secure` is enough.
-- **What happens:** s-comm makes a random key and sends it, Olm-encrypted, to the
-  devices of everyone mentioned, plus your own. That is the bubble.
-- **From then on:** text sent by anyone in the bubble goes out as groups of five
-  letters. Element and FluffyChat friends see those letters. s-comm shows them too,
-  until you **hold to reveal** (or tap, or always; see Settings > Chat).
-- **Off switch:** `Go insecure`, from anyone in the bubble, on any client. It ends the
-  bubble for everyone in it and burns the keys, so its messages can't be read again.
+- **What happens:** the message starts a thread, and only that thread is secure. The
+  chat around it stays as it was. s-comm makes a random key and sends it, Olm-encrypted,
+  to the devices of everyone mentioned, plus your own. That is the bubble. A chat can
+  have several, each with its own people.
+- **Inside another one:** `Go secure` in a secure thread starts a new thread off that
+  one, with its own key. Without names it's for the same people. Closing it takes you
+  back to the thread around it. Matrix refuses a thread inside a thread, so the new
+  one's first message is an ordinary message in the chat that names its parent. s-comm
+  shows it inside the parent, and other apps show it in the chat.
+- **From then on:** text sent in the thread by anyone in the bubble goes out as groups
+  of five letters. Element and FluffyChat friends see those letters. s-comm shows them
+  too, until you **hold to reveal** (or tap, or always; see Settings > Chat).
+- **Off switch:** `Go insecure`, from anyone in the bubble, on any client. In a thread it
+  ends that bubble and the ones started inside it. In the chat itself it ends every
+  bubble you're in. It burns the keys, so the messages can't be read again.
 - **No slips:** after somebody else (or your other device) ends a bubble, nothing
   you write goes out until you confirm it, also after a restart; notification
   replies wait as a draft. Until then, and in a bubble, what you write isn't sent to
   the translation server, and no link previews are made for it. An edit of a sealed message stays sealed with the same
   key, and is refused once that key is burned.
+- **Drafts:** a secure thread has its own draft, so closing it can't leave a secret in
+  the chat's composer. A reply from a notification goes to the thread the message was in,
+  or waits as a draft. In a secure thread this device has no key for, s-comm asks before
+  it sends anything.
+- **Before threads** (until 2026-12) a bubble covered the whole chat. Its messages can
+  still be read, but one that was on is off after the update. s-comm from before the
+  change doesn't understand the threads, so everyone in a bubble needs the update.
 - **Cipher:** AES-256-GCM with a new nonce for each message, bound to the room, bubble
   and sender, padded so the length says little, and written as base 26. Unlike Enigma
   that covers spaces, punctuation and emoji, and changed messages don't open. We also

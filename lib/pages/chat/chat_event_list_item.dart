@@ -8,6 +8,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/events/message.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/message_context_menu.dart';
 import 'package:fluffychat/s_comm/read_markers.dart';
@@ -131,7 +132,11 @@ class ChatEventListItem extends StatelessWidget {
             scrollController: controller.scrollController,
             colors: colors,
             isCollapsed: isCollapsed,
-            enterThread: controller.activeThreadId == null
+            enterThread:
+                controller.activeThreadId == null ||
+                    // s-comm: a secure thread off this one.
+                    event.eventId != controller.activeThreadId &&
+                        GoSecure.hiddenRoot(event) != null
                 ? controller.enterThread
                 : null,
             onExpand: canExpand
