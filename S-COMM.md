@@ -453,10 +453,17 @@ is 1MMmmppUU (0.2.1 is 100020199, its unstable build 3 is 100020103), above ever
 build and the releases up to 0.2.0, and it refuses a tag that is FluffyChat's own, in
 case one comes along with an upstream merge.
 
-**Releases: done** (`.github/workflows/release.yaml`). Actions > Release > Run workflow
-(patch, minor or major) releases `s-comm` as it is; pushing a tag like `v0.3.0` works
-too. Each is tested, built for every platform, published as the release that every
-app updates to, and `stable` moves to it. Merges on their own release nothing.
+**Releases: done** (`.github/workflows/release.yaml`). Three ways, each releasing
+`s-comm` as it is: Actions > Release > Run workflow (patch, minor or major); pushing a
+tag like `v0.3.0`; or merging a PR with the label `release` (the next patch version;
+`release:minor` and `release:major` for the others). Each is tested, built for every
+platform, published as the release that every app updates to, and `stable` moves to
+it. Merges without a label release nothing.
+
+- **For Claude sessions:** sessions can't push tags or run workflows, but they can
+  merge, so the label is how they release. Add `release` only when the user asks for
+  a release, and merge only on their yes. A label added to an already merged PR
+  releases with the next merge.
 
 - **Merges during a release** wait, and come out together in the next run. That also
   goes for a tag pushed or a run started by hand meanwhile: if a later merge pushes it
