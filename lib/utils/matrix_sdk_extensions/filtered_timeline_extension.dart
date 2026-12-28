@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
+import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:matrix/matrix.dart';
 
 extension VisibleInGuiExtension on List<Event> {
@@ -12,6 +13,11 @@ extension VisibleInGuiExtension on List<Event> {
     String? exceptionEventId,
     String? threadId,
   }) => where((event) {
+    // s-comm: a secure thread started in another thread is shown in that.
+    final startedIn = GoSecure.hiddenRoot(event);
+    if (startedIn != null && event.eventId != threadId) {
+      return startedIn == threadId || event.eventId == exceptionEventId;
+    }
     if (threadId != null &&
         event.relationshipType != RelationshipTypes.reaction) {
       if ((event.relationshipType != RelationshipTypes.thread ||

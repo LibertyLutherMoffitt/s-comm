@@ -375,7 +375,11 @@ class ChatInputRow extends StatelessWidget {
                             counter: const SizedBox.shrink(),
                             // s-comm: Go Secure seals it, encrypted room or not.
                             hintText:
-                                goSecure.activeIn(controller.room.id) != null
+                                goSecure.activeIn(
+                                      controller.room.id,
+                                      controller.activeThreadId,
+                                    ) !=
+                                    null
                                 ? 'Go Secure message'
                                 : controller.room.encrypted
                                 ? L10n.of(context).encryptedMessage

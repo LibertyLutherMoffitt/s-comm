@@ -13,15 +13,65 @@ import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
-/// Above the composer while a bubble is on: who can read what is typed, and
-/// rotors that step with every key, as on the real machine.
-class GoSecureBanner extends StatelessWidget {
+/// Above the composer: who can read what is typed in a secure thread, with
+/// rotors that step with every key, as on the real machine. Elsewhere, the way
+/// into a secure thread that hasn't been open yet.
+class GoSecureBanner extends StatefulWidget {
   final Room room;
   final TextEditingController composer;
 
-  const GoSecureBanner({super.key, required this.room, required this.composer});
+  /// The open thread.
+  final String? thread;
+  final ValueChanged<EventId> onOpen;
+
+  /// After "Go insecure" has ended [thread].
+  final VoidCallback onEnded;
+
+  const GoSecureBanner({
+    super.key,
+    required this.room,
+    required this.composer,
+    required this.thread,
+    required this.onOpen,
+    required this.onEnded,
+  });
+
+  @override
+  State<GoSecureBanner> createState() => _GoSecureBannerState();
+}
+
+class _GoSecureBannerState extends State<GoSecureBanner> {
+  Room get room => widget.room;
+  GoSecure get _goSecure => GoSecure.of(room.client);
+
+  @override
+  void initState() {
+    super.initState();
+    _look();
+  }
+
+  @override
+  void didUpdateWidget(GoSecureBanner old) {
+    super.didUpdateWidget(old);
+    if (old.thread != widget.thread) _look();
+  }
+
+  /// The message that started the thread may not be on screen, and it says
+  /// whether this is a secure one.
+  Future<void> _look() async {
+    final thread = widget.thread;
+    if (thread == null) return;
+    try {
+      final root = await room.getEventById(EventId(thread));
+      if (root != null) _goSecure.learn(root);
+    } catch (e, s) {
+      Logs().w('[Go Secure] Unable to load the start of a thread', e, s);
+    }
+    if (mounted) setState(() {});
+  }
 
   String _names(Iterable<String> userIds) => userIds
+      .where((id) => id != room.client.userID)
       .map(
         (id) => room
             .unsafeGetUserFromMemoryOrFallback(UserId(id))
@@ -29,78 +79,102 @@ class GoSecureBanner extends StatelessWidget {
       )
       .join(', ');
 
-  @override
-  Widget build(BuildContext context) {
-    final goSecure = GoSecure.of(room.client);
-    return ListenableBuilder(
-      listenable: goSecure.changes,
-      builder: (context, _) {
-        final session = goSecure.activeIn(room.id);
-        final offered = goSecure.offeredIn(room.id);
-        final others = session?.members.where((id) => id != room.client.userID);
-        final waiting = others?.where((id) => !session!.joined.contains(id));
-        return AnimatedSize(
-          duration: FluffyThemes.animationDuration,
-          curve: FluffyThemes.animationCurve,
-          alignment: Alignment.bottomCenter,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (offered != null)
-                _Strip(
-                  leading: const Icon(Icons.group_add_outlined),
-                  title:
-                      '${_names([offered.startedBy])} started another bubble',
-                  subtitle:
-                      'With ${_names(offered.members.where((id) => id != room.client.userID))}',
-                  action: 'Switch',
-                  onAction: () => goSecure.accept(offered),
-                ),
-              if (session != null && others != null && waiting != null)
-                _Strip(
-                  leading: _SteppingRotors(
-                    start: session.keyGroup,
-                    composer: composer,
-                  ),
-                  title: 'Secure with ${_names(others)}',
-                  subtitle: waiting.isEmpty
-                      ? 'Only text is scrambled, not files or reactions'
-                      : 'No key confirmed yet: ${_names(waiting)}',
-                  action: 'Go insecure',
-                  onAction: () => confirmGoInsecure(context, room),
-                )
-              else if (goSecure.keyLostIn(room.id))
-                _Strip(
-                  leading: const Icon(Icons.key_off_outlined),
-                  title: 'This device has lost the key',
-                  subtitle: 'Nothing can be sent until you go insecure',
-                  action: 'Go insecure',
-                  onAction: () => confirmGoInsecure(context, room),
-                ),
-            ],
-          ),
-        );
-      },
-    );
+  Future<void> _end() async {
+    final thread = widget.thread;
+    if (thread == null) return;
+    await confirmGoInsecure(context, room, EventId(thread));
+    if (mounted &&
+        widget.thread == thread &&
+        _goSecure.noKeyFor(room.id, thread)) {
+      widget.onEnded();
+    }
   }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _goSecure.changes,
+    builder: (context, _) {
+      final thread = widget.thread;
+      final session = _goSecure.activeIn(room.id, thread);
+      final unopened = _goSecure.unopenedIn(room.id);
+      final root = unopened?.thread;
+      if (session != null && !session.opened) {
+        _goSecure.markOpened(room.id, session.thread!).ignore();
+      }
+      final waiting = session?.members.where(
+        (id) => id != room.client.userID && !session.joined.contains(id),
+      );
+      return AnimatedSize(
+        duration: FluffyThemes.animationDuration,
+        curve: FluffyThemes.animationCurve,
+        alignment: Alignment.bottomCenter,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (unopened != null && root != null && root != thread)
+              _Strip(
+                leading: const Icon(Icons.lock_outlined),
+                title: unopened.startedBy == room.client.userID
+                    ? 'You started a secure thread'
+                    : '${_names([unopened.startedBy])} started a secure thread',
+                subtitle: 'With ${_names(unopened.members)}',
+                action: 'Open',
+                onAction: () => widget.onOpen(EventId(root)),
+              ),
+            if (session != null && waiting != null)
+              _Strip(
+                leading: _SteppingRotors(
+                  start: session.keyGroup,
+                  composer: widget.composer,
+                ),
+                title: 'Secure with ${_names(session.members)}',
+                subtitle: waiting.isEmpty
+                    ? 'Only text is scrambled, not files or reactions'
+                    : 'No key confirmed yet: ${_names(waiting)}',
+                action: 'Go insecure',
+                onAction: _end,
+              )
+            else if (_goSecure.keyLostIn(room.id, thread))
+              _Strip(
+                leading: const Icon(Icons.key_off_outlined),
+                title: 'This device has lost the key',
+                subtitle: 'Nothing can be sent until you go insecure',
+                action: 'Go insecure',
+                onAction: _end,
+              )
+            else if (_goSecure.noKeyFor(room.id, thread))
+              const _Strip(
+                leading: Icon(Icons.lock_open_outlined),
+                title: 'Not secure for you',
+                subtitle:
+                    'No key on this device. Everyone in this chat can read '
+                    'what you write here.',
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _Strip extends StatelessWidget {
   final Widget leading;
-  final String title, subtitle, action;
-  final VoidCallback onAction;
+  final String title, subtitle;
+  final String? action;
+  final VoidCallback? onAction;
 
   const _Strip({
     required this.leading,
     required this.title,
     required this.subtitle,
-    required this.action,
-    required this.onAction,
+    this.action,
+    this.onAction,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final action = this.action;
     return Material(
       color: theme.colorScheme.secondaryContainer,
       child: Padding(
@@ -132,7 +206,8 @@ class _Strip extends StatelessWidget {
                     ],
                   ),
                 ),
-                TextButton(onPressed: onAction, child: Text(action)),
+                if (action != null)
+                  TextButton(onPressed: onAction, child: Text(action)),
               ],
             ),
           ),
@@ -209,12 +284,13 @@ class _SteppingRotorsState extends State<_SteppingRotors> {
 /// In the dialog for sending files.
 class GoSecureFileWarning extends StatelessWidget {
   final Room room;
+  final String? thread;
 
-  const GoSecureFileWarning({super.key, required this.room});
+  const GoSecureFileWarning({super.key, required this.room, this.thread});
 
   @override
   Widget build(BuildContext context) {
-    if (GoSecure.of(room.client).activeIn(room.id) == null) {
+    if (GoSecure.of(room.client).activeIn(room.id, thread) == null) {
       return const SizedBox.shrink();
     }
     return const Padding(
@@ -236,15 +312,20 @@ class GoSecureFileWarning extends StatelessWidget {
 }
 
 /// "Go insecure" is final, so the button asks first.
-Future<void> confirmGoInsecure(BuildContext context, Room room) async {
+Future<void> confirmGoInsecure(
+  BuildContext context,
+  Room room,
+  EventId thread,
+) async {
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       icon: const Icon(Icons.local_fire_department_outlined),
       title: const Text('Go insecure?'),
       content: const Text(
-        'This ends the bubble for everyone in it and burns the keys. '
-        'Nobody will be able to read its messages again, you included.',
+        'This ends the bubble for everyone in it, with the ones started '
+        'inside it, and burns the keys. Nobody will be able to read their '
+        'messages again, you included.',
       ),
       actions: [
         TextButton(
@@ -259,5 +340,5 @@ Future<void> confirmGoInsecure(BuildContext context, Room room) async {
     ).withLatinLetters(),
   );
   if (confirmed != true || !context.mounted) return;
-  unawaited(goInsecure(context, room));
+  await goInsecure(context, room, thread: thread);
 }

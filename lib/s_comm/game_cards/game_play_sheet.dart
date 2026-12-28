@@ -9,11 +9,14 @@ import 'package:fluffychat/s_comm/game_cards/game_board.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
 import 'package:fluffychat/s_comm/game_cards/game_session.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
+import 'package:fluffychat/s_comm/game_cards/senet_house.dart';
+import 'package:fluffychat/s_comm/game_cards/site_link.dart';
+import 'package:fluffychat/s_comm/game_cards/site_sign_in.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:matrix/matrix.dart';
+import 'package:matrix/matrix.dart' hide Visibility;
 
 /// The name others see in a game, starting from your Matrix name.
 class GameNameField extends StatefulWidget {
@@ -68,20 +71,33 @@ class GamePlaySheet extends StatefulWidget {
   final GameLink link;
   final Future<String?>? suggestedName;
 
-  const GamePlaySheet(this.link, {super.key, this.suggestedName});
+  /// The chat it's in, whose people are shown by their Matrix names.
+  final Room? room;
 
-  static Future<void> open(BuildContext context, GameLink link) {
+  const GamePlaySheet(this.link, {super.key, this.suggestedName, this.room});
+
+  /// Counts the games closed again, where you may have moved.
+  static final closed = ValueNotifier(0);
+
+  static Future<void> open(
+    BuildContext context,
+    GameLink link, {
+    Room? room,
+  }) async {
     if (link.kind == GameKind.acquire) {
-      return showAdaptiveBottomSheet(
+      await showAdaptiveBottomSheet<void>(
         context: context,
-        builder: (context) => AcquireSheet(link),
+        builder: (context) => AcquireSheet(link, room: room),
+      );
+    } else {
+      final name = GameNameField.suggest(Matrix.of(context).client);
+      await showAdaptiveBottomSheet<void>(
+        context: context,
+        builder: (context) =>
+            GamePlaySheet(link, suggestedName: name, room: room),
       );
     }
-    final name = GameNameField.suggest(Matrix.of(context).client);
-    return showAdaptiveBottomSheet(
-      context: context,
-      builder: (context) => GamePlaySheet(link, suggestedName: name),
-    );
+    closed.value++;
   }
 
   @override
@@ -89,12 +105,12 @@ class GamePlaySheet extends StatefulWidget {
 }
 
 class _GamePlaySheetState extends State<GamePlaySheet> {
-  late final _session = GameSession(widget.link);
+  late final _session = GameSession(widget.link, room: widget.room);
   late final AppLifecycleListener _lifecycle;
   final _name = TextEditingController();
 
   /// In Quantum Tic-Tac-Toe: marking two squares instead of taking one, and
-  /// the first of them.
+  /// the first of them. In Hnefatafl, the piece to move.
   bool _quantum = false;
   (int, int)? _first;
 
@@ -116,7 +132,41 @@ class _GamePlaySheetState extends State<GamePlaySheet> {
     super.dispose();
   }
 
+  /// Hnefatafl: a piece, then where to. In Senet a throw leaves each piece one
+  /// way to go, so the piece is enough.
+  Future<void> _tapPiece((int, int) square) async {
+    final moves = _session.moves;
+    if (moves.any((move) => move.from == square)) {
+      if (widget.link.kind == GameKind.senet) {
+        return _session.movePiece(
+          moves.firstWhere((move) => move.from == square),
+        );
+      }
+      setState(() => _first = _first == square ? null : square);
+      return;
+    }
+    final move = moves
+        .where((move) => move.from == _first && move.to == square)
+        .firstOrNull;
+    setState(() => _first = null);
+    if (move != null) await _session.movePiece(move);
+  }
+
+  /// The board with the squares to tap marked, in the games with pieces.
+  List<GameGrid> _grids(GameSnapshot game) {
+    if (!widget.link.kind.needsAccount) return game.wholeGrids;
+    final grid = game.grids.single;
+    return [
+      grid.withPlayable({
+        for (final move in _session.moves)
+          for (final square in [move.from, if (move.from == _first) ?move.to])
+            square: grid.cells[square] ?? const GameCell(),
+      }),
+    ];
+  }
+
   Future<void> _tap(int grid, (int, int) square) async {
+    if (widget.link.kind.needsAccount) return _tapPiece(square);
     if (!_quantum) return _session.play(grid, square);
     // Quantum marks only go on empty squares.
     final board = _session.game!.wholeGrids[grid];
@@ -145,6 +195,16 @@ class _GamePlaySheetState extends State<GamePlaySheet> {
     if (game == null) return 'Loading…';
     if (_session.busy) return 'Sending…';
     if (!_session.yourTurn) return game.status;
+    if (widget.link.kind == GameKind.senet) {
+      if (_session.canThrow) return 'Your turn: throw the sticks';
+      final thrown = 'You threw ${_session.thrown}';
+      return _session.moves.isEmpty
+          ? '$thrown, but nothing can move'
+          : '$thrown: pick a piece to move';
+    }
+    if (widget.link.kind == GameKind.hnef) {
+      return _first == null ? 'Your turn: pick a piece' : 'Pick where it goes';
+    }
     if (!_quantum) return 'Your turn';
     return _first == null
         ? 'Pick the first of two empty squares'
@@ -158,17 +218,28 @@ class _GamePlaySheetState extends State<GamePlaySheet> {
       final theme = Theme.of(context);
       final game = _session.game;
       final problem = _session.problem;
+      final signIn = _session.signIn;
+      final client = widget.room?.client;
+      final account = widget.link.kind.needsAccount;
       return Scaffold(
         appBar: AppBar(
           leading: CloseButton(onPressed: () => Navigator.of(context).pop()),
           title: Text(widget.link.kind.title),
           actions: [
+            if (widget.link.kind == GameKind.senet)
+              IconButton(
+                tooltip: 'What the symbols mean',
+                icon: const Icon(Icons.help_outline),
+                onPressed: () => SenetHouse.explain(context),
+              ),
             IconButton(
               tooltip: 'Open in browser',
               icon: const Icon(Icons.open_in_new_outlined),
               onPressed: () =>
                   UrlLauncher(context, widget.link.page.toString()).launchUrl(),
             ),
+            if (account && signIn == null)
+              SiteAccountMenu(onSignOut: _session.signOut),
           ],
         ),
         body: SafeArea(
@@ -177,17 +248,28 @@ class _GamePlaySheetState extends State<GamePlaySheet> {
             child: Column(
               spacing: 12,
               children: [
+                if (signIn != null)
+                  SiteSignInPrompt(
+                    what: widget.link.kind.title,
+                    possible: signIn.possible,
+                    onSignedIn: _session.follow,
+                  ),
+                if (account && game != null && client != null)
+                  SiteLinkPrompt(client: client),
                 if (game != null) GamePlayers(game, you: _session.seat),
                 Expanded(
                   child: game == null
                       ? const SizedBox.shrink()
                       : _PlayBoard(
-                          game.wholeGrids,
+                          _grids(game),
                           onTap: _session.yourTurn ? _tap : null,
                           picked: _first,
                         ),
                 ),
-                Text(_status(game), style: theme.textTheme.titleMedium),
+                if (widget.link.kind == GameKind.senet && game != null)
+                  Text(_session.news ?? ''),
+                if (signIn == null)
+                  Text(_status(game), style: theme.textTheme.titleMedium),
                 if (problem != null)
                   Text(
                     problem,
@@ -209,6 +291,23 @@ class _GamePlaySheetState extends State<GamePlaySheet> {
                     ),
                   ),
                 ],
+                if (widget.link.kind == GameKind.senet &&
+                    game != null &&
+                    !game.finished)
+                  // Keeps its place, so the board doesn't move under a finger.
+                  Visibility.maintain(
+                    visible:
+                        _session.canThrow ||
+                        _session.thrown > 0 && _session.moves.isEmpty,
+                    child: FilledButton(
+                      onPressed: _session.thrown > 0
+                          ? _session.skip
+                          : _session.throwSticks,
+                      child: Text(
+                        _session.thrown > 0 ? 'Skip' : 'Throw the sticks',
+                      ),
+                    ),
+                  ),
                 if (widget.link.kind == GameKind.qttt && _session.yourTurn)
                   _QuantumMoves(
                     quantum: _quantum,

@@ -187,8 +187,9 @@ Future<void> notificationTap(
             );
           }
 
-          // s-comm: sealed if Go Secure is on in the room.
-          await goSecureReply(room, input);
+          // s-comm: sealed, and in its thread, if it answers a Go Secure
+          // message.
+          await goSecureReply(room, input, eventId: payload.eventId);
         case FluffyChatNotificationActions.mute:
           await room.setPushRuleState(PushRuleState.mentionsOnly);
         case FluffyChatNotificationActions.open:

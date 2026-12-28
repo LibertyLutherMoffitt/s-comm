@@ -30,7 +30,10 @@ class FeedShareSheet extends StatefulWidget {
     EventId? threadRootEventId,
   }) async {
     if (!await showTrustUserInRoomDialog(context, room)) return;
-    if (!context.mounted || !await goSecureReady(context, room)) return;
+    if (!context.mounted ||
+        !await goSecureReady(context, room, thread: threadRootEventId)) {
+      return;
+    }
     if (!context.mounted) return;
     await showAdaptiveBottomSheet<void>(
       context: context,

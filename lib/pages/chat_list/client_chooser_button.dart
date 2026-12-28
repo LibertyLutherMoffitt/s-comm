@@ -6,6 +6,8 @@
 import 'package:async/async.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
+import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
+import 'package:fluffychat/s_comm/feed/feed_entry.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:go_router/go_router.dart';
@@ -62,6 +64,31 @@ class ClientChooserButton extends StatelessWidget {
           ],
         ),
       ),
+      // s-comm: the Feed, if it's on.
+      if (sCommFeedOn)
+        const PopupMenuItem(
+          value: SettingsAction.feed,
+          child: Row(
+            children: [
+              Icon(Icons.rss_feed_outlined),
+              SizedBox(width: 18),
+              Flexible(child: Text('Feed')),
+            ],
+          ),
+        ),
+      // s-comm: the daily games that are on.
+      for (final game in DailyGame.values)
+        if (game.isOn)
+          PopupMenuItem(
+            value: SettingsAction.values.byName(game.name),
+            child: Row(
+              children: [
+                Icon(game.icon),
+                const SizedBox(width: 18),
+                Flexible(child: Text(game.title)),
+              ],
+            ),
+          ),
       PopupMenuItem(
         value: SettingsAction.archive,
         child: Row(
@@ -225,6 +252,15 @@ class ClientChooserButton extends StatelessWidget {
         case SettingsAction.archive:
           context.go('/rooms/archive');
           break;
+        case SettingsAction.feed: // s-comm
+          context.go('/rooms/feed');
+          break;
+        case SettingsAction.wordle: // s-comm
+          context.go(DailyGame.wordle.route);
+          break;
+        case SettingsAction.quotes: // s-comm
+          context.go(DailyGame.quotes.route);
+          break;
         case SettingsAction.setStatus:
           controller.setStatus();
           break;
@@ -241,4 +277,7 @@ enum SettingsAction {
   support,
   settings,
   archive,
+  feed, // s-comm
+  wordle, // s-comm
+  quotes, // s-comm
 }

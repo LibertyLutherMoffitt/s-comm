@@ -10,6 +10,8 @@ import 'package:matrix/matrix.dart';
 
 /// One bubble: the people in it and the key they share. Exists only on
 /// devices that have the key, and only until somebody says "Go insecure".
+///
+/// It lives in a thread off the message that announced it.
 class GoSecureSession {
   final String id;
   final String roomId;
@@ -26,10 +28,16 @@ class GoSecureSession {
   /// Members whose s-comm has confirmed that it has the key.
   final Set<String> joined;
 
-  /// Whether what is typed in the room goes out sealed with this key. An
-  /// offered bubble that would let new people read along has to be accepted
-  /// first.
-  final bool active;
+  /// The root of its thread. Null while the announcement isn't known here, as
+  /// the key arrives first, and for those from before bubbles had threads.
+  /// Such a key only opens messages.
+  final String? thread;
+
+  /// The thread it was started in, if any.
+  final String? parent;
+
+  /// Whether its thread has been open on this device.
+  final bool opened;
 
   const GoSecureSession({
     required this.id,
@@ -40,7 +48,9 @@ class GoSecureSession {
     required this.created,
     this.announced,
     this.joined = const {},
-    this.active = false,
+    this.thread,
+    this.parent,
+    this.opened = false,
   });
 
   String get keyGroup => GoSecureCipher.keyGroup(id);
@@ -54,8 +64,9 @@ class GoSecureSession {
 
   GoSecureSession copyWith({
     Set<String>? joined,
-    bool? active,
     DateTime? announced,
+    String? thread,
+    bool? opened,
   }) => GoSecureSession(
     id: id,
     roomId: roomId,
@@ -65,7 +76,9 @@ class GoSecureSession {
     created: created,
     announced: announced ?? this.announced,
     joined: joined ?? this.joined,
-    active: active ?? this.active,
+    thread: thread ?? this.thread,
+    parent: parent,
+    opened: opened ?? this.opened,
   );
 
   /// What the other members' devices get, inside an Olm-encrypted message.
@@ -76,14 +89,16 @@ class GoSecureSession {
     'key': base64Encode(key),
     'members': members.toList(),
     'created': created.millisecondsSinceEpoch,
+    'parent': ?parent,
   };
 
   Map<String, Object?> toJson() => {
     ...toKeyContent(),
     'started_by': startedBy,
     'joined': joined.toList(),
-    'active': active,
     'announced': ?announced?.millisecondsSinceEpoch,
+    'thread_id': ?thread,
+    'opened': opened,
   };
 
   /// Null if anything is missing or malformed.
@@ -122,6 +137,7 @@ class GoSecureSession {
       members: members,
       startedBy: startedBy,
       created: createdAt,
+      parent: content.tryGet<String>('parent'),
     );
   }
 
@@ -131,10 +147,11 @@ class GoSecureSession {
     final announced = json.tryGet<int>('announced');
     return tryFromKeyContent(json, startedBy: startedBy)?.copyWith(
       joined: json.tryGetList<String>('joined')?.toSet() ?? {},
-      active: json['active'] == true,
       announced: announced == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(announced),
+      thread: json.tryGet<String>('thread_id'),
+      opened: json['opened'] == true,
     );
   }
 }

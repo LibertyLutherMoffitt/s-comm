@@ -75,6 +75,9 @@ keep the app awake while they are handled (lib/s_comm/push_awake.dart), and
 a notification that could only say "New message" shows the real message
 once its key arrives (lib/s_comm/late_decryption.dart).
 
+Also done: a browser for your rhysfuller.com Feed ([6d](#6d-feed-articles)) and a bar for
+the games in a chat ([6c](#6c-game-cards)).
+
 Still open: auto-translating whole rooms, Muninn.
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
@@ -297,23 +300,56 @@ Translate in the desktop right-click menu.
 - **No board yet:** Power Grid, Valhalla, Strait, Diplomacy and Ravenletters, whose state the site only gives signed-in players, and MMM. Their
   cards have the name and a Play button. A board needs a public read-only endpoint
   on the site, like `/api/hnef/<id>/public/`.
-- **Played in the app:** the three Tic-Tac-Toe games and Acquire. Play on a card opens the board
-  over the chat, and "Start a game" in the composer's + menu makes a game and sends its
+- **Played in the app:** the three Tic-Tac-Toe games, Acquire, Hnefatafl and Senet. Play
+  on a card opens the board over the chat, and "Start a game" in the composer's + menu makes a game and sends its
   link. People on other apps, or with cards off, play the same game in the browser.
   - The site has no accounts for Tic-Tac-Toe. A seat is a secret kept on the device
     that took it (`game_seats.dart`), so a game can't move to another device.
   - Quantum Tic-Tac-Toe has no rules on the server. `quantum_ttt.dart` copies the ones
     in the site's `qttt_game.html`, so a change there has to be made here too.
-  - Acquire uses your rhysfuller.com account. You sign in once in the browser (OAuth
-    with PKCE, `site_account.dart`) and get a token with the site's `play` and `feed`
-    scopes, which only open Acquire and your Feed (6d). The web version can't sign in, so it opens the browser.
+  - Acquire, Hnefatafl and Senet use your rhysfuller.com account. You sign in once in
+    the browser (OAuth with PKCE, `site_account.dart`) and get a token with the site's
+    `play` and `feed` scopes, which only open these games and your Feed's articles (6d).
+    The web version can't sign in, so it opens the browser. The site says which moves are
+    legal, so s-comm has no rules for them.
+  - Senet's special squares have the site's symbols (`senet_house.dart`), and a piece on
+    one wears it too.
+- **Who is who** (`game_people.dart`, `site_link.dart`): people can link their Matrix ID to
+  their rhysfuller.com account. Then the games show their Matrix names, and you start a
+  game by picking people from the chat. s-comm offers to link yours, and never does it by
+  itself.
+  - The site gives a hash of each player's linked name, and s-comm compares it with the
+    chat's members. So the site doesn't learn who is in a chat, except the ones you pick
+    as opponents, and nobody learns a stranger's Matrix ID.
+  - The site doesn't check that a Matrix ID is really yours.
 - **Still played in the browser:** the other games. The ones with accounts need the site
   to let the `play` scope into their API, and a board here. MMM needs no account, but its
   battle rules only exist in the site's JavaScript.
 - A switch in the chat settings turns cards off, since loading one shows the site
   your IP address.
+- **Games bar** (`game_bar.dart`): a game link scrolls away, so a bar floats at the top of
+  a chat until its game is over. It has a light on it when it's your turn. One game
+  opens with a tap, and several open a menu, yours first. The X takes a game off the bar
+  on this device only.
+  - The device remembers the games it has seen in each chat (`games_in_chat.dart`), from
+    links up to 30 days old, and follows the newest five. It asks the site every 10 to 40
+    seconds while the chat is open, so a chat that isn't open doesn't show a light.
+  - In group chats it leaves out games between other people that you can't join.
+  - In Acquire, Hnefatafl and Senet it only knows your turn when you're signed in.
 
 ### 6d. Feed articles
+
+- **The Feed browser** (`lib/s_comm/feed/`) is off until you turn on Feed in the chat
+  settings. Then it's in the rail with your spaces and in the menu behind your profile
+  picture. It has your ranked articles, Trending, Read later, a search, and filters for
+  unread and category. Articles open in the app, where you can star them, save them for
+  later or send them to a chat. Reading one marks it read.
+  - It uses the same sign-in as Acquire, with the site's `feed` scope. The site has to
+    let that scope do more than list articles. Until it does, articles show their summary and
+    a button for the browser, and the rest says it isn't available yet.
+  - Pictures have their own switch, off by default: they come from each article's own
+    site, which would see your IP address.
+  - Weights, modes, keywords and sources stay on the site.
 
 - "Share an article" in the composer's + menu lists your rhysfuller.com Feed, with a
   search, and sends the article you pick (`lib/s_comm/feed_share/`). It uses the same
@@ -323,6 +359,19 @@ Translate in the desktop right-click menu.
   ordinary sender-made link preview, so there is nothing special to receive.
 - From the site: the Feed's share button opens the phone's share sheet, with s-comm in
   it. Links shared into s-comm from any app get a preview too.
+
+### 6e. Wordle and Quotes
+
+- rhysfuller.com's two daily games (`lib/s_comm/daily_games/`). Each has its own switch in
+  the chat settings, off at first. Then it's in the rail with your spaces and in the menu
+  behind your profile picture, like the Feed.
+- They use the same sign-in as Acquire, through the site's `/api/play/wordle/` and
+  `/api/play/quotes/`. It's the same round you'd play on the site or with the Matrix bot,
+  and it counts for the same streaks.
+- A guess says which day it's for, so the site can refuse one that came after midnight.
+  When an answer gets lost, s-comm asks how the round stands before you can guess again.
+- Wordle's Hint button is the site's solver, filled in with your guesses: it lists the
+  words that still fit, and tapping one types it.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 
@@ -369,18 +418,33 @@ Started as a joke about Enigma. It looks like Enigma, but the encryption is real
   > Go secure @alice @bob
 
   In a direct chat, `Go secure` is enough.
-- **What happens:** s-comm makes a random key and sends it, Olm-encrypted, to the
-  devices of everyone mentioned, plus your own. That is the bubble.
-- **From then on:** text sent by anyone in the bubble goes out as groups of five
-  letters. Element and FluffyChat friends see those letters. s-comm shows them too,
-  until you **hold to reveal** (or tap, or always; see Settings > Chat).
-- **Off switch:** `Go insecure`, from anyone in the bubble, on any client. It ends the
-  bubble for everyone in it and burns the keys, so its messages can't be read again.
+- **What happens:** the message starts a thread, and only that thread is secure. The
+  chat around it stays as it was. s-comm makes a random key and sends it, Olm-encrypted,
+  to the devices of everyone mentioned, plus your own. That is the bubble. A chat can
+  have several, each with its own people.
+- **Inside another one:** `Go secure` in a secure thread starts a new thread off that
+  one, with its own key. Without names it's for the same people. Closing it takes you
+  back to the thread around it. Matrix refuses a thread inside a thread, so the new
+  one's first message is an ordinary message in the chat that names its parent. s-comm
+  shows it inside the parent, and other apps show it in the chat.
+- **From then on:** text sent in the thread by anyone in the bubble goes out as groups
+  of five letters. Element and FluffyChat friends see those letters. s-comm shows them
+  too, until you **hold to reveal** (or tap, or always; see Settings > Chat).
+- **Off switch:** `Go insecure`, from anyone in the bubble, on any client. In a thread it
+  ends that bubble and the ones started inside it. In the chat itself it ends every
+  bubble you're in. It burns the keys, so the messages can't be read again.
 - **No slips:** after somebody else (or your other device) ends a bubble, nothing
   you write goes out until you confirm it, also after a restart; notification
   replies wait as a draft. Until then, and in a bubble, what you write isn't sent to
   the translation server, and no link previews are made for it. An edit of a sealed message stays sealed with the same
   key, and is refused once that key is burned.
+- **Drafts:** a secure thread has its own draft, so closing it can't leave a secret in
+  the chat's composer. A reply from a notification goes to the thread the message was in,
+  or waits as a draft. In a secure thread this device has no key for, s-comm asks before
+  it sends anything.
+- **Before threads** (until 2026-12) a bubble covered the whole chat. Its messages can
+  still be read, but one that was on is off after the update. s-comm from before the
+  change doesn't understand the threads, so everyone in a bubble needs the update.
 - **Cipher:** AES-256-GCM with a new nonce for each message, bound to the room, bubble
   and sender, padded so the length says little, and written as base 26. Unlike Enigma
   that covers spaces, punctuation and emoji, and changed messages don't open. We also

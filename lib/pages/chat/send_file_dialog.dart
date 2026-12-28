@@ -282,7 +282,10 @@ class SendFileDialogState extends State<SendFileDialog> {
                 children: [
                   const SizedBox(height: 12),
                   // s-comm: only text is sealed.
-                  GoSecureFileWarning(room: widget.room),
+                  GoSecureFileWarning(
+                    room: widget.room,
+                    thread: widget.threadRootEventId,
+                  ),
                   if (uniqueFileType == 'image')
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16.0),

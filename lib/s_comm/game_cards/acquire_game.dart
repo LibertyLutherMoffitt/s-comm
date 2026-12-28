@@ -5,9 +5,12 @@
 import 'dart:math';
 
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
+import 'package:fluffychat/s_comm/game_cards/game_opponents.dart';
+import 'package:fluffychat/s_comm/game_cards/game_people.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
 import 'package:fluffychat/s_comm/game_cards/live_game.dart';
 import 'package:fluffychat/s_comm/game_cards/site_account.dart';
+import 'package:matrix/matrix.dart';
 
 /// What placing a tile would do.
 enum TileEffect {
@@ -64,7 +67,14 @@ class AcquireState {
   final GameJson _json;
   final GameSnapshot game;
 
-  AcquireState(this._json) : game = parseAcquire(_json);
+  /// The Matrix names of the players in this chat, by their names here.
+  final Map<String, String> names;
+
+  AcquireState(this._json, {this.names = const {}})
+    : game = parseAcquire(_json);
+
+  String nameOf(GamePlayer player) => names[player.name] ?? player.name;
+  String get status => game.named(names).status;
 
   String get _me => _json['me'] as String;
   GameJson get _chains => _json['chains'] as GameJson;
@@ -163,8 +173,9 @@ class AcquireState {
 /// A game of Acquire being played in the app, as you on rhysfuller.com.
 class AcquireSession extends LiveGame {
   final GameLink link;
+  final Room? room;
 
-  AcquireSession(this.link);
+  AcquireSession(this.link, {this.room});
 
   AcquireState? state;
 
@@ -177,7 +188,11 @@ class AcquireSession extends LiveGame {
   @override
   void show(GameJson json) {
     signIn = null;
-    state = AcquireState(json);
+    // Answers to a move don't say who is who.
+    final names = json.containsKey('matrix_hashes')
+        ? GamePeople.namesOf(link, json, room)
+        : state?.names ?? const <String, String>{};
+    state = AcquireState(json, names: names);
     if (state!.game.finished) pause();
   }
 
@@ -220,14 +235,12 @@ class AcquireSession extends LiveGame {
 
   Future<void> end() => _move('end_game', const {});
 
-  /// Starts a game against people by their names on the site, and [computers].
-  static Future<GameLink> create({
-    required List<String> opponents,
-    required int computers,
-  }) async {
+  static Future<GameLink> create(GameOpponents opponents) async {
     final answer = await SiteAccount.post(GameLink.create(GameKind.acquire), {
-      'opponents': opponents,
-      'ai_count': computers,
+      'opponents': opponents.named,
+      if (opponents.picked.isNotEmpty)
+        'opponents_matrix': opponents.picked.toList(),
+      'ai_count': opponents.computers,
     });
     return GameLink(GameKind.acquire, '${answer['game_id']}');
   }

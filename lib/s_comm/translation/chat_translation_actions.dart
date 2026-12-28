@@ -31,8 +31,12 @@ const _translatableTypes = {
 /// upstream merges stay easy.
 extension ChatTranslationActions on ChatController {
   /// Whether the text may be meant for a Go Secure bubble only.
-  bool get _goSecure =>
-      goSecureKeepsDraft(room, editEvent: editEvent, timeline: timeline);
+  bool get _goSecure => goSecureKeepsDraft(
+    room,
+    thread: activeThreadId,
+    editEvent: editEvent,
+    timeline: timeline,
+  );
 
   bool get _onDeviceOnly =>
       Translators.onDeviceOnly(encrypted: room.encrypted, goSecure: _goSecure);

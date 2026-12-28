@@ -14,7 +14,10 @@ class GameApiException implements Exception {
   final int status;
   final String message;
 
-  const GameApiException(this.status, this.message);
+  /// All it said, if that was JSON.
+  final GameJson? json;
+
+  const GameApiException(this.status, this.message, [this.json]);
 
   @override
   String toString() => message;
@@ -56,6 +59,7 @@ abstract class GameApi {
       json is GameJson && json['error'] is String
           ? json['error'] as String
           : 'The site answered with an error (${response.statusCode})',
+      json is GameJson ? json : null,
     );
   }
 }

@@ -6,26 +6,45 @@ import 'dart:math';
 
 import 'package:fluffychat/s_comm/game_cards/game_api.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
+import 'package:fluffychat/s_comm/game_cards/game_opponents.dart';
+import 'package:fluffychat/s_comm/game_cards/game_people.dart';
 import 'package:fluffychat/s_comm/game_cards/game_seats.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
+import 'package:fluffychat/s_comm/game_cards/game_state.dart';
 import 'package:fluffychat/s_comm/game_cards/live_game.dart';
 import 'package:fluffychat/s_comm/game_cards/quantum_ttt.dart';
+import 'package:fluffychat/s_comm/game_cards/site_account.dart';
+import 'package:matrix/matrix.dart';
 import 'package:uuid/uuid.dart';
+
+/// A piece going from one square to another, or off the board, and how to tell
+/// the site.
+class PieceMove {
+  final (int column, int row) from;
+  final (int column, int row)? to;
+  final GameJson body;
+
+  const PieceMove(this.from, this.to, this.body);
+}
 
 /// A game being played in the app: follows it on the site and sends moves.
 class GameSession extends LiveGame {
   final GameLink link;
+  final Room? room;
   final Random _random;
 
-  GameSession(this.link, {Random? random})
+  GameSession(this.link, {this.room, Random? random})
     : _random = random ?? Random.secure(),
       seat = GameSeats.of(link)?.index;
 
   GameJson? _json;
   GameSnapshot? game;
 
-  /// Which player you are, once you've joined from this device.
+  /// Which player you are, once you've joined from this device or signed in.
   int? seat;
+
+  /// Set when you have to sign in before anything else.
+  SiteSignInNeeded? signIn;
 
   bool get yourTurn => !busy && seat != null && seat == game?.turn;
 
@@ -37,13 +56,33 @@ class GameSession extends LiveGame {
       quantumCanObserve(_json?['game_state'] as GameJson?);
 
   @override
-  Future<GameJson> load() => GameApi.get(link.state!);
+  Future<GameJson> load() => link.kind.needsAccount
+      ? SiteAccount.get(link.action('state'))
+      : GameApi.get(link.state!);
 
   @override
   void show(GameJson json) {
-    game = link.kind.parse!(json);
+    signIn = null;
+    if (link.kind.needsAccount) seat = GameState.seatIn(link.kind, json);
+    game = link.kind.parse!(json).named(GamePeople.namesOf(link, json, room));
     _json = json;
     if (game!.finished) pause();
+  }
+
+  @override
+  void failed(Object e, StackTrace s, String message) {
+    super.failed(e, s, message);
+    if (e is! SiteSignInNeeded) return;
+    signIn = e;
+    problem = null;
+    pause();
+  }
+
+  Future<void> signOut() async {
+    await SiteAccount.signOut();
+    game = null;
+    seat = null;
+    await refresh();
   }
 
   /// Kept between tries, so joining again after a lost answer takes the same
@@ -103,6 +142,88 @@ class GameSession extends LiveGame {
     }
     return link;
   }
+
+  /// Starts Hnefatafl or Senet against one of the chat, the site's computer, or
+  /// somebody by their name on the site.
+  static Future<GameLink> challenge(
+    GameKind kind,
+    GameOpponents opponents,
+  ) async {
+    final answer = await SiteAccount.post(GameLink.create(kind), {
+      if (opponents.picked.firstOrNull case final id?)
+        'opponent_matrix': id
+      else
+        'opponent': opponents.named.firstOrNull ?? 'ai',
+    });
+    return GameLink(kind, '${answer['game_id']}');
+  }
+
+  /// Every move the site allows you now, in Hnefatafl and Senet.
+  List<PieceMove> get moves => !yourTurn
+      ? const []
+      : switch (link.kind) {
+          GameKind.hnef => [
+            for (final move in (_json!['legal_moves'] as List).cast<List>())
+              if (move.cast<int>() case [
+                final fromRow,
+                final fromColumn,
+                final toRow,
+                final toColumn,
+              ])
+                PieceMove((fromColumn, fromRow), (toColumn, toRow), {
+                  'startX': fromRow,
+                  'startY': fromColumn,
+                  'endX': toRow,
+                  'endY': toColumn,
+                }),
+          ],
+          GameKind.senet => [
+            for (final move in (_json!['valid_moves'] as List).cast<List>())
+              if (move.cast<int>() case [final from, final to])
+                PieceMove(senetSquare(from), to < 30 ? senetSquare(to) : null, {
+                  'from_sq': from,
+                  'to_sq': to,
+                }),
+          ],
+          _ => const [],
+        };
+
+  /// What you threw in Senet and haven't moved yet, or 0.
+  int get thrown =>
+      yourTurn && link.kind == GameKind.senet ? _json!['last_roll'] as int : 0;
+
+  bool get canThrow => yourTurn && link.kind == GameKind.senet && thrown == 0;
+
+  /// What the computer did after your last move in Senet.
+  String? news;
+
+  Future<void> throwSticks() => send(() async {
+    news = null;
+    await SiteAccount.post(link.action('roll'), const {});
+    show(await load());
+  });
+
+  Future<void> movePiece(PieceMove move) => _movePiece(move.body);
+
+  /// When a throw allows nothing in Senet.
+  Future<void> skip() => _movePiece(const {'from_sq': -1, 'to_sq': -1});
+
+  Future<void> _movePiece(GameJson move) => send(() async {
+    final you = seat;
+    final answer = await SiteAccount.post(link.action('move'), move);
+    final throws = [
+      for (final event in (answer['events'] as List? ?? const []))
+        if (event case {
+          'side': final String side,
+          'roll': final int roll,
+        } when side != (you == 0 ? 'L' : 'D'))
+          roll,
+    ];
+    news = throws.isEmpty
+        ? null
+        : 'The computer threw ${throws.join(', then ')}';
+    show(await load());
+  });
 
   String get _secret => GameSeats.of(link)!.secret;
 

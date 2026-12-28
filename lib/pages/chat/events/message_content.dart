@@ -251,6 +251,7 @@ class MessageContent extends StatelessWidget {
                 hideReply: true,
                 plaintextBody: true,
               ),
+              room: event.room,
               child: message,
             );
         }

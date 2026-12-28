@@ -10,6 +10,7 @@ import 'package:fluffychat/s_comm/game_cards/game_card.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -95,6 +96,11 @@ void main() {
       expect(GameLink.isOnlyLink(text), isFalse);
       expect(
         GameLink.isOnlyLink(' https://rhysfuller.com/acquire/42/ '),
+        isTrue,
+      );
+      // As the SDK shows a link in a formatted message.
+      expect(
+        GameLink.isOnlyLink('🔗https://rhysfuller.com/acquire/42/'),
         isTrue,
       );
     });
@@ -230,6 +236,21 @@ void main() {
       expect(grid.cells[(9, 1)]?.player, 1);
       expect(grid.cells[(9, 2)]?.player, 0);
       expect(grid.cells[(5, 1)]?.piece, isFalse);
+      // The houses keep their symbols with a piece on them.
+      expect(
+        {
+          for (final MapEntry(:key, :value) in grid.cells.entries)
+            if (value.house case final house?) key: house.name,
+        },
+        {
+          (5, 1): 'rebirth',
+          (5, 2): 'beauty',
+          (6, 2): 'water',
+          (7, 2): 'threeTruths',
+          (8, 2): 'twoTruths',
+          (9, 2): 'horus',
+        },
+      );
       expect(parseSenet(two('L', 'D', json)).status, 'AI won');
     });
   });
@@ -238,7 +259,10 @@ void main() {
     final asked = <Uri>[];
     late http.Response Function() answer;
 
-    setUp(() {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      await AppSettings.init(loadWebConfigFile: false);
       asked.clear();
       GameApi.testClient = MockClient((request) async {
         asked.add(request.url);
@@ -321,12 +345,12 @@ void main() {
     testWidgets('tell a missing game from a board the site lacks', (
       tester,
     ) async {
-      for (final (type, message, requests) in [
-        ('application/json', 'This game no longer exists', 1),
-        ('text/html', "Couldn't load the board", 2),
+      for (final (body, message, requests) in [
+        ('{"error": "Game not found"}', 'This game no longer exists', 1),
+        ('<h1>Not found</h1>', "Couldn't load the board", 2),
       ]) {
         asked.clear();
-        answer = () => http.Response('', 404, headers: {'content-type': type});
+        answer = () => http.Response(body, 404);
         await show(tester, 'https://rhysfuller.com/senet/5/');
         await tester.pump();
         expect(find.text(message), findsOneWidget);

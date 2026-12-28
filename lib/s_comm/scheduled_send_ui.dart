@@ -239,7 +239,10 @@ class _ScheduledMessagesSheet extends StatelessWidget {
       message = message.withoutBubble();
     }
     Future<void> acknowledge() async {
-      if (outside) await GoSecure.of(room.client).acknowledgeEnd(room.id);
+      final thread = message.threadRoot;
+      if (outside && thread != null) {
+        await GoSecure.of(room.client).acknowledgeEnd(room.id, thread);
+      }
     }
 
     ScheduledMessage? changed;

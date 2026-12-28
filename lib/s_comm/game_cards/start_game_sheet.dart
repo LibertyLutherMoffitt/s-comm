@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
-import 'package:fluffychat/s_comm/game_cards/acquire_game.dart';
 import 'package:fluffychat/s_comm/game_cards/game_api.dart';
 import 'package:fluffychat/s_comm/game_cards/game_link.dart';
+import 'package:fluffychat/s_comm/game_cards/game_opponents.dart';
 import 'package:fluffychat/s_comm/game_cards/game_play_sheet.dart';
 import 'package:fluffychat/s_comm/game_cards/game_session.dart';
 import 'package:fluffychat/s_comm/game_cards/site_account.dart';
+import 'package:fluffychat/s_comm/game_cards/site_link.dart';
 import 'package:fluffychat/s_comm/game_cards/site_sign_in.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
@@ -18,9 +19,10 @@ import 'package:matrix/matrix.dart';
 
 /// Picks a game, starts it on the site and returns its link.
 class StartGameSheet extends StatefulWidget {
+  final Room room;
   final Future<String?>? suggestedName;
 
-  const StartGameSheet({super.key, this.suggestedName});
+  const StartGameSheet({super.key, required this.room, this.suggestedName});
 
   /// Starts a game, sends its link to [room] and opens it. The message is only
   /// the link, so it's a card here and a link to play in other apps.
@@ -30,12 +32,15 @@ class StartGameSheet extends StatefulWidget {
     EventId? threadRootEventId,
   }) async {
     if (!await showTrustUserInRoomDialog(context, room)) return;
-    if (!context.mounted || !await goSecureReady(context, room)) return;
+    if (!context.mounted ||
+        !await goSecureReady(context, room, thread: threadRootEventId)) {
+      return;
+    }
     if (!context.mounted) return;
     final name = GameNameField.suggest(room.client);
     final link = await showAdaptiveBottomSheet<GameLink>(
       context: context,
-      builder: (context) => StartGameSheet(suggestedName: name),
+      builder: (context) => StartGameSheet(room: room, suggestedName: name),
     );
     if (link == null) return;
     // Sealed if a Go Secure bubble is on.
@@ -48,12 +53,16 @@ class StartGameSheet extends StatefulWidget {
       try {
         return await send();
       } on GoSecureException {
-        return goSecureKeepAsDraft(room, link.page.toString());
+        return goSecureKeepAsDraft(
+          room,
+          link.page.toString(),
+          thread: threadRootEventId,
+        );
       }
     }
     // ignore: unawaited_futures
     sendOrExplain(context, send);
-    await GamePlaySheet.open(context, link);
+    await GamePlaySheet.open(context, link, room: room);
   }
 
   @override
@@ -62,11 +71,10 @@ class StartGameSheet extends StatefulWidget {
 
 class _StartGameSheetState extends State<StartGameSheet> {
   final _name = TextEditingController();
-  final _opponents = TextEditingController();
+  GameOpponents _opponents = const GameOpponents();
   GameKind _kind = GameKind.ttt3d;
   int _players = 2;
   int _winLength = 4;
-  int _computers = 1;
   SiteSignInNeeded? _signIn;
   bool _busy = false;
   String? _problem;
@@ -76,6 +84,8 @@ class _StartGameSheetState extends State<StartGameSheet> {
     GameKind.ttti: 'Four in a row on a board without edges',
     GameKind.qttt: 'Marks that sit on two squares until someone looks',
     GameKind.acquire: 'Found, grow and merge hotel chains',
+    GameKind.hnef: 'Vikings: bring the king to a corner, or catch him',
+    GameKind.senet: 'Race your pieces off an ancient Egyptian board',
   };
 
   /// The most players the site allows.
@@ -88,18 +98,28 @@ class _StartGameSheetState extends State<StartGameSheet> {
   @override
   void dispose() {
     _name.dispose();
-    _opponents.dispose();
     super.dispose();
   }
 
-  List<String> get _opponentNames => [
-    for (final name in _opponents.text.split(RegExp(r'[,\s]+')))
-      if (name.isNotEmpty) name,
-  ];
-
-  bool get _ready => _kind == GameKind.acquire
-      ? _opponentNames.length + _computers > 0
+  bool get _ready => _kind.needsAccount
+      ? _opponents.suit(_kind)
       : _name.text.trim().isNotEmpty;
+
+  /// What the site says about people it doesn't know by their Matrix IDs, with
+  /// the names they have here.
+  String _notLinked(List<Object?> ids) {
+    final names = [
+      for (final id in ids)
+        widget.room
+            .unsafeGetUserFromMemoryOrFallback(UserId('$id'))
+            .calcDisplayname(),
+    ];
+    final one = names.length == 1;
+    return "${names.join(' and ')} ${one ? "hasn't" : "haven't"} linked a "
+        'Matrix name on rhysfuller.com yet. Type their user name there '
+        'instead, or ask them to link it. s-comm offers that to them when '
+        'they start a game like this.';
+  }
 
   Future<void> _start() async {
     setState(() {
@@ -108,11 +128,8 @@ class _StartGameSheetState extends State<StartGameSheet> {
       _signIn = null;
     });
     try {
-      final link = _kind == GameKind.acquire
-          ? await AcquireSession.create(
-              opponents: _opponentNames,
-              computers: _computers,
-            )
+      final link = _kind.needsAccount
+          ? await _opponents.start(_kind)
           : await GameSession.create(
               _kind,
               name: _name.text.trim(),
@@ -128,6 +145,8 @@ class _StartGameSheetState extends State<StartGameSheet> {
         _signIn = e is SiteSignInNeeded ? e : null;
         _problem = switch (e) {
           SiteSignInNeeded() => null,
+          GameApiException(json: {'not_linked': final List<Object?> ids}) =>
+            _notLinked(ids),
           GameApiException(:final status, :final message) when status < 500 =>
             message,
           _ => "Couldn't start the game. Try again.",
@@ -148,28 +167,31 @@ class _StartGameSheetState extends State<StartGameSheet> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            for (final MapEntry(key: kind, value: about) in _about.entries)
-              if (kind.playsInApp)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    kind == _kind
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: kind == _kind ? theme.colorScheme.primary : null,
-                  ),
-                  title: Text(kind.title),
-                  subtitle: Text(about),
-                  selected: kind == _kind,
-                  onTap: () => setState(() {
-                    _kind = kind;
-                    _players = _players.clamp(2, _maxPlayers);
-                    _problem = null;
-                    _signIn = null;
-                  }),
-                ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final kind in _about.keys)
+                  if (kind.playsInApp)
+                    ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(kind.title),
+                      selected: kind == _kind,
+                      onSelected: (_) => setState(() {
+                        _kind = kind;
+                        _players = _players.clamp(2, _maxPlayers);
+                        _problem = null;
+                        _signIn = null;
+                      }),
+                    ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(_about[_kind]!),
+            ),
             if (_maxPlayers > 2)
-              _NumberTile(
+              GameNumberTile(
                 label: 'Players',
                 value: _players,
                 from: 2,
@@ -177,7 +199,7 @@ class _StartGameSheetState extends State<StartGameSheet> {
                 onChanged: (value) => setState(() => _players = value),
               ),
             if (_kind == GameKind.qttt)
-              _NumberTile(
+              GameNumberTile(
                 label: 'In a row to win',
                 value: _winLength,
                 from: 3,
@@ -185,23 +207,16 @@ class _StartGameSheetState extends State<StartGameSheet> {
                 onChanged: (value) => setState(() => _winLength = value),
               ),
             const SizedBox(height: 8),
-            if (_kind == GameKind.acquire) ...[
-              TextField(
-                controller: _opponents,
-                autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'Opponents',
-                  helperText:
-                      'Their rhysfuller.com user names, with commas between',
-                ),
+            if (_kind.needsAccount) ...[
+              GameOpponentPicker(
+                // Starts over where the number of opponents is another.
+                key: ValueKey(_kind == GameKind.acquire),
+                kind: _kind,
+                room: widget.room,
+                onChanged: (opponents) =>
+                    setState(() => _opponents = opponents),
               ),
-              _NumberTile(
-                label: 'Computer players',
-                value: _computers,
-                from: 0,
-                to: 5,
-                onChanged: (value) => setState(() => _computers = value),
-              ),
+              if (_signIn == null) SiteLinkPrompt(client: widget.room.client),
             ] else
               GameNameField(
                 controller: _name,
@@ -218,13 +233,13 @@ class _StartGameSheetState extends State<StartGameSheet> {
               ),
             if (_signIn case final signIn?)
               SiteSignInPrompt(
-                what: 'Acquire',
+                what: _kind.title,
                 possible: signIn.possible,
                 onSignedIn: _start,
               )
             else
               ListenableBuilder(
-                listenable: Listenable.merge([_name, _opponents]),
+                listenable: _name,
                 builder: (context, _) => FilledButton(
                   onPressed: _busy || !_ready ? null : _start,
                   child: Text(_busy ? 'Starting…' : 'Start and send'),
@@ -235,34 +250,4 @@ class _StartGameSheetState extends State<StartGameSheet> {
       ),
     );
   }
-}
-
-class _NumberTile extends StatelessWidget {
-  final String label;
-  final int value;
-  final int from;
-  final int to;
-  final void Function(int) onChanged;
-
-  const _NumberTile({
-    required this.label,
-    required this.value,
-    required this.from,
-    required this.to,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text(label),
-    trailing: DropdownButton<int>(
-      value: value,
-      items: [
-        for (var i = from; i <= to; i++)
-          DropdownMenuItem(value: i, child: Text('$i')),
-      ],
-      onChanged: (value) => onChanged(value!),
-    ),
-  );
 }

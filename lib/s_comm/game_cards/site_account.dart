@@ -39,7 +39,7 @@ typedef BrowserSignIn = Future<Uri> Function(Uri url, Uri redirectUrl);
 /// Your rhysfuller.com account, for what needs one. You sign in once in
 /// the browser (OAuth authorization code with PKCE); after that the access
 /// token is renewed by itself. It's only good for playing and
-/// for reading your feed.
+/// for your feed.
 abstract class SiteAccount {
   static final _oauth = Uri.parse('https://rhysfuller.com/o/');
   static const _clientId = 's-comm';
@@ -175,6 +175,7 @@ abstract class SiteAccount {
     }
     await signOut();
     await _save(tokens);
+    _changes++;
   }
 
   static Future<bool> isSignedIn() async => await _load() != null;
@@ -184,6 +185,7 @@ abstract class SiteAccount {
     final tokens = await _load();
     if (tokens == null) return;
     await _save(null);
+    _changes++;
     try {
       await _post('revoke_token/', {'token': tokens.refresh});
     } catch (e, s) {
@@ -223,6 +225,10 @@ abstract class SiteAccount {
     }
     return null;
   }
+
+  /// Goes up when you sign in or out.
+  static int get changes => _changes;
+  static int _changes = 0;
 
   static Future<void> _save(_Tokens? tokens) async {
     final value = tokens == null ? null : jsonEncode(tokens.toJson());
