@@ -6,6 +6,7 @@
 import 'package:async/async.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
+import 'package:fluffychat/s_comm/feed/feed_entry.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:go_router/go_router.dart';
@@ -62,6 +63,18 @@ class ClientChooserButton extends StatelessWidget {
           ],
         ),
       ),
+      // s-comm: the Feed, if it's on.
+      if (sCommFeedOn)
+        const PopupMenuItem(
+          value: SettingsAction.feed,
+          child: Row(
+            children: [
+              Icon(Icons.rss_feed_outlined),
+              SizedBox(width: 18),
+              Flexible(child: Text('Feed')),
+            ],
+          ),
+        ),
       PopupMenuItem(
         value: SettingsAction.archive,
         child: Row(
@@ -225,6 +238,9 @@ class ClientChooserButton extends StatelessWidget {
         case SettingsAction.archive:
           context.go('/rooms/archive');
           break;
+        case SettingsAction.feed: // s-comm
+          context.go('/rooms/feed');
+          break;
         case SettingsAction.setStatus:
           controller.setStatus();
           break;
@@ -241,4 +257,5 @@ enum SettingsAction {
   support,
   settings,
   archive,
+  feed, // s-comm
 }

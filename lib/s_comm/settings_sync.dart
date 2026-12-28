@@ -66,6 +66,8 @@ final Map<String, Object> sCommSyncedSettings = {
     s.key: s.defaultValue as Object,
   for (final s in <SCommSetting<Object>>[
     SCommSettings.gameCards,
+    SCommSettings.feed,
+    SCommSettings.feedPictures,
     SCommSettings.vimMode,
     SCommSettings.vimMacros,
     SCommSettings.notificationHooks,

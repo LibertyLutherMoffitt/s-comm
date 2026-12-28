@@ -39,7 +39,7 @@ typedef BrowserSignIn = Future<Uri> Function(Uri url, Uri redirectUrl);
 /// Your rhysfuller.com account, for what needs one. You sign in once in
 /// the browser (OAuth authorization code with PKCE); after that the access
 /// token is renewed by itself. It's only good for playing and
-/// for reading your feed.
+/// for your feed.
 abstract class SiteAccount {
   static final _oauth = Uri.parse('https://rhysfuller.com/o/');
   static const _clientId = 's-comm';

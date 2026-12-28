@@ -8,6 +8,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/desktop_tray.dart';
+import 'package:fluffychat/s_comm/feed/feed_entry.dart';
 import 'package:fluffychat/s_comm/go_secure/settings.dart';
 import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
@@ -85,6 +86,7 @@ class SettingsChatView extends StatelessWidget {
                     'games going on at the top of a chat. Your device asks '
                     'the site for them, so the site sees your IP address.',
               ),
+              const SCommFeedSettings(), // s-comm
               // s-comm: link previews made when you send a link.
               const SCommSwitchListTile(
                 setting: SCommSettings.sendLinkPreviews,

@@ -22,6 +22,7 @@ import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/feed/feed_actions.dart';
 import 'package:fluffychat/s_comm/feed_share/feed_share_sheet.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
@@ -406,6 +407,10 @@ class ChatController extends State<ChatPageWithRoom>
                 goSecure.sendText(room, item.value, linkPreviews: previews),
           ),
         );
+      }
+      // s-comm: an article from the Feed.
+      if (item is FeedShareItem) {
+        sendOrExplain(context, () => item.article.send(room));
       }
       if (item is ContentShareItem) {
         sendOrExplain(
