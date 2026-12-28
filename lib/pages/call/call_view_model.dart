@@ -9,6 +9,8 @@ import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/call_error.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -75,6 +77,14 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   late final Future<void> _setUp;
   bool _closed = false, _disposed = false;
 
+  /// Setting up and joining take a while, and may end after hanging up.
+  bool get _hungUp => _closed || _disposed;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   CallViewModel({required this.room}) : super(CallViewModelState()) {
     _setUp = _init();
     _setUp.then((_) => _start()).catchError((Object e, StackTrace s) {
@@ -82,6 +92,70 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       if (_disposed) return;
       value.error = e;
       notifyListeners();
+    });
+  }
+
+  /// s-comm: whether the call was joined and then lost the call server.
+  bool get _lost =>
+      startTime != null &&
+      !value.isLoading &&
+      !_closed &&
+      value.room?.connectionState == lk.ConnectionState.disconnected;
+
+  /// s-comm: what is wrong with the call now, if anything.
+  Object? get callError =>
+      value.error ??
+      (_lost ||
+              (startTime != null &&
+                  value.room?.connectionState ==
+                      lk.ConnectionState.reconnecting)
+          ? lk.MediaConnectException()
+          : null);
+
+  /// s-comm: whether joining failed or the call was lost, so that it can be
+  /// tried again.
+  bool get canRetry => value.error != null || _lost;
+
+  /// s-comm: called when a call between two people is over, as the other one
+  /// hung up or [declined] it.
+  void Function({required bool declined})? onOver;
+  StreamSubscription? _onDecline;
+  Timer? _leftAlone;
+  bool _hadCompany = false, _declined = false;
+
+  bool get _isAlone =>
+      value.room?.remoteParticipants.isEmpty != false &&
+      room.getOtherMatrixRtcMembers().isEmpty;
+
+  /// s-comm: ends a direct call once the other one has left. They may only have
+  /// lost the connection or reloaded, so wait whether they come back.
+  void _endIfLeftAlone() {
+    _leftAlone?.cancel();
+    if (!room.isDirectChat || !_hadCompany || !_isAlone) return;
+    _leftAlone = Timer(const Duration(seconds: 5), () {
+      if (!_isAlone || _closed || _disposed || callError != null) return;
+      onOver?.call(declined: false);
+    });
+  }
+
+  String? _ringId;
+
+  /// Before ringing, as a decline can come before we are connected.
+  void _listenForDecline() {
+    _declined = false;
+    _ringId = null;
+    _onDecline?.cancel();
+    if (!room.isDirectChat) return;
+    _onDecline = SCommCallRing.declines(room, () => _ringId).listen((event) {
+      if (event.senderId == room.client.userID ||
+          _hadCompany ||
+          _closed ||
+          _disposed) {
+        return;
+      }
+      _declined = true;
+      // Otherwise once connected, as that can't be stopped halfway.
+      if (!value.isLoading) onOver?.call(declined: true);
     });
   }
 
@@ -179,26 +253,62 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     final forwardParticipants = canJustForwardToNewUsers
         ? currentParticipants.difference(_lastSharedParticipants)
         : currentParticipants;
-    final deviceKeys = <DeviceKeys>[];
-    for (final membershipId in forwardParticipants) {
-      final membershipParts = membershipId.split(':');
-      final deviceId = membershipParts.removeLast();
-      final userId = membershipParts.join(':');
-      final keys = room.client.userDeviceKeys[userId]?.deviceKeys[deviceId];
-      if (keys == null) {
-        Logs().w('No device keys found for $membershipId');
-        continue;
-      }
-      deviceKeys.add(keys);
+    _lastSharedParticipants = currentParticipants;
+    unawaited(_shareKey(key, index, ownMemberId, forwardParticipants));
+  }
+
+  /// s-comm: joining doesn't wait for this, as the first message to a device
+  /// can take a while.
+  Future<void> _shareKey(
+    Uint8List key,
+    int index,
+    String ownMemberId,
+    Set<String> membershipIds,
+  ) async {
+    var failed = membershipIds;
+    try {
+      final (deviceKeys, unknown) = await _deviceKeysOf(membershipIds);
+      await room.shareMatrixRtcCallKey(
+        key: key,
+        index: index,
+        memberId: ownMemberId,
+        deviceKeys: deviceKeys,
+      );
+      failed = unknown;
+    } catch (e, s) {
+      Logs().w('Unable to share the call key', e, s);
+    }
+    // Tried again with the next change.
+    if (failed.isNotEmpty) {
+      _lastSharedParticipants = _lastSharedParticipants.difference(failed);
+    }
+  }
+
+  /// s-comm: the devices with these membership IDs, and the IDs without one.
+  /// The devices of others are only known already if we share an encrypted
+  /// chat. Without the key they would never see or hear us, so ask for them.
+  Future<(List<DeviceKeys>, Set<String>)> _deviceKeysOf(
+    Set<String> membershipIds,
+  ) async {
+    DeviceKeys? find(String membershipId) {
+      final colon = membershipId.lastIndexOf(':');
+      return room
+          .client
+          .userDeviceKeys[membershipId.substring(0, colon)]
+          ?.deviceKeys[membershipId.substring(colon + 1)];
     }
 
-    _lastSharedParticipants = currentParticipants;
-    await room.shareMatrixRtcCallKey(
-      key: key,
-      index: index,
-      memberId: ownMemberId,
-      deviceKeys: deviceKeys,
-    );
+    final ids = membershipIds.where((id) => id.contains(':'));
+    final unknownUsers = ids
+        .where((id) => find(id) == null)
+        .map((id) => id.substring(0, id.lastIndexOf(':')))
+        .toSet();
+    if (unknownUsers.isNotEmpty) {
+      await room.client.updateUserDeviceKeys(additionalUsers: unknownUsers);
+    }
+    final unknown = ids.where((id) => find(id) == null).toSet();
+    if (unknown.isNotEmpty) Logs().w('No device keys found for $unknown');
+    return (ids.map(find).nonNulls.toList(), unknown);
   }
 
   Future<void> _init() async {
@@ -262,6 +372,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           liveKitRoom.localParticipant?.identity) {
         return;
       }
+      _hadCompany = true;
       if (waitForOtherSide) {
         waitForOtherSide = false;
         await _audioPlayer.stop();
@@ -277,7 +388,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       _playJoinSound();
     });
 
-    liveKitRoom.events.on<lk.ParticipantDisconnectedEvent>(_playLeaveSound);
+    liveKitRoom.events.on<lk.ParticipantDisconnectedEvent>((event) {
+      _playLeaveSound();
+      _endIfLeftAlone();
+    });
 
     liveKitRoom.events.on<lk.TrackE2EEStateEvent>((event) {
       if (event.state == .kOk || event.state == .kNew) {
@@ -294,17 +408,30 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       Logs().e('LiveKit E2EE Error', event);
     });
 
+    if (_disposed) {
+      await liveKitRoom.dispose();
+      value.room = null;
+      return;
+    }
     liveKitRoom.addListener(notifyListeners);
   }
 
   /// Joins right away when answering a direct call, otherwise shows the
   /// camera preview.
   Future<void> _start() async {
-    if (room.isDirectChat && room.hasActiveMatrixRtcCall) {
+    if (_hungUp) return;
+    if (room.isDirectChat && room.getOtherMatrixRtcMembers().isNotEmpty) {
       await connect();
     } else {
-      value.localVideoTrack = await _tryCreateCameraTrack();
-      if (room.getActiveMatrixRtcMembers().firstOrNull?.callIntent == .voice) {
+      final track = await _tryCreateCameraTrack();
+      if (_disposed) {
+        // Or the camera stays on.
+        await track?.stop();
+        await track?.dispose();
+        return;
+      }
+      value.localVideoTrack = track;
+      if (room.getOtherMatrixRtcMembers().firstOrNull?.callIntent == .voice) {
         value.localVideoTrack?.mute();
       }
       value.localVideoTrack?.addListener(notifyListeners);
@@ -388,14 +515,16 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       _closed = false;
       notifyListeners();
       await _setUp;
+      if (_hungUp) return;
       final playWaitingSound =
-          !room.hasActiveMatrixRtcCall && room.isDirectChat;
+          room.getOtherMatrixRtcMembers().isEmpty && room.isDirectChat;
 
       final intent =
-          room.getActiveMatrixRtcMembers().firstOrNull?.callIntent ??
+          room.getOtherMatrixRtcMembers().firstOrNull?.callIntent ??
           (value.localVideoTrack?.muted == false ? .video : .voice);
       if (PlatformInfos.isMobile) await _setSpeakerOn(intent == .video);
 
+      timeline?.cancelSubscriptions();
       timeline = await room.getTimeline(onInsert: _onNewTimelineEvent);
       // Scheduled before joining, so a crash right after joining still leaves.
       _delayedLeave?.restartTimer.cancel();
@@ -406,7 +535,20 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         Logs().w('Unable to schedule delayed leave event', e, s);
         return null;
       });
-      final credentials = await room.joinMatrixRtcCall(intent: intent);
+      if (_hungUp) {
+        timeline?.cancelSubscriptions();
+        return await _leaveCall();
+      }
+      _listenForDecline();
+      final credentials = await room.joinMatrixRtcCall(
+        intent: intent,
+        onRing: (eventId) => _ringId = eventId,
+      );
+      if (_hungUp) {
+        timeline?.cancelSubscriptions();
+        return await _leaveCall(joined: true);
+      }
+      _onCallMembersChanged?.cancel();
       _onCallMembersChanged = room.client.onSync.stream
           .where(
             (syncUpdate) => [
@@ -417,12 +559,16 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           .listen((_) {
             notifyListeners();
             _createKeyAndShare();
+            _endIfLeftAlone();
+            stayListed(intent, credentials.foci);
           });
       await _createKeyAndShare();
 
       final liveKitRoom = value.room;
       // Call was hung up while we were connecting.
-      if (liveKitRoom == null) return;
+      if (liveKitRoom == null || _hungUp) {
+        return await _leaveCall(joined: true);
+      }
       final previewTrack = value.localVideoTrack;
       value.localVideoTrack = null;
       previewTrack?.removeListener(notifyListeners);
@@ -461,6 +607,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         );
       });
       startTime = DateTime.now();
+      // Or they were only listed still, and leave that list soon.
+      if (liveKitRoom.remoteParticipants.isNotEmpty || !playWaitingSound) {
+        _hadCompany = true;
+      }
+      stayListed(intent, credentials.foci);
 
       if (PlatformInfos.isMobile) {
         final activeCalls = await FlutterCallkitIncoming.activeCalls();
@@ -496,6 +647,8 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     } catch (e, s) {
       Logs().e('Error while connecting', e, s);
       value.error = e;
+      // s-comm: a next try shares its key with everyone again.
+      _lastSharedParticipants = {};
       // Don't leave a membership behind that others would show as a
       // participant waiting for media.
       await _leaveCall().catchError((e, s) {
@@ -503,20 +656,72 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       });
       // Camera or microphone permission denied by the user.
       if (e is String && e.contains('NotAllowedError')) return;
+      // s-comm: the call says so. The dialog would open behind it and show up
+      // after hanging up.
+      if (SCommCallError.isConnection(e)) return;
       ErrorReporter(null, 'Unable to connect').onErrorCallback(e, s);
     } finally {
       value.isLoading = false;
       notifyListeners();
     }
+    if (_declined && !_closed && !_disposed) onOver?.call(declined: true);
+  }
+
+  bool _listingAgain = false;
+
+  /// s-comm: lists us as a member of the call again if we were taken off while
+  /// in it. That happens when the leave that was scheduled before a reload or
+  /// by a computer that then slept is sent. Without it the others neither see
+  /// us nor share their keys.
+  @visibleForTesting
+  Future<void> stayListed(
+    MatrixRtcCallIntent intent,
+    List<MatrixRtcFocusPreferred> foci,
+  ) async {
+    if (room.ownMatrixRtcMembership != null ||
+        _listingAgain ||
+        _closed ||
+        _disposed ||
+        startTime == null ||
+        canRetry) {
+      return;
+    }
+    _listingAgain = true;
+    try {
+      Logs().i('We were taken off the call, joining again');
+      final delayedLeave = _delayedLeave;
+      try {
+        if (delayedLeave != null) {
+          await room.client.manageDelayedEvent(delayedLeave.delayId, .restart);
+        }
+      } catch (_) {
+        // It was the one that was sent, so the next crash needs a new one.
+        delayedLeave?.restartTimer.cancel();
+        _delayedLeave = await room.scheduleDelayedMatrixRtcLeave();
+      }
+      if (_hungUp) return await _leaveCall();
+      await room.setMatrixRtcMembershipState(foci, intent: intent);
+      // Hung up in the meantime: that found nothing to leave yet.
+      if (_hungUp) await _leaveCall(joined: true);
+    } catch (e, s) {
+      Logs().w('Unable to join the call again', e, s);
+    } finally {
+      _listingAgain = false;
+    }
   }
 
   /// Ends our call membership, if there is one, so other clients don't keep
-  /// showing us as a participant waiting for media.
-  Future<void> _leaveCall() async {
+  /// showing us as a participant waiting for media. With [joined] also if the
+  /// membership hasn't come back from the server yet.
+  Future<void> _leaveCall({bool joined = false}) async {
     _resendCallMemberState?.cancel();
     final delayedLeave = _delayedLeave;
     _delayedLeave = null;
-    if (delayedLeave == null && room.ownMatrixRtcMembership == null) return;
+    if (!joined &&
+        delayedLeave == null &&
+        room.ownMatrixRtcMembership == null) {
+      return;
+    }
     await room.leaveMatrixRtcCall(delayedLeave: delayedLeave);
   }
 
@@ -548,6 +753,8 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   @override
   void dispose() {
     _disposed = true;
+    _onDecline?.cancel();
+    _leftAlone?.cancel();
     _onCallEncryptionKeysSub?.cancel();
     _onCallMembersChanged?.cancel();
     _resendCallMemberState?.cancel();
@@ -603,7 +810,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   Future<void> _playJoinSound() => _playSoundIndex(_joinSource);
 
-  Future<void> _playLeaveSound([_]) => _playSoundIndex(_leaveSource);
+  Future<void> _playLeaveSound() => _playSoundIndex(_leaveSource);
 
   Future<void> _playRaiseHandSound() => _playSoundIndex(_raiseHandSource);
 

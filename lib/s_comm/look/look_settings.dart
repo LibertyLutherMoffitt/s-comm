@@ -6,7 +6,6 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/look/color_picker.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
-import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/look/shared_theme.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -74,8 +73,8 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
                       preset,
                       setPrimaryColor: _setPrimary,
                     );
-                    // White text only exists in dark mode.
-                    if (preset.whiteText) {
+                    // White text and pure black only exist in dark mode.
+                    if (preset.whiteText || preset.amoled) {
                       await themeController.setThemeMode(ThemeMode.dark);
                     }
                     if (mounted) setState(() {});
@@ -134,23 +133,45 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           title: 'White text',
           subtitle: 'White and grey instead of colours in dark mode',
         ),
-        _Choice(
-          'Font',
-          SCommFont.values,
-          SCommLook.font,
-          (v) => switch (v) {
-            SCommFont.system => SCommSystemFont.family ?? 'System font',
-            SCommFont.jetBrainsMono => 'JetBrains Mono',
-            SCommFont.runic => 'Runic',
+        // The way back out of the runes stays in Latin letters.
+        SwitchListTile.adaptive(
+          value: SCommLook.runes,
+          title: Text('Rune letters', style: SCommLook.exactText),
+          subtitle: Text(
+            'Draws letters as runes, with any theme. The eye button at the top '
+            'of a chat shows Latin letters',
+            style: SCommLook.exactText,
+          ),
+          onChanged: (on) async {
+            await SCommLook.setRunes(on);
+            if (mounted) setState(() {});
           },
-          SCommSettings.font,
-          () {
-            SCommPeek.reset();
-            setState(() {});
-          },
-          // The runes come with a preset, the other fonts don't.
-          partOfPreset: SCommLook.font == SCommFont.runic,
-          labelStyle: SCommLook.exactText,
+        ),
+        ListTile(
+          title: const Text('Font'),
+          trailing: DropdownButton<SCommFont>(
+            value: SCommLook.font,
+            underline: const SizedBox.shrink(),
+            items: [
+              for (final font in SCommFont.values)
+                // The runes have a switch of their own.
+                if (font != SCommFont.runic)
+                  DropdownMenuItem(
+                    value: font,
+                    child: Text(
+                      font == SCommFont.system
+                          ? SCommSystemFont.family ?? 'System font'
+                          : 'JetBrains Mono',
+                      style: SCommLook.exactText,
+                    ),
+                  ),
+            ],
+            onChanged: (font) async {
+              if (font == null) return;
+              await SCommLook.setFont(font);
+              if (mounted) setState(() {});
+            },
+          ),
         ),
         Divider(color: theme.dividerColor),
         _Heading('Message style'),
@@ -253,8 +274,8 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
           trailing: Text('× ${SCommLook.avatarScale.toStringAsFixed(1)}'),
         ),
         Slider.adaptive(
-          min: 0.6,
-          max: 1.6,
+          min: SCommLook.minAvatarScale,
+          max: SCommLook.maxAvatarScale,
           divisions: 10,
           value: SCommLook.avatarScale,
           onChanged: (v) async {
@@ -308,7 +329,6 @@ class _Choice<T extends Enum> extends StatelessWidget {
   final SCommSetting<String> setting;
   final VoidCallback onChanged;
   final bool partOfPreset;
-  final TextStyle? labelStyle;
 
   const _Choice(
     this.title,
@@ -318,7 +338,6 @@ class _Choice<T extends Enum> extends StatelessWidget {
     this.setting,
     this.onChanged, {
     this.partOfPreset = true,
-    this.labelStyle,
   });
 
   @override
@@ -329,10 +348,7 @@ class _Choice<T extends Enum> extends StatelessWidget {
       underline: const SizedBox.shrink(),
       items: [
         for (final v in values)
-          DropdownMenuItem(
-            value: v,
-            child: Text(label(v), style: labelStyle),
-          ),
+          DropdownMenuItem(value: v, child: Text(label(v))),
       ],
       onChanged: (v) async {
         if (v == null) return;

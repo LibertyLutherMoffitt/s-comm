@@ -72,6 +72,7 @@ FluffyChat has, plus the following.
 
 **🎨 Your colours, everywhere**
 - Presets: ws42, Discord, Signal, Telegram, Google Messages, Terminal (iamb), AMOLED
+- Rune letters, with any of them
 - Any main, background and accent colour
 - Bubble shapes, message layouts, avatar shapes and sizes
 - JetBrains Mono with ligatures and full colour emoji, bundled

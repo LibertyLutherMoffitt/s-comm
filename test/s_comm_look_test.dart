@@ -6,9 +6,12 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/look/look_settings.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
+import 'package:fluffychat/s_comm/look/shared_theme.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
+import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +29,7 @@ void main() {
     await AppSettings.init(loadWebConfigFile: false);
     // The store outlives a test.
     await SCommSettings.font.reset();
+    await SCommSettings.runes.reset();
     SCommPeek.reset();
   });
 
@@ -165,5 +169,72 @@ void main() {
     await SCommSettings.font.setItem(SCommFont.jetBrainsMono.name);
     await apply('signal');
     expect(SCommLook.font, SCommFont.jetBrainsMono);
+  });
+
+  test('runes turned on by hand stay with every look', () async {
+    await SCommSettings.font.setItem(SCommFont.jetBrainsMono.name);
+    await SCommLook.setRunes(true);
+    for (final id in ['signal', 'amoled_runic', 'discord']) {
+      await apply(id);
+      expect(SCommLook.showsRunes, isTrue, reason: id);
+      expect(SCommSettings.themePreset.value, id);
+    }
+    await SCommLook.setFont(SCommFont.jetBrainsMono);
+    expect(SCommLook.showsRunes, isTrue);
+    SCommPeek.toggle();
+    expect(SCommLook.textFontFamily, SCommFonts.jetBrainsMono);
+    SCommPeek.toggle();
+    await SCommLook.setRunes(false);
+    expect(SCommLook.textFontFamily, SCommFonts.jetBrainsMono);
+    expect(SCommLook.exactText, isNull);
+  });
+
+  test('the switch also turns off runes that came with a look', () async {
+    await apply('amoled_runic');
+    expect(SCommLook.runes, isTrue);
+    await SCommLook.setRunes(false);
+    expect(SCommLook.showsRunes, isFalse);
+    expect(SCommLook.amoled, isTrue);
+
+    // Picking a font keeps them.
+    await apply('amoled_runic');
+    await SCommLook.setFont(SCommFont.jetBrainsMono);
+    expect(SCommLook.showsRunes, isTrue);
+  });
+
+  test('a shared theme has the runes, also for an older s-comm', () async {
+    Object? font() =>
+        (SCommSharedTheme.current('x')['settings'] as Map)['font'];
+    expect(font(), 'system');
+    await SCommLook.setRunes(true);
+    expect(font(), 'runic');
+  });
+
+  testWidgets('Settings > Style has a switch for the runes', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(600, 3000);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ThemeBuilder(
+        builder: (context, mode, color) => const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: SCommLookSettings()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final runes = find.widgetWithText(SwitchListTile, 'Rune letters');
+    await tester.tap(runes);
+    await tester.pumpAndSettle();
+    expect(SCommLook.showsRunes, isTrue);
+    expect(tester.widget<SwitchListTile>(runes).value, isTrue);
+    await tester.tap(find.text('Signal'));
+    await tester.pumpAndSettle();
+    expect(SCommLook.showsRunes, isTrue);
+    await tester.tap(runes);
+    await tester.pumpAndSettle();
+    expect(SCommLook.showsRunes, isFalse);
   });
 }

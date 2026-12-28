@@ -44,7 +44,13 @@ class StartGameSheet extends StatefulWidget {
       link.page.toString(),
       threadRootEventId: threadRootEventId,
     );
-    if (!context.mounted) return send();
+    if (!context.mounted) {
+      try {
+        return await send();
+      } on GoSecureException {
+        return goSecureKeepAsDraft(room, link.page.toString());
+      }
+    }
     // ignore: unawaited_futures
     sendOrExplain(context, send);
     await GamePlaySheet.open(context, link);
@@ -211,7 +217,11 @@ class _StartGameSheetState extends State<StartGameSheet> {
                 ),
               ),
             if (_signIn case final signIn?)
-              SiteSignInPrompt(possible: signIn.possible, onSignedIn: _start)
+              SiteSignInPrompt(
+                what: 'Acquire',
+                possible: signIn.possible,
+                onSignedIn: _start,
+              )
             else
               ListenableBuilder(
                 listenable: Listenable.merge([_name, _opponents]),

@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -34,6 +35,8 @@ class PermissionsListTile extends StatelessWidget {
           return L10n.of(context).sendMessages;
         case 'state_default':
           return L10n.of(context).changeGeneralChatSettings;
+        case 'historical': // s-comm
+          return 'Import old messages';
         case 'ban':
           return L10n.of(context).banFromChat;
         case 'kick':
@@ -84,47 +87,50 @@ class PermissionsListTile extends StatelessWidget {
         : permission >= 50
         ? Colors.blueAccent
         : Colors.greenAccent;
+    // s-comm: large text leaves no room beside it.
+    final below = SCommTextSize.isLarge(context);
+    final level = Material(
+      color: color.withAlpha(32),
+      borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
+      child: DropdownButton<int>(
+        isExpanded: below,
+        padding: const EdgeInsets.symmetric(horizontal: 8.0),
+        borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
+        underline: const SizedBox.shrink(),
+        onChanged: canEdit ? onChanged : null,
+        value: permission,
+        items: [
+          DropdownMenuItem(
+            value: permission < 50 ? permission : 0,
+            child: Text(
+              L10n.of(context).userLevel(permission < 50 ? permission : 0),
+            ),
+          ),
+          DropdownMenuItem(
+            value: permission < 100 && permission >= 50 ? permission : 50,
+            child: Text(
+              L10n.of(context).moderatorLevel(
+                permission < 100 && permission >= 50 ? permission : 50,
+              ),
+            ),
+          ),
+          DropdownMenuItem(
+            value: permission >= 100 ? permission : 100,
+            child: Text(
+              L10n.of(context).adminLevel(permission >= 100 ? permission : 100),
+            ),
+          ),
+          DropdownMenuItem(value: null, child: Text(L10n.of(context).custom)),
+        ],
+      ),
+    );
     return ListTile(
       title: Text(
         getLocalizedPowerLevelString(context),
         style: theme.textTheme.titleSmall,
       ),
-      trailing: Material(
-        color: color.withAlpha(32),
-        borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
-        child: DropdownButton<int>(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-          borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
-          underline: const SizedBox.shrink(),
-          onChanged: canEdit ? onChanged : null,
-          value: permission,
-          items: [
-            DropdownMenuItem(
-              value: permission < 50 ? permission : 0,
-              child: Text(
-                L10n.of(context).userLevel(permission < 50 ? permission : 0),
-              ),
-            ),
-            DropdownMenuItem(
-              value: permission < 100 && permission >= 50 ? permission : 50,
-              child: Text(
-                L10n.of(context).moderatorLevel(
-                  permission < 100 && permission >= 50 ? permission : 50,
-                ),
-              ),
-            ),
-            DropdownMenuItem(
-              value: permission >= 100 ? permission : 100,
-              child: Text(
-                L10n.of(
-                  context,
-                ).adminLevel(permission >= 100 ? permission : 100),
-              ),
-            ),
-            DropdownMenuItem(value: null, child: Text(L10n.of(context).custom)),
-          ],
-        ),
-      ),
+      subtitle: below ? level : null,
+      trailing: below ? null : level,
     );
   }
 }

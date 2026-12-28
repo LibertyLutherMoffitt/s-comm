@@ -63,6 +63,23 @@ void main() {
     expect(shown(), '|one two.three  four');
   });
 
+  test('G and gg with a line number', () {
+    run('one\ntwo\nthree|', '1G');
+    expect(shown(), '|one\ntwo\nthree');
+    SCommComposerVim.feed('G');
+    expect(shown(), 'one\ntwo\n|three');
+    run('one\ntwo\nthree|', '2G');
+    expect(shown(), 'one\n|two\nthree');
+    run('one\ntwo\nthree|', '2gg');
+    expect(shown(), 'one\n|two\nthree');
+    run('one\ntwo\nthree|', '9G');
+    expect(shown(), 'one\ntwo\n|three');
+    run('one\ntwo\nthree\nfour|', 'ggd2G');
+    expect(c.text, 'three\nfour');
+    run('one\ntwo\nthree|', 'd1G');
+    expect(c.text, '');
+  });
+
   test('dw, cw, x, D', () {
     run('|alpha beta gamma', '0dw');
     expect(c.text, 'beta gamma');
@@ -117,6 +134,29 @@ void main() {
     expect(c.text, 'hello world');
     SCommComposerVim.feed('<C-r>');
     expect(c.text, 'world');
+  });
+
+  test('undo takes back a change with what was typed for it', () {
+    for (final (keys, changed) in [
+      ('ciw', 'one X three'),
+      ('cc', 'X'),
+      ('o', 'one two three\nX'),
+      ('i', 'one Xtwo three'),
+    ]) {
+      run('one |two three', 'l$keys');
+      c.value = c.value.replaced(c.selection, 'X');
+      expect(c.text, changed);
+      SCommComposerVim.enter(c);
+      SCommComposerVim.feed('u');
+      expect(c.text, 'one two three', reason: keys);
+      SCommComposerVim.feed('<C-r>');
+      expect(c.text, changed, reason: keys);
+    }
+    // Nothing typed: u takes back the change before.
+    run('one two|', '0dwi');
+    SCommComposerVim.enter(c);
+    SCommComposerVim.feed('u');
+    expect(c.text, 'one two');
   });
 
   test('visual mode', () {

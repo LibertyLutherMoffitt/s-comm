@@ -11,40 +11,59 @@ import 'dart:typed_data';
 import 'package:async/async.dart';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
 import 'package:matrix/matrix.dart' hide Result;
 
+/// s-comm: The LiveKit services in a homeserver's answer about MatrixRTC
+/// transports. The unstable endpoint calls them `rtc_transports`, each with a
+/// `livekit_service_url`; `url` can also be the media server itself (wss:).
+List<String> sCommLiveKitServiceUrls(Map<String, Object?> json) => [
+  for (final transport
+      in json.tryGetList<Map<String, Object?>>(
+            'rtc_transports',
+            TryGet.silent,
+          ) ??
+          json.tryGetList<Map<String, Object?>>('transports', TryGet.silent) ??
+          const <Map<String, Object?>>[])
+    if (const {
+      'livekit',
+      'm.livekit',
+    }.contains(transport.tryGet<String>('type', TryGet.silent)))
+      if (transport.tryGet<String>('livekit_service_url', TryGet.silent) ??
+              transport.tryGet<String>('url', TryGet.silent)
+          case final String url when url.startsWith(RegExp('https?://')))
+        url,
+];
+
 extension MatrixRtcClientExtension on Client {
   Future<List<String>> getLiveKitServiceUrls() async {
-    final wellKnown = await getWellknown();
-
+    // s-comm: a login that expired while the app was closed is only renewed
+    // with the first sync, which can come after this.
+    await ensureNotSoftLoggedOut();
     final rtcTransportsResult = await Result.capture(
-      request(
-        .GET,
-        '/_matrix/client/unstable/org.matrix.msc4143/rtc/transports',
-      ),
+      request(.GET, '/client/unstable/org.matrix.msc4143/rtc/transports'),
     );
-    final rtcTransports =
-        rtcTransportsResult.asValue?.value
-            .tryGetList<Map<String, Object?>>('transports')
-            ?.where((map) => map.tryGet<String>('type') == 'm.livekit')
-            .map((map) => map.tryGet<String>('url'))
-            .whereType<String>()
-            .toList() ??
-        [];
+    final rtcTransports = sCommLiveKitServiceUrls(
+      rtcTransportsResult.asValue?.value ?? const {},
+    );
     if (rtcTransports.isNotEmpty) return rtcTransports;
 
-    final rtcFociMap = wellKnown.additionalProperties
-        .tryGetMap<String, Object?>(
-          'org.matrix.msc4143.rtc_foci',
-          TryGet.silent,
-        ); // Famedly style
+    // s-comm: not every homeserver has a well-known file.
+    final wellKnownResult = await Result.capture(getWellknown());
+    final wellKnown =
+        wellKnownResult.asValue?.value.additionalProperties ?? const {};
+
+    final rtcFociMap = wellKnown.tryGetMap<String, Object?>(
+      'org.matrix.msc4143.rtc_foci',
+      TryGet.silent,
+    ); // Famedly style
     if (rtcFociMap != null) {
       return [?rtcFociMap.tryGet<String>('livekit_service_url')];
     }
 
-    return wellKnown.additionalProperties
+    return wellKnown
             .tryGetList<Map<String, Object?>>('org.matrix.msc4143.rtc_foci')
             ?.map((foci) => foci.tryGet<String>('livekit_service_url'))
             .whereType<String>()
@@ -62,6 +81,17 @@ extension MatrixRtcClientExtension on Client {
 
 extension MatrixRtcRoomExtension on Room {
   bool get hasActiveMatrixRtcCall => getActiveMatrixRtcMembers().isNotEmpty;
+
+  /// s-comm: without this device, which can still be listed from a call that
+  /// ended with a reload or crash.
+  List<MatrixRtcCallMember> getOtherMatrixRtcMembers() =>
+      getActiveMatrixRtcMembers()
+          .where(
+            (member) =>
+                member.senderId != client.userID ||
+                member.deviceId != client.deviceID,
+          )
+          .toList();
 
   MatrixRtcCallIntent? get activeMatrixRtcCallIntent {
     final members = getActiveMatrixRtcMembers();
@@ -159,23 +189,25 @@ extension MatrixRtcRoomExtension on Room {
     String matrixId,
     Timeline timeline,
   ) {
-    final stateEvent =
-        states[MatrixRtcCallMember.eventType]?[_ownMatrixRtcMembershipStateKey]
-            as Event?;
-    if (stateEvent == null) return false;
-    final aggregatedEvents = timeline
-        .aggregatedEvents[stateEvent.eventId]?['m.annotation']
-        ?.where(
-          (event) =>
-              event.senderId == matrixId &&
-              event.content
-                      .tryGetMap<String, Object?>('m.relates_to')
-                      ?.tryGet<String>('key') ==
-                  '🖐️',
-        );
-    if (aggregatedEvents == null || aggregatedEvents.isEmpty) return false;
-
-    return true;
+    // s-comm: a hand is raised by reacting to one's own membership, so look at
+    // theirs. This looked at ours, so nobody else's hand was ever shown.
+    final memberships = states[MatrixRtcCallMember.eventType]?.values
+        .whereType<Event>()
+        .where((event) => event.senderId == matrixId);
+    return memberships?.any(
+          (membership) =>
+              timeline.aggregatedEvents[membership.eventId]?['m.annotation']
+                  ?.any(
+                    (event) =>
+                        event.senderId == matrixId &&
+                        event.content
+                                .tryGetMap<String, Object?>('m.relates_to')
+                                ?.tryGet<String>('key') ==
+                            '🖐️',
+                  ) ??
+              false,
+        ) ??
+        false;
   }
 
   Future<String?> raiseHandInMatrixRtcCall() async {
@@ -251,6 +283,7 @@ extension MatrixRtcRoomExtension on Room {
   Future<MatrixRtcCredentials> joinMatrixRtcCall({
     MatrixRtcCallIntent intent = MatrixRtcCallIntent.video,
     List<String>? urls,
+    void Function(String? eventId)? onRing,
   }) async {
     await postLoad();
     if (ownMatrixRtcMembership != null) {
@@ -260,7 +293,8 @@ extension MatrixRtcRoomExtension on Room {
     }
     Logs().d('[Join MatrixRtc Call] (1/5) Get LiveKit Backend Urls...');
 
-    final hasActiveMatrixRtcCall = this.hasActiveMatrixRtcCall;
+    // s-comm: not if it's only our own leftover, or nobody would be rung.
+    final hasActiveMatrixRtcCall = getOtherMatrixRtcMembers().isNotEmpty;
 
     urls ??= getActiveMatrixRtcMembers()
         .map(
@@ -281,26 +315,20 @@ extension MatrixRtcRoomExtension on Room {
     Logs().d(
       '[Join MatrixRtc Call] (2/5) Set "${MatrixRtcCallMember.eventType}" State event...',
     );
-    await setMatrixRtcMembershipState(
-      urls
-          .map(
-            (url) => MatrixRtcFocusPreferred(
-              type: 'livekit',
-              livekitServiceUrl: url,
-              livekitAlias: id,
-            ),
-          )
-          .toList(),
-      intent: intent,
-    );
+    final foci = urls
+        .map(
+          (url) => MatrixRtcFocusPreferred(
+            type: 'livekit',
+            livekitServiceUrl: url,
+            livekitAlias: id,
+          ),
+        )
+        .toList();
+    await setMatrixRtcMembershipState(foci, intent: intent);
 
+    // s-comm: tells what kind of call it is, and can be declined.
     if (!hasActiveMatrixRtcCall) {
-      final dmUserId = directChatMatrixID;
-      if (dmUserId != null) {
-        await sendRtcNotification(type: .ring, userIds: [dmUserId]);
-      } else {
-        await sendRtcNotification(type: .notification, mentionRoom: true);
-      }
+      onRing?.call(await SCommCallRing.start(this, intent));
     }
 
     Logs().v('[Join MatrixRtc Call] (3/5) Request OpenId Token...');
@@ -329,7 +357,7 @@ extension MatrixRtcRoomExtension on Room {
         final json =
             jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, Object?>;
         Logs().d('Use SFU', url);
-        return MatrixRtcCredentials.fromJson(json);
+        return MatrixRtcCredentials.fromJson(json, foci);
       } catch (e) {
         Logs().v(
           '[Join MatrixRtc Call] (4/4) Unable to authenticate to $url',
@@ -345,12 +373,26 @@ extension MatrixRtcRoomExtension on Room {
   /// MSC4140: Schedules our leave on the homeserver, which sends it unless the
   /// returned timer keeps restarting it, so a crashed client leaves the call.
   /// Returns null if the homeserver does not support delayed events.
+  String get _delayedLeaveKey =>
+      'top.ws42.scomm.call.delayed_leave.${client.deviceID}';
+
   Future<DelayedMatrixRtcLeave?> scheduleDelayedMatrixRtcLeave({
     // Same timings as Element Call uses by default.
     int delayMs = 18000,
   }) async {
     final versions = await client.getVersions();
     if (versions.unstableFeatures?['org.matrix.msc4140'] != true) return null;
+    // s-comm: a reload or crash leaves one behind, which would take us off
+    // this call soon after joining it.
+    final leftover = AppSettings.store.getString(_delayedLeaveKey);
+    if (leftover != null) {
+      await AppSettings.store.remove(_delayedLeaveKey);
+      try {
+        await client.manageDelayedEvent(leftover, .send);
+      } catch (e) {
+        Logs().d('The last delayed leave was already sent', e);
+      }
+    }
     final String delayId;
     try {
       delayId = await client.setRoomStateWithKeyWithDelay(
@@ -370,6 +412,7 @@ extension MatrixRtcRoomExtension on Room {
       }
       return scheduleDelayedMatrixRtcLeave(delayMs: maxDelay);
     }
+    await AppSettings.store.setString(_delayedLeaveKey, delayId);
     final restartTimer = Timer.periodic(
       Duration(milliseconds: min(4000, delayMs ~/ 2)),
       (timer) => client.manageDelayedEvent(delayId, .restart).catchError((e) {
@@ -389,6 +432,7 @@ extension MatrixRtcRoomExtension on Room {
       try {
         // Sends the scheduled leave now, so it can not fire after a rejoin.
         await client.manageDelayedEvent(delayedLeave.delayId, .send);
+        await AppSettings.store.remove(_delayedLeaveKey);
         return;
       } catch (e) {
         Logs().w('Unable to send delayed leave event', e);
@@ -407,12 +451,23 @@ typedef DelayedMatrixRtcLeave = ({String delayId, Timer restartTimer});
 
 class MatrixRtcCredentials {
   final String url, jwt;
-  const MatrixRtcCredentials({required this.url, required this.jwt});
-  factory MatrixRtcCredentials.fromJson(Map<String, Object?> json) =>
-      MatrixRtcCredentials(
-        url: json['url'] as String,
-        jwt: json['jwt'] as String,
-      );
+
+  /// s-comm: what our membership says, to send it again.
+  final List<MatrixRtcFocusPreferred> foci;
+
+  const MatrixRtcCredentials({
+    required this.url,
+    required this.jwt,
+    required this.foci,
+  });
+  factory MatrixRtcCredentials.fromJson(
+    Map<String, Object?> json,
+    List<MatrixRtcFocusPreferred> foci,
+  ) => MatrixRtcCredentials(
+    foci: foci,
+    url: json['url'] as String,
+    jwt: json['jwt'] as String,
+  );
 }
 
 enum MatrixRtcCallIntent {

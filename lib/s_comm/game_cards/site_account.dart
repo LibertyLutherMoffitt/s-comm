@@ -36,13 +36,14 @@ class SiteSignInException implements Exception {
 /// which starts with [redirectUrl].
 typedef BrowserSignIn = Future<Uri> Function(Uri url, Uri redirectUrl);
 
-/// Your rhysfuller.com account, for games that need one. You sign in once in
+/// Your rhysfuller.com account, for what needs one. You sign in once in
 /// the browser (OAuth authorization code with PKCE); after that the access
-/// token is renewed by itself. It's only good for playing.
+/// token is renewed by itself. It's only good for playing and
+/// for reading your feed.
 abstract class SiteAccount {
   static final _oauth = Uri.parse('https://rhysfuller.com/o/');
   static const _clientId = 's-comm';
-  static const _scope = 'play';
+  static const _scope = 'play feed';
 
   static Future<GameJson> get(Uri url) =>
       _request((headers) => GameApi.client.get(url, headers: headers));
@@ -68,11 +69,22 @@ abstract class SiteAccount {
       final renewed = await _renew(tokens);
       if (renewed != null) response = await attempt(renewed);
     }
-    if (response.statusCode == 401) {
-      throw SiteSignInNeeded(possible: response.body.contains('"sign_in"'));
+    if (response.statusCode == 401 || _lacksScope(response)) {
+      throw SiteSignInNeeded(
+        possible:
+            response.statusCode == 403 || response.body.contains('"sign_in"'),
+      );
     }
     return GameApi.read(response);
   }
+
+  /// Whether the sign-in is from before s-comm asked for this permission too.
+  static bool _lacksScope(http.Response response) =>
+      response.statusCode == 403 &&
+      (response.body.contains('"sign_in"') ||
+          (response.headers['www-authenticate'] ?? '').contains(
+            'insufficient_scope',
+          ));
 
   static Future<_Tokens?>? _renewing;
 

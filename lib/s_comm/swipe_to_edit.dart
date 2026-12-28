@@ -35,6 +35,17 @@ class SCommSwipeToReply extends StatelessWidget {
     super.key,
   });
 
+  /// Whether [event] is text. An edit is always sent as text, so it would
+  /// replace a poll (with its votes), picture or file for everyone.
+  static bool isText(Event event) =>
+      event.type == EventTypes.Message &&
+      !event.redacted &&
+      const {
+        MessageTypes.Text,
+        MessageTypes.Notice,
+        MessageTypes.Emote,
+      }.contains(event.messageType);
+
   /// Whether a half swipe edits [event]: your own sent text message, in
   /// a chat you can still write in.
   static bool canEdit(BuildContext context, Event event) {

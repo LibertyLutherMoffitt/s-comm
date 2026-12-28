@@ -9,6 +9,7 @@ import 'dart:ui';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/s_comm/browser_back.dart';
 import 'package:fluffychat/s_comm/desktop_tray.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
@@ -58,10 +59,11 @@ void main(List<String> args) => runZonedGuarded(() async {
     await waitForPushIsolateDone();
   }
 
-  // Sanitize hash for OIDC:
+  // Sanitize hash for OIDC. s-comm: the hash includes its '#', so a page's
+  // own address starts with '#/' and must stay, or a reload loses the chat.
   if (kIsWeb) {
     final hash = web.window.location.hash;
-    if (hash.isNotEmpty && !hash.startsWith('/')) {
+    if (hash.isNotEmpty && !hash.startsWith('#/')) {
       web.window.location.hash = hash.replaceFirst('#', '#?');
     }
   }
@@ -70,6 +72,7 @@ void main(List<String> args) => runZonedGuarded(() async {
   // To make sure that the parts of flutter needed are started up already, we need to ensure that the
   // widget bindings are initialized already.
   WidgetsFlutterBinding.ensureInitialized();
+  SCommBrowserBack.install(); // s-comm: Back closes dialogs on the web
   // s-comm: our own right-click menus instead of the browser's.
   if (kIsWeb) await BrowserContextMenu.disableContextMenu();
 

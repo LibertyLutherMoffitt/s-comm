@@ -5,6 +5,7 @@
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:material_ui/material_ui.dart';
 
 class AdaptiveDialogAction extends StatelessWidget {
@@ -152,11 +153,9 @@ class AdaptiveIconTextButton extends StatelessWidget {
           mainAxisSize: .min,
           children: [
             Icon(icon, color: color),
-            Text(
+            SCommFittedText(
               label,
               style: TextStyle(fontSize: 12, color: color),
-              maxLines: 1,
-              overflow: .ellipsis,
             ),
           ],
         ),

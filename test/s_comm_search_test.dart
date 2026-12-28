@@ -452,6 +452,13 @@ void main() {
       });
       expect(finds('mentions:me', linked), isTrue);
       expect(finds('has:link', linked), isFalse);
+      final broken = message(room, {
+        'msgtype': 'm.text',
+        'body': 'hi',
+        'format': 'org.matrix.custom.html',
+        'formatted_body': '<a href="https://matrix.to/#/@me%zz:example.org">hi',
+      });
+      expect(finds('mentions:me', broken), isFalse);
     });
 
     test('has, filename and ext', () {
@@ -985,6 +992,17 @@ void main() {
     expect(ChatSearchPage.chatUri(uri), chat);
     expect(ChatSearchPage.chatUri(chat), chat);
     expect(ChatSearchPage.location(), '/rooms/search');
+  });
+
+  test('joining a call is not part of the address of a chat', () {
+    expect(
+      ChatSearchPage.chatUri(Uri.parse('/rooms/!a:b.c?action=call')),
+      Uri.parse('/rooms/!a:b.c'),
+    );
+    expect(
+      ChatSearchPage.chatUri(Uri.parse('/rooms/!a:b.c?client=x&action=call')),
+      Uri.parse('/rooms/!a:b.c?client=x'),
+    );
   });
 
   testWidgets('links stay in Latin letters with the runic font', (

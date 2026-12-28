@@ -9,7 +9,9 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/message_bar.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
+import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/s_comm/translation/translators.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
@@ -76,7 +78,14 @@ class MatrixState extends State<Matrix> {
     CallPosition.fullScreen,
   );
 
+  /// s-comm: the pages that are left by signing out are built once more after
+  /// it, which failed as there was no client.
+  Client? _signedOutClient;
+
   Client get client {
+    if (widget.clients.isEmpty && _signedOutClient != null) {
+      return _signedOutClient!;
+    }
     if (_activeClient < 0 || _activeClient >= widget.clients.length) {
       return currentBundle!.first!;
     }
@@ -263,13 +272,18 @@ class MatrixState extends State<Matrix> {
           final loggedInWithMultipleClients = widget.clients.length > 1;
 
           _cancelSubs(c.clientName);
+          final activeClient = client; // s-comm
           widget.clients.remove(c);
+          // s-comm: the ones after it moved up, so the same number would be
+          // somebody else's account.
+          _activeClient = widget.clients.indexOf(activeClient);
+          _signedOutClient = c;
           ClientManager.removeClientNameFromStore(c.clientName, store);
           InitWithRestoreExtension.deleteSessionBackup(name);
           SCommScheduledSend.removeForClient(name); // s-comm
 
           if (loggedInWithMultipleClients) {
-            final snackbarContext =
+            final l10nContext =
                 FluffyChatApp
                     .router
                     .routerDelegate
@@ -277,11 +291,15 @@ class MatrixState extends State<Matrix> {
                     .currentContext ??
                 context;
 
-            if (!snackbarContext.mounted) return;
-            final l10n = L10n.of(snackbarContext);
-            ScaffoldMessenger.of(
-              snackbarContext,
-            ).showSnackBar(SnackBar(content: Text(l10n.oneClientLoggedOut)));
+            if (!l10nContext.mounted) return;
+            final message = L10n.of(l10nContext).oneClientLoggedOut;
+            // s-comm: leave the pages of the account that is gone.
+            if (activeClient == c) FluffyChatApp.router.go('/');
+            // s-comm: seen in wide windows too. Not on a page being left.
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => sCommShowMessage(message),
+            );
+            WidgetsBinding.instance.scheduleFrame();
             return;
           }
           // s-comm: whoever signs in next isn't necessarily the same person.
@@ -291,7 +309,12 @@ class MatrixState extends State<Matrix> {
     onUiaRequest[name] ??= c.onUiaRequest.stream.listen(uiaRequestHandler);
     final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
     if (PlatformInfos.isWeb || PlatformInfos.isDesktop) {
-      c.onSync.stream.first.then((s) {
+      // s-comm: the sync that catches up is usually over by now. The next one
+      // would be the first new message, which then never got a notification.
+      final caughtUp = c.onSync.value != null
+          ? Future<void>.value()
+          : c.onSync.stream.first;
+      caughtUp.then((_) {
         if (kIsWeb) {
           WebFlutterLocalNotificationsPlugin().requestNotificationsPermission();
         }
@@ -370,9 +393,7 @@ class MatrixState extends State<Matrix> {
           windows: ClientManager.windowsNotificationSettings,
           macOS: DarwinInitializationSettings(
             notificationCategories: [
-              messageNotificationCategory(
-                await lookupL10n(PlatformDispatcher.instance.locale),
-              ),
+              messageNotificationCategory(await sCommSystemL10n()),
             ],
           ),
           iOS: const DarwinInitializationSettings(),

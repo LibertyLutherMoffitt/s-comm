@@ -247,14 +247,44 @@ abstract class SCommLook {
     ReactionSize.normal,
   );
 
-  static double get avatarScale => SCommSettings.avatarScale.value;
+  /// What the slider in Settings > Style goes from and to.
+  static const minAvatarScale = 0.6, maxAvatarScale = 1.6;
 
-  static SCommFont get font =>
+  /// Kept within the slider's range: a theme somebody sent, or another
+  /// device's settings, can hold any number.
+  static double get avatarScale =>
+      SCommSettings.avatarScale.value.clamp(minAvatarScale, maxAvatarScale);
+
+  static SCommFont get _storedFont =>
       _enum(SCommFont.values, SCommSettings.font.value, SCommFont.system);
+
+  /// Whether the look brought the runes, as its font. They leave with it.
+  static bool get _runesFromLook => _storedFont == SCommFont.runic;
+
+  /// Whether letters are drawn as runes, from the switch or the look.
+  static bool get runes => SCommSettings.runes.value || _runesFromLook;
+
+  static Future<void> setRunes(bool on) async {
+    SCommPeek.reset();
+    await SCommSettings.runes.setItem(on);
+    if (!on && _runesFromLook) {
+      await SCommSettings.font.setItem(SCommFont.system.name);
+      await SCommSettings.themePreset.setItem('');
+    }
+  }
+
+  /// The font behind the runes, or the only one without them.
+  static SCommFont get font => _runesFromLook ? SCommFont.system : _storedFont;
+
+  /// Changes the font, but keeps the runes if they are on.
+  static Future<void> setFont(SCommFont font) async {
+    if (runes) await SCommSettings.runes.setItem(true);
+    await SCommSettings.font.setItem(font.name);
+  }
 
   /// The font to draw with: the chosen one, unless peeking behind the runes.
   static SCommFont get _shownFont =>
-      font == SCommFont.runic && SCommPeek.active ? SCommFont.system : font;
+      runes && !SCommPeek.active ? SCommFont.runic : font;
 
   /// Whether text shows as runes right now.
   static bool get showsRunes => _shownFont == SCommFont.runic;
@@ -269,8 +299,7 @@ abstract class SCommLook {
   /// runes: runes have no upper and lower case, so these stay in Latin
   /// letters. Null with any other font. Doesn't depend on peeking, so these
   /// don't change while the rest does.
-  static String? get exactFont =>
-      font == SCommFont.runic ? SCommFonts.jetBrainsMono : null;
+  static String? get exactFont => runes ? SCommFonts.jetBrainsMono : null;
 
   static TextStyle? get exactText =>
       exactFont == null ? null : TextStyle(fontFamily: exactFont);
@@ -469,10 +498,10 @@ abstract class SCommLook {
     await SCommSettings.accentColor.setItem(preset.accent?.toARGB32() ?? 0);
     await SCommSettings.amoled.setItem(preset.amoled);
     await SCommSettings.whiteText.setItem(preset.whiteText);
-    // Leaving a preset that brought the runes also leaves the runes.
+    // Leaving a preset that brought the runes also leaves the runes, unless
+    // they were turned on by hand.
     final font =
-        preset.font ??
-        (SCommLook.font == SCommFont.runic ? SCommFont.system : null);
+        preset.font ?? (SCommLook._runesFromLook ? SCommFont.system : null);
     if (font != null) await SCommSettings.font.setItem(font.name);
     await SCommSettings.bubbleShape.setItem(preset.bubbleShape.name);
     await SCommSettings.messageLayout.setItem(preset.layout.name);

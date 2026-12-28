@@ -43,8 +43,8 @@ class NewPassphraseView extends StatelessWidget {
             suffixIcon: IconButton(
               icon: Icon(
                 viewModel.value.obscureText
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
               ),
               onPressed: viewModel.toggleObscureText,
             ),
@@ -80,7 +80,8 @@ class NewPassphraseView extends StatelessWidget {
               ? null
               : () => viewModel.setOrSkipPassphrase(null, context),
           style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-          child: Text(L10n.of(context).skip),
+          // s-comm: it still sets up the backup, with a recovery key only.
+          child: Text(L10n.of(context).continueWithoutPassphrase),
         ),
         const SizedBox(height: 16),
         _PassphraseCheckListTile(

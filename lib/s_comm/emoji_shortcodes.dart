@@ -99,9 +99,23 @@ abstract final class SCommShortcodes {
 
     // Within a rank the shortest shortcode first, so :fir puts :fire:
     // ahead of :first_quarter_moon:.
-    int length(Emoji e) => (sCommEmojiShortcodes[e.emoji] ?? [e.name])
-        .map((n) => n.length)
-        .reduce(min);
+    // Only names that match count, so 🤗 (:hugs:, also
+    // :smiling_face_with_open_hands:) doesn't win :smi from :smile:.
+    int length(Emoji e) {
+      final names = (sCommEmojiShortcodes[e.emoji] ?? [e.name]).map(
+        (n) => n.toLowerCase(),
+      );
+      final starting = names.where((n) => n.startsWith(search));
+      final containing = names.where((n) => n.contains(search));
+      return (starting.isNotEmpty
+              ? starting
+              : containing.isNotEmpty
+              ? containing
+              : names)
+          .map((n) => n.length)
+          .reduce(min);
+    }
+
     return [
       for (var r = 0; r < 3; r++)
         ...all.where((e) => rank(e) == r).toList()
@@ -139,7 +153,8 @@ abstract final class SCommShortcodes {
   /// the next character on Linux.
   static TextEditingValue? expand(TextEditingValue value, Room room) {
     final text = value.text;
-    var cursor = value.selection.baseOffset;
+    final typedAt = value.selection.baseOffset;
+    var cursor = typedAt;
     final buffer = StringBuffer();
     var last = 0;
     for (final match in _typed.allMatches(text)) {
@@ -153,7 +168,12 @@ abstract final class SCommShortcodes {
         ..write(text.substring(last, start))
         ..write(emoji);
       final end = match.end;
-      if (cursor >= end) cursor -= (end - start) - emoji.length;
+      if (typedAt >= end) {
+        cursor -= (end - start) - emoji.length;
+      } else if (typedAt > start) {
+        // In the middle of the shortcode: right after its emoji.
+        cursor = buffer.length;
+      }
       last = end;
     }
     if (last == 0) return null;

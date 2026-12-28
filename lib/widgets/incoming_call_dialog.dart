@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/pulsating_widget.dart';
@@ -25,14 +26,14 @@ class IncomingCallDialog extends StatefulWidget {
 class _IncomingCallDialogState extends State<IncomingCallDialog> {
   final AudioPlayer _player = AudioPlayer();
 
-  StreamSubscription? _onSync;
+  StreamSubscription? _onSync, _onDecline;
 
   @override
   void initState() {
     _initAudioPlayer();
     _onSync = widget.event.room.client.onSync.stream.listen((_) {
       if (!mounted) return;
-      if (!widget.event.room.hasActiveMatrixRtcCall) {
+      if (widget.event.room.getOtherMatrixRtcMembers().isEmpty) {
         Logs().i('The other party has ended the call');
         Navigator.of(context).pop();
       } else if (widget.event.room.getActiveMatrixRtcMembers().any(
@@ -44,6 +45,17 @@ class _IncomingCallDialogState extends State<IncomingCallDialog> {
         Navigator.of(context).pop();
       }
     });
+    // s-comm: declined on another device of ours.
+    _onDecline =
+        SCommCallRing.declines(
+          widget.event.room,
+          () => widget.event.eventId,
+        ).listen((event) {
+          if (!mounted || event.senderId != widget.event.room.client.userID) {
+            return;
+          }
+          Navigator.of(context).pop();
+        });
     final timeout =
         widget.event.tryParseRtcNotificationContent()?.lifetime ??
         RtcNotificationContent.defaultLifetime;
@@ -63,6 +75,7 @@ class _IncomingCallDialogState extends State<IncomingCallDialog> {
   @override
   void dispose() {
     _onSync?.cancel();
+    _onDecline?.cancel();
     _player.stop();
     _player.dispose();
     super.dispose();

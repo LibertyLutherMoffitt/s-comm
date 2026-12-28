@@ -162,8 +162,10 @@ abstract class SCommComposerVim {
     };
   }
 
-  static void _insertAt(int offset) {
-    _snapshot();
+  /// Back to typing at [offset]. After a [changed] draft (`cw`, `o`), undo
+  /// already goes back to before that, and what's typed belongs to it.
+  static void _insertAt(int offset, {bool changed = false}) {
+    if (!changed) _snapshot();
     _cur = offset;
     exit();
   }
@@ -439,7 +441,13 @@ abstract class SCommComposerVim {
   }
 
   /// A motion from the cursor, or null if it can't move.
-  static _Motion? _motion(String key, String? arg, int n, {String? op}) {
+  static _Motion? _motion(
+    String key,
+    String? arg,
+    int n, {
+    String? op,
+    int? line,
+  }) {
     final i = _cur;
     final len = _t.length;
     switch (key) {
@@ -507,9 +515,15 @@ abstract class SCommComposerVim {
         final p = _lineUp(i, n);
         return p == null ? null : (to: p, kind: _Kind.linewise);
       case 'gg':
-        return (to: _firstNonBlank(0), kind: _Kind.linewise);
+        return (
+          to: _firstNonBlank(_startOfLine(line ?? 1)),
+          kind: _Kind.linewise,
+        );
       case 'G':
-        return (to: _firstNonBlank(len), kind: _Kind.linewise);
+        return (
+          to: _firstNonBlank(line == null ? len : _startOfLine(line)),
+          kind: _Kind.linewise,
+        );
       case 'f' || 'F' || 't' || 'T':
         if (arg == null) return null;
         _lastFind = '$key$arg';
@@ -680,7 +694,7 @@ abstract class SCommComposerVim {
     _yank(t.substring(s, e), linewise, reg);
     if (op == 'c') {
       _setText(t.replaceRange(s, e, ''), s);
-      _insertAt(s);
+      _insertAt(s, changed: true);
       return;
     }
     if (op == 'd' && linewise) {
@@ -760,6 +774,10 @@ abstract class SCommComposerVim {
     if (c == null) return;
     final from = redo ? _redo : _undo;
     final to = redo ? _undo : _redo;
+    // Typing that changed nothing (i, Esc) isn't a step of its own.
+    while (from.isNotEmpty && from.last.text == c.text) {
+      from.removeLast();
+    }
     if (from.isEmpty) return;
     to.add(c.value);
     final v = from.removeLast();
@@ -779,6 +797,18 @@ abstract class SCommComposerVim {
     }
     if (digits.isNotEmpty) out(int.parse(digits));
     return i;
+  }
+
+  /// Where line [number] starts, counting from 1, or the last one if there
+  /// are fewer.
+  static int _startOfLine(int number) {
+    var start = 0;
+    for (var line = 1; line < number; line++) {
+      final end = _lineEnd(start);
+      if (end >= _t.length) break;
+      start = end + 1;
+    }
+    return start;
   }
 
   /// Feeds one key in normal or visual mode.
@@ -818,12 +848,19 @@ abstract class SCommComposerVim {
 
   static _Run _run(List<String> k) {
     var count = 1;
+    // 1G is line 1, but G alone is the last one.
+    var counted = false;
+    void multiply(int n) {
+      count *= n;
+      counted = true;
+    }
+
     String? reg;
-    var i = _readCount(k, 0, (n) => count = n);
+    var i = _readCount(k, 0, multiply);
     if (i < k.length && k[i] == '"') {
       if (i + 1 >= k.length) return _Run.more;
       reg = k[i + 1];
-      i = _readCount(k, i + 2, (n) => count *= n);
+      i = _readCount(k, i + 2, multiply);
     }
     if (i >= k.length) return _Run.more;
     var key = k[i];
@@ -862,10 +899,9 @@ abstract class SCommComposerVim {
         _operate(key, s, e, linewise, reg);
         return _Run.done;
       }
-      var count2 = 1;
-      i = _readCount(k, i, (n) => count2 = n);
+      i = _readCount(k, i, multiply);
       if (i >= k.length) return _Run.more;
-      final n = count * count2;
+      final n = count;
       var m = k[i];
       i++;
       // dd, cc, yy, guu: whole lines.
@@ -877,7 +913,7 @@ abstract class SCommComposerVim {
           _yank(_t.substring(s, e), true, reg);
           final indent = _firstNonBlank(s) - s;
           _setText(_t.replaceRange(s + indent, e, ''), s + indent);
-          _insertAt(s + indent);
+          _insertAt(s + indent, changed: true);
           return _Run.done;
         }
         _operate(key, s, e, true, reg);
@@ -903,7 +939,7 @@ abstract class SCommComposerVim {
       if (!_motionKeys.contains(m) && m != 'gg' && !'fFtT'.contains(m)) {
         return _Run.unknown;
       }
-      final motion = _motion(m, arg, n, op: key);
+      final motion = _motion(m, arg, n, op: key, line: counted ? n : null);
       if (motion == null) return _Run.done;
       final (s, e, linewise) = _span(_cur, motion);
       _operate(key, s, e, linewise, reg);
@@ -922,23 +958,13 @@ abstract class SCommComposerVim {
       if ((key == 'k' || key == '<Up>') && !visual && _lineStart(_cur) == 0) {
         return _Run.toMessages;
       }
-      final m = _motion(key, arg, count);
+      final m = _motion(key, arg, count, line: counted ? count : null);
       if (m == null) return _Run.done;
       _cur = m.to;
       if (_mode == _Mode.normal || _mode == _Mode.visual) {
         _cur = _mode == _Mode.normal
             ? _normalClamp(_cur)
             : _charStart(_cur.clamp(0, max(_t.length - 1, 0)));
-      }
-      if (key == 'G' && count > 1) {
-        // 3G: line 3.
-        var p = 0;
-        for (var l = 1; l < count; l++) {
-          final end = _lineEnd(p);
-          if (end >= _t.length) break;
-          p = end + 1;
-        }
-        _cur = _firstNonBlank(p);
       }
       return _Run.done;
     }
@@ -959,12 +985,12 @@ abstract class SCommComposerVim {
         _snapshot();
         final at = _lineEnd(_cur);
         _setText(t.replaceRange(at, at, '\n'), at + 1);
-        _insertAt(at + 1);
+        _insertAt(at + 1, changed: true);
       case 'O' when !visual:
         _snapshot();
         final at = _lineStart(_cur);
         _setText(t.replaceRange(at, at, '\n'), at);
-        _insertAt(at);
+        _insertAt(at, changed: true);
       case 'o':
         final a = _anchor;
         _anchor = _cur;

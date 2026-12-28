@@ -19,7 +19,7 @@ extension on FluffyChatTester {
   Future<void> _loginAndChatBackup() async {
     // Set up with only recovery key:
     await login();
-    await tapOn('Skip', pumpAndSettle: false);
+    await tapOn('Continue without a passphrase', pumpAndSettle: false);
     await tapOn('Store in Android KeyStore');
     await tapOn('Continue');
     await skipNoNotificationsDialog();

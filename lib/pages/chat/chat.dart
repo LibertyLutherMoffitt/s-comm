@@ -19,8 +19,10 @@ import 'package:fluffychat/pages/chat/start_poll_bottom_sheet.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
+import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/feed_share/feed_share_sheet.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
@@ -31,6 +33,7 @@ import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/s_comm/spell/spell.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
+import 'package:fluffychat/s_comm/swipe_to_edit.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
@@ -98,7 +101,7 @@ class ChatPage extends StatelessWidget {
     }
 
     return ChatPageWithRoom(
-      key: Key('chat_page_${roomId}_${eventId}_$action'),
+      key: Key('chat_page_${roomId}_$eventId'),
       room: room,
       shareItems: shareItems,
       eventId: eventId,
@@ -356,6 +359,8 @@ class ChatController extends State<ChatPageWithRoom>
     final draft = prefs.getString('draft_$roomId');
     if (draft != null && draft.isNotEmpty) {
       sendController.text = draft;
+      // s-comm: or emptying it wouldn't bring back the + button.
+      _inputTextIsEmpty = false;
     }
   }
 
@@ -389,7 +394,18 @@ class ChatController extends State<ChatPageWithRoom>
       // s-comm: through Go Secure, which seals text if a bubble is on.
       final goSecure = GoSecure.of(room.client);
       if (item is TextShareItem) {
-        sendOrExplain(context, () => goSecure.sendText(room, item.value));
+        // Links shared from other apps get a preview too.
+        sendOrExplain(
+          context,
+          () => SCommLinkPreviews.send(
+            room,
+            item.value,
+            withPreviews:
+                !item.value.startsWith('/') && !goSecureKeepsDraft(room),
+            deliver: (previews) =>
+                goSecure.sendText(room, item.value, linkPreviews: previews),
+          ),
+        );
       }
       if (item is ContentShareItem) {
         sendOrExplain(
@@ -490,6 +506,25 @@ class ChatController extends State<ChatPageWithRoom>
     }
   }
 
+  /// s-comm: joins the call if the address says so, and takes that out of the
+  /// address. Otherwise answering the next call would go to the same address
+  /// and do nothing, and a reload would call again.
+  void _runAction() {
+    if (!mounted || widget.action != 'call') return;
+    Matrix.of(context).activeCallRoomId.value = room.id;
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    final uri = ChatSearchPage.chatUri(router.state.uri);
+    Router.neglect(context, () => router.go(uri.toString()));
+  }
+
+  @override
+  void didUpdateWidget(ChatPageWithRoom oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.action == oldWidget.action) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runAction());
+  }
+
   @override
   void initState() {
     inputFocus = FocusNode(onKeyEvent: _customEnterKeyHandling);
@@ -501,9 +536,7 @@ class ChatController extends State<ChatPageWithRoom>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _shareItems();
       _checkMatrixRtcCallSupport();
-      if (widget.action == 'call') {
-        Matrix.of(context).activeCallRoomId.value = room.id;
-      }
+      _runAction();
     });
     web.window.addEventListener('paste', _handleClipboardFilePasteWeb);
 
@@ -845,7 +878,8 @@ class ChatController extends State<ChatPageWithRoom>
     if (!await confirmOutsideBubble(context, room) || !mounted) return;
     _storeInputTimeoutTimer?.cancel();
     final prefs = Matrix.of(context).store;
-    prefs.remove('draft_$roomId');
+    final draftKey = 'draft_$roomId';
+    prefs.remove(draftKey);
 
     // s-comm: expand :shortcodes: that typing hasn't paused on yet.
     _shortcodeTimer?.cancel();
@@ -883,7 +917,11 @@ class ChatController extends State<ChatPageWithRoom>
         okLabel: l10n.sendAsText,
         cancelLabel: l10n.cancel,
       );
-      if (dialogResult == OkCancelResult.cancel || !mounted) return;
+      if (dialogResult == OkCancelResult.cancel || !mounted) {
+        // s-comm: it wasn't sent, so it's still a draft.
+        prefs.setString(draftKey, sendController.text);
+        return;
+      }
       parseCommands = false;
     }
 
@@ -904,6 +942,7 @@ class ChatController extends State<ChatPageWithRoom>
         : goSecureEditedFrom(sentEdit, timeline);
     final threadId = activeThreadId;
     final threadLastId = threadId == null ? null : threadLastEventId;
+    if (sentEdit == null) _sendingCount++;
     // ignore: unawaited_futures
     sendOrExplain(
       context,
@@ -928,15 +967,23 @@ class ChatController extends State<ChatPageWithRoom>
         ),
       ),
       onRefused: () {
-        if (!mounted || sendController.text.isNotEmpty) return;
+        if (!mounted) {
+          // An edit would come back as a new message.
+          if (sentEdit == null) goSecureKeepAsDraft(sentRoom, text);
+          return;
+        }
+        if (sendController.text.isNotEmpty) return;
         setState(() {
           sendController.text = text;
-          _inputTextIsEmpty = false;
           replyEvent = sentReply;
           editEvent = sentEdit;
         });
+        // Stores the draft again, which sending removed.
+        onDraftEdited(text);
       },
-    );
+    ).whenComplete(() {
+      if (sentEdit == null) _sendingCount--;
+    });
     sendController.value = TextEditingValue(
       text: pendingText,
       selection: const TextSelection.collapsed(offset: 0),
@@ -1429,6 +1476,7 @@ class ChatController extends State<ChatPageWithRoom>
   bool get canEditSelectedEvents {
     if (isArchived ||
         selectedEvents.length != 1 ||
+        !SCommSwipeToReply.isText(selectedEvents.first) || // s-comm
         !selectedEvents.first.status.isSent) {
       return false;
     }
@@ -1635,7 +1683,8 @@ class ChatController extends State<ChatPageWithRoom>
     );
     if (client == null) return;
 
-    setSendingClient(client);
+    // s-comm: it loads the chat again, from the last read message.
+    if (client != sendingClient) setSendingClient(client);
     setState(() {
       pendingText = sendController.text;
       editEvent = event;
@@ -1667,9 +1716,13 @@ class ChatController extends State<ChatPageWithRoom>
   /// s-comm: edits [event], for the half swipe on your own message.
   void sCommEdit(Event event) => _startEditingEvent(event);
 
+  /// s-comm: messages on their way out, which may not be shown yet.
+  int _sendingCount = 0;
+
   void _editLastSentMessage() {
     final timeline = this.timeline;
-    if (timeline == null) return;
+    // s-comm: or this would edit the message before it.
+    if (timeline == null || _sendingCount > 0) return;
 
     final events = timeline.events.filterByVisibleInGui(
       threadId: activeThreadId,
@@ -1772,6 +1825,9 @@ class ChatController extends State<ChatPageWithRoom>
         return;
       case AddPopupMenuActions.game: // s-comm
         StartGameSheet.start(context, room, threadRootEventId: activeThreadId);
+        return;
+      case AddPopupMenuActions.article: // s-comm
+        FeedShareSheet.open(context, room, threadRootEventId: activeThreadId);
         return;
       case AddPopupMenuActions.photoCamera:
         openCameraAction();
@@ -2013,6 +2069,7 @@ enum AddPopupMenuActions {
   file,
   poll,
   game,
+  article,
   photoCamera,
   videoCamera,
   location,

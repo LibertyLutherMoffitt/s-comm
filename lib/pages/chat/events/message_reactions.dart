@@ -67,7 +67,12 @@ class MessageReactions extends StatelessWidget {
       child: Wrap(
         spacing: 4.0,
         runSpacing: 4.0,
-        alignment: ownMessage ? WrapAlignment.end : WrapAlignment.start,
+        // s-comm: on the side that the message is on.
+        alignment: switch (SCommLook.sideOf(ownMessage: ownMessage)) {
+          MessageSide.left => WrapAlignment.start,
+          MessageSide.center => WrapAlignment.center,
+          MessageSide.right => WrapAlignment.end,
+        },
         children: [
           ...reactionList.map(
             (r) => _Reaction(
@@ -137,9 +142,13 @@ class _Reaction extends StatelessWidget {
     final scale = SCommLook.reactionSize.scale;
     final textStyle = TextStyle(fontSize: 14 * scale);
     Widget content;
-    if (reactionKey.startsWith('mxc://')) {
+    // s-comm: null for an address that isn't one, which anyone can send.
+    final emote = reactionKey.startsWith('mxc://')
+        ? Uri.tryParse(reactionKey)
+        : null;
+    if (emote != null) {
       content = MxcImage(
-        uri: Uri.parse(reactionKey),
+        uri: emote,
         width: 20 * scale,
         height: 20 * scale,
         animated: false,

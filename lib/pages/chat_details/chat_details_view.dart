@@ -9,6 +9,7 @@ import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/pages/chat_details/participant_list_item.dart';
 import 'package:fluffychat/pages/settings/settings.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/verified_room_extension.dart';
@@ -186,18 +187,24 @@ class ChatDetailsView extends StatelessWidget {
                                                       AvatarAction.remove =>
                                                         Icons.delete_outlined,
                                                     }),
-                                                    Text(switch (action) {
-                                                      AvatarAction.camera =>
-                                                        L10n.of(
-                                                          context,
-                                                        ).openCamera,
-                                                      AvatarAction.file =>
-                                                        L10n.of(
-                                                          context,
-                                                        ).openGallery,
-                                                      AvatarAction.remove =>
-                                                        L10n.of(context).delete,
-                                                    }),
+                                                    Flexible(
+                                                      child: Text(
+                                                        switch (action) {
+                                                          AvatarAction.camera =>
+                                                            L10n.of(
+                                                              context,
+                                                            ).openCamera,
+                                                          AvatarAction.file =>
+                                                            L10n.of(
+                                                              context,
+                                                            ).openGallery,
+                                                          AvatarAction.remove =>
+                                                            L10n.of(
+                                                              context,
+                                                            ).delete,
+                                                        },
+                                                      ),
+                                                    ),
                                                   ],
                                                 ),
                                               ),
@@ -473,11 +480,8 @@ class _MainChatDetailsButton extends StatelessWidget {
               Icon(icon, color: theme.colorScheme.secondary),
               SizedBox(
                 width: 64,
-                child: Text(
+                child: SCommFittedText(
                   label,
-                  maxLines: 1,
-                  overflow: .ellipsis,
-                  textAlign: .center,
                   style: TextStyle(color: theme.colorScheme.secondary),
                 ),
               ),

@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/show_scaffold_dialog.dart';
@@ -46,7 +47,11 @@ abstract final class SCommSharedTheme {
     'version': _version,
     'name': name,
     'primary': AppSettings.colorSchemeSeedInt.value,
-    'settings': {for (final s in settings) _short(s): s.value},
+    'settings': {
+      for (final s in settings) _short(s): s.value,
+      // As the font, so whoever uses the theme leaves the runes with it.
+      if (SCommLook.runes) _short(SCommSettings.font): SCommFont.runic.name,
+    },
   };
 
   static String _short(SCommSetting<Object> setting) =>
@@ -127,8 +132,8 @@ abstract final class SCommSharedTheme {
       await AppSettings.colorSchemeSeedInt.setItem(primary);
       await themeController.setPrimaryColor(Color(primary));
     }
-    // White text only exists in dark mode.
-    if (values['white_text'] == true) {
+    // White text and pure black only exist in dark mode.
+    if (values['white_text'] == true || values['amoled'] == true) {
       await themeController.setThemeMode(ThemeMode.dark);
     }
   }

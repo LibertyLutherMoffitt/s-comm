@@ -25,6 +25,9 @@ String _describe(GoSecureException e) => switch (e.problem) {
   GoSecureProblem.notEnded => 'Couldn\'t go insecure, the bubble is still on',
 };
 
+/// What went wrong, for places that show it themselves.
+String describeGoSecureProblem(GoSecureException e) => _describe(e);
+
 /// Asks before sending if somebody ended the bubble while this was being
 /// written, as it may have been meant for the bubble only.
 Future<bool> confirmOutsideBubble(BuildContext context, Room room) async {
@@ -77,12 +80,29 @@ Future<void> sendOrExplain(
   Future<void> Function() send, {
   VoidCallback? onRefused,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context, rootNavigator: true);
   try {
     await send();
   } on GoSecureException catch (e) {
     onRefused?.call();
-    messenger.showSnackBar(SnackBar(content: Text(_describe(e))));
+    if (!navigator.mounted) return;
+    // Not a snack bar: whoever types on without noticing it would send their
+    // secret unsealed.
+    await showDialog<void>(
+      context: navigator.context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.lock_open_outlined),
+        title: const Text('Go Secure'),
+        content: Text(_describe(e)),
+        actions: [
+          FilledButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          ),
+        ],
+      ).withLatinLetters(),
+    );
   }
 }
 
@@ -122,11 +142,17 @@ Future<void> goSecureReply(Room room, String text) async {
     ).sendText(room, text, parseCommands: false, displayPendingEvent: false);
   } on GoSecureException catch (e) {
     Logs().w('[Go Secure] Kept a reply as a draft', e);
-    final store = AppSettings.store;
-    final draft = store.getString('draft_${room.id}');
-    await store.setString(
-      'draft_${room.id}',
-      draft == null || draft.isEmpty ? text : '$draft\n$text',
-    );
+    await goSecureKeepAsDraft(room, text);
   }
+}
+
+/// Puts [text], which couldn't be sent, in the chat's composer for the next
+/// time it's opened, after what is already waiting there.
+Future<void> goSecureKeepAsDraft(Room room, String text) async {
+  final store = AppSettings.store;
+  final draft = store.getString('draft_${room.id}');
+  await store.setString(
+    'draft_${room.id}',
+    draft == null || draft.isEmpty ? text : '$draft\n$text',
+  );
 }

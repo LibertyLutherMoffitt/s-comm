@@ -19,6 +19,10 @@ class SCommLinkPreviewCards extends StatelessWidget {
   final Color textColor;
   final Color linkColor;
 
+  /// How long after failing to load, a picture is tried again.
+  @visibleForTesting
+  static Duration retryPictureAfter = const Duration(seconds: 30);
+
   const SCommLinkPreviewCards({
     super.key,
     required this.event,
@@ -290,49 +294,64 @@ class _PreviewPicture {
       return _PreviewPicture(encrypted: enc, room: room);
     }
     final url = preview['og:image'];
-    if (url is String && url.startsWith('mxc://')) {
-      return _PreviewPicture(plain: Uri.parse(url), room: room);
-    }
-    return null;
+    final uri = url is String ? Uri.tryParse(url) : null;
+    if (uri == null || !uri.isScheme('mxc')) return null;
+    return _PreviewPicture(plain: uri, room: room);
   }
 
   static final Map<String, Future<_Loaded?>> _cache = {};
 
+  /// When a picture last failed to load. It may just have been the
+  /// connection, so it is tried again, but not each time a message is drawn.
+  static final Map<String, DateTime> _failedAt = {};
+
   Future<_Loaded?> load() {
     final url = plain?.toString() ?? encrypted!['url'] as String;
-    return _cache[url] ??= () async {
-      try {
-        final client = room.client;
-        final mxc = Uri.parse(url);
-        final uri = await mxc.getDownloadUri(client);
-        final response = await client.httpClient.get(
-          uri,
-          headers: {'authorization': 'Bearer ${client.accessToken}'},
+    final failedAt = _failedAt[url];
+    if (failedAt != null &&
+        DateTime.now().difference(failedAt) >
+            SCommLinkPreviewCards.retryPictureAfter) {
+      _failedAt.remove(url);
+      _cache.remove(url);
+    }
+    return _cache[url] ??= _load(url).then((loaded) {
+      if (loaded == null) _failedAt[url] = DateTime.now();
+      return loaded;
+    });
+  }
+
+  Future<_Loaded?> _load(String url) async {
+    try {
+      final client = room.client;
+      final mxc = Uri.parse(url);
+      final uri = await mxc.getDownloadUri(client);
+      final response = await client.httpClient.get(
+        uri,
+        headers: {'authorization': 'Bearer ${client.accessToken}'},
+      );
+      if (response.statusCode >= 400) return null;
+      Uint8List? bytes = response.bodyBytes;
+      final enc = encrypted;
+      if (enc != null) {
+        final key = enc['key'];
+        final hashes = enc['hashes'];
+        if (key is! Map || hashes is! Map) return null;
+        bytes = await client.nativeImplementations.decryptFile(
+          EncryptedFile(
+            data: bytes,
+            k: key['k'] as String,
+            iv: enc['iv'] as String,
+            sha256: hashes['sha256'] as String,
+          ),
         );
-        if (response.statusCode >= 400) return null;
-        Uint8List? bytes = response.bodyBytes;
-        final enc = encrypted;
-        if (enc != null) {
-          final key = enc['key'];
-          final hashes = enc['hashes'];
-          if (key is! Map || hashes is! Map) return null;
-          bytes = await client.nativeImplementations.decryptFile(
-            EncryptedFile(
-              data: bytes,
-              k: key['k'] as String,
-              iv: enc['iv'] as String,
-              sha256: hashes['sha256'] as String,
-            ),
-          );
-        }
-        if (bytes == null) return null;
-        final size = await sCommPictureSize(bytes);
-        if (size == null) return null;
-        return _Loaded(bytes, size.$1, size.$2);
-      } catch (e) {
-        Logs().w('s-comm: link preview picture', e);
-        return null;
       }
-    }();
+      if (bytes == null) return null;
+      final size = await sCommPictureSize(bytes);
+      if (size == null) return null;
+      return _Loaded(bytes, size.$1, size.$2);
+    } catch (e) {
+      Logs().w('s-comm: link preview picture', e);
+      return null;
+    }
   }
 }

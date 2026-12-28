@@ -108,37 +108,46 @@ class CallTile extends StatelessWidget {
               Positioned(
                 bottom: 8,
                 left: 8,
-                child: Material(
-                  elevation: theme.appBarTheme.elevation ?? 4,
-                  shadowColor: theme.appBarTheme.shadowColor,
-                  borderRadius: BorderRadius.circular(7),
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.surfaceBright.withAlpha(230),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4.0,
-                      vertical: 2.0,
-                    ),
-                    child: Row(
-                      mainAxisSize: .min,
-                      spacing: 4,
-                      children: [
-                        if (audio != null)
-                          Icon(
-                            audio?.muted == false ? Icons.mic : Icons.mic_off,
-                            size: 12,
+                // s-comm: so that long names are cut off with dots.
+                right: 8,
+                child: Align(
+                  alignment: .bottomLeft,
+                  heightFactor: 1,
+                  child: Material(
+                    elevation: theme.appBarTheme.elevation ?? 4,
+                    shadowColor: theme.appBarTheme.shadowColor,
+                    borderRadius: BorderRadius.circular(7),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceBright.withAlpha(230),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4.0,
+                        vertical: 2.0,
+                      ),
+                      child: Row(
+                        mainAxisSize: .min,
+                        spacing: 4,
+                        children: [
+                          if (audio != null)
+                            Icon(
+                              audio?.muted == false ? Icons.mic : Icons.mic_off,
+                              size: 12,
+                            ),
+                          if (this.video?.isScreenShare == true)
+                            Icon(Icons.screen_share_outlined, size: 12),
+                          Flexible(
+                            child: Text(
+                              user.calcDisplayname(),
+                              maxLines: 1,
+                              overflow: .ellipsis,
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ),
-                        if (this.video?.isScreenShare == true)
-                          Icon(Icons.screen_share_outlined, size: 12),
-                        Text(
-                          user.calcDisplayname(),
-                          maxLines: 1,
-                          style: TextStyle(fontSize: 12),
-                        ),
-                        if (!connected)
-                          Icon(Icons.portable_wifi_off_outlined, size: 12),
-                      ],
+                          if (!connected)
+                            Icon(Icons.portable_wifi_off_outlined, size: 12),
+                        ],
+                      ),
                     ),
                   ),
                 ),

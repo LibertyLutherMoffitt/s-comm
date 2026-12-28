@@ -54,8 +54,15 @@ class ArchiveView extends StatelessWidget {
                 );
               } else {
                 if (controller.archive.isEmpty) {
-                  return const Center(
-                    child: Icon(Icons.archive_outlined, size: 80),
+                  return Center(
+                    child: Column(
+                      mainAxisSize: .min,
+                      spacing: 8,
+                      children: [
+                        const Icon(Icons.archive_outlined, size: 80),
+                        Text(L10n.of(context).nothingFound), // s-comm
+                      ],
+                    ),
                   );
                 }
                 return ListView.builder(

@@ -5,14 +5,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
-import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/phrases.dart';
+import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -404,7 +403,7 @@ abstract class SCommScheduledSend {
       return;
     }
     try {
-      final l10n = await L10n.delegate.load(PlatformDispatcher.instance.locale);
+      final l10n = await sCommSystemL10n();
       final room = _clients
           .firstWhereOrNull((c) => c.clientName == message.clientName)
           ?.getRoomById(RoomId(message.roomId));
