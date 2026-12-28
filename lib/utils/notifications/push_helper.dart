@@ -170,7 +170,10 @@ Future<void> _tryPushHelper(
             ) ??
             await ClientManager.createClient(clientName, store));
 
-  lastReceivedPushNotification[client.clientName] = DateTime.now();
+  // s-comm: not when only showing an earlier push again.
+  if (sCommDecrypted == null) {
+    lastReceivedPushNotification[client.clientName] = DateTime.now();
+  }
 
   l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
 
@@ -219,10 +222,12 @@ Future<void> _tryPushHelper(
     Logs().i('Push helper: filtered by client-side push rules.');
     // s-comm: an edit or reaction, say: no placeholder for it then.
     if (sCommDecrypted != null) {
-      await sCommDropLonePlaceholder(
-        flutterLocalNotificationsPlugin,
-        notification.notificationId,
+      await _sCommDropPlaceholder(
+        notification,
+        client.clientName,
         sCommDecrypted,
+        l10n,
+        flutterLocalNotificationsPlugin,
       );
     }
     return;
@@ -231,6 +236,17 @@ Future<void> _tryPushHelper(
   if (event.type == RtcNotificationContent.eventType &&
       event.tryParseRtcNotificationContent()?.notificationType == .ring &&
       PlatformInfos.isMobile) {
+    // s-comm: no ringing for a call that may be long over.
+    if (sCommDecrypted != null) {
+      await _sCommDropPlaceholder(
+        notification,
+        client.clientName,
+        sCommDecrypted,
+        l10n,
+        flutterLocalNotificationsPlugin,
+      );
+      return;
+    }
     _showIncomingCall(event, l10n);
     return;
   }
@@ -269,10 +285,12 @@ Future<void> _tryPushHelper(
     Logs().i('Push helper: hidden by a notification hook.');
     // s-comm: nor its placeholder.
     if (sCommDecrypted != null) {
-      await sCommDropLonePlaceholder(
-        flutterLocalNotificationsPlugin,
-        notification.notificationId,
+      await _sCommDropPlaceholder(
+        notification,
+        client.clientName,
         sCommDecrypted,
+        l10n,
+        flutterLocalNotificationsPlugin,
       );
     }
     return;
@@ -479,6 +497,28 @@ Future<void> _tryPushHelper(
     );
   }
   Logs().v('Push helper has been completed!');
+}
+
+/// s-comm: see [sCommDropLonePlaceholder]. Without the chat's
+/// notification, the group summary may have nothing left to sum up.
+Future<void> _sCommDropPlaceholder(
+  PushNotification notification,
+  String clientName,
+  Event decrypted,
+  L10n l10n,
+  FlutterLocalNotificationsPlugin plugin,
+) async {
+  if (await sCommDropLonePlaceholder(
+    plugin,
+    notification.notificationId,
+    decrypted,
+  )) {
+    await updateSummaryNotification(
+      clientName: clientName,
+      l10n: l10n,
+      flutterLocalNotificationsPlugin: plugin,
+    );
+  }
 }
 
 /// Megolm room keys often reach the device moments after the push that

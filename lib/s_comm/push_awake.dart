@@ -25,8 +25,9 @@ abstract class SCommPushAwake {
   /// Call [release] once for each hold, also when the work failed.
   static Future<void> hold() async {
     _holds++;
-    if (_holds > 1 || !PlatformInfos.isAndroid) return;
-    // On screen, Android doesn't freeze it.
+    if (_started || !PlatformInfos.isAndroid) return;
+    // On screen, Android doesn't freeze it. A later hold starts the service
+    // if the app has left the screen by then.
     if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
       return;
     }
