@@ -4,7 +4,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Publishes the files in dist/ as the GitHub release TAG of commit SHA, and
-# moves `stable` to it. Safe to run again after it failed halfway.
+# moves `stable` to it. An unstable build (TAG like v0.2.1-unstable.3) is
+# published as a pre-release instead, which only apps with "Get unstable
+# updates" on take, and leaves `stable` alone. Safe to run again after it
+# failed halfway.
 set -euo pipefail
 : "${TAG:?}" "${SHA:?}"
 
@@ -18,8 +21,18 @@ for file in "$version.apk" "$version-windows-x64-setup.exe" \
   fi
 done
 
+unstable=false
+case "$TAG" in *-unstable.*) unstable=true ;; esac
+
 if gh release view "$TAG" > /dev/null 2>&1; then
   echo "$TAG is already released."
+elif [ "$unstable" = true ]; then
+  gh release create "$TAG" dist/* \
+    --target "$SHA" \
+    --title "s-comm $version (unstable)" \
+    --generate-notes \
+    --prerelease \
+    --latest=false
 else
   # Apps update to the release marked latest. Run again late, an old one must
   # not take that from a newer one.
@@ -35,6 +48,8 @@ else
     --generate-notes \
     --latest="$latest"
 fi
+
+if [ "$unstable" = true ]; then exit 0; fi
 
 # Fast-forward only: refuses if stable has commits the release lacks.
 git fetch --quiet origin stable

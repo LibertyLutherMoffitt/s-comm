@@ -11,6 +11,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/linux_bundle.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_updates.dart';
 import 'package:fluffychat/s_comm/s_comm_version.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -60,6 +61,12 @@ class _Offer {
 ///
 /// When the update can't be done in place (a Linux folder we can't write, a
 /// failed download), the banner links to the download instead.
+///
+/// With "Get unstable updates" on ([SCommSettings.unstableUpdates]), it also
+/// takes unstable builds: pre-releases of big changes nobody has tested on
+/// Android yet, like 0.2.1-unstable.3. Turned off again, an unstable build
+/// stays until the next release, which is newer: Android can't go back to a
+/// lower version.
 abstract class SCommUpdater {
   static const _checkEvery = Duration(hours: 6);
   static const _retryAfter = Duration(minutes: 30);
@@ -151,11 +158,18 @@ abstract class SCommUpdater {
     // The audio player clears all banners, waiting ones too, so ask again.
     _bannerQueued = false;
     try {
-      final release = await latestRelease(suffix);
+      final release = await latestRelease(
+        suffix,
+        unstable: SCommSettings.unstableUpdates.value,
+      );
       final now = DateTime.now();
       _nextCheck = now.add(_checkEvery);
       await AppSettings.lastUpdateCheckDate.setItem(now.toIso8601String());
-      if (release == null || !(release.version > current)) {
+      // Turned off while the check ran.
+      final wanted =
+          release != null &&
+          (!release.version.isUnstable || SCommSettings.unstableUpdates.value);
+      if (release == null || !wanted || !(release.version > current)) {
         await _deleteDownloads();
         return 's-comm $current is up to date.';
       }
@@ -260,19 +274,50 @@ abstract class SCommUpdater {
     }
   }
 
-  /// The newest release on GitHub, if it has a file for this platform.
-  /// Throws when GitHub can't be reached.
-  static Future<SCommRelease?> latestRelease(String assetSuffix) async {
+  /// Every release, unstable builds included, newest first.
+  static final _releasesApiUrl = AppConfig.latestReleaseApiUrl.replaceFirst(
+    RegExp(r'/latest$'),
+    '',
+  );
+
+  /// The newest release on GitHub that has a file for this platform, or with
+  /// [unstable] the newest release or unstable build. Throws when GitHub
+  /// can't be reached.
+  static Future<SCommRelease?> latestRelease(
+    String assetSuffix, {
+    bool unstable = false,
+  }) async {
     final response = await http
         .get(
-          Uri.parse(AppConfig.latestReleaseApiUrl),
+          Uri.parse(
+            unstable
+                ? '$_releasesApiUrl?per_page=30'
+                : AppConfig.latestReleaseApiUrl,
+          ),
           headers: {'Accept': 'application/vnd.github+json'},
         )
         .timeout(_stallTimeout);
     if (response.statusCode != 200) {
       throw HttpException('HTTP ${response.statusCode}');
     }
-    final json = jsonDecode(response.body) as Map<String, Object?>;
+    final json = jsonDecode(response.body);
+    if (!unstable) {
+      return _releaseOf(json as Map<String, Object?>, assetSuffix);
+    }
+    SCommRelease? newest;
+    for (final entry in (json as List).cast<Map<String, Object?>>()) {
+      if (entry['draft'] == true) continue;
+      final release = _releaseOf(entry, assetSuffix);
+      if (release == null) continue;
+      if (newest == null || release.version > newest.version) newest = release;
+    }
+    return newest;
+  }
+
+  static SCommRelease? _releaseOf(
+    Map<String, Object?> json,
+    String assetSuffix,
+  ) {
     final version = SCommVersion.tryParse(json['tag_name'] as String);
     if (version == null) return null;
     for (final asset in (json['assets'] as List).cast<Map<String, Object?>>()) {
@@ -290,6 +335,27 @@ abstract class SCommUpdater {
       }
     }
     return null;
+  }
+
+  /// Turns unstable updates on or off. On, looks for one now. Off, drops an
+  /// unstable build that's waiting to be installed.
+  static Future<void> setUnstableUpdates(bool on) async {
+    await SCommSettings.unstableUpdates.setItem(on);
+    _nextCheck = null;
+    if (on) {
+      await check(byUser: true);
+      return;
+    }
+    final offered = SCommVersion.tryParse(_offer.value?.version ?? '');
+    if (offered == null || !offered.isUnstable) return;
+    final messenger = _messenger;
+    if (messenger != null && messenger.mounted) {
+      _hide(messenger);
+    } else {
+      _offer.value = null;
+    }
+    // On Linux it's already in the app's folder, and starts next time.
+    if (!_isLinux && _downloading == null) await _deleteDownloads();
   }
 
   static Future<Directory> _downloads() async =>
@@ -697,4 +763,44 @@ class _SCommUpdateTileState extends State<SCommUpdateTile> {
       );
     },
   );
+}
+
+/// For Settings, under [SCommUpdateTile]: whether to also get the unstable
+/// builds, pre-releases of big changes. Off by default.
+class SCommUnstableUpdatesTile extends StatefulWidget {
+  const SCommUnstableUpdatesTile({super.key});
+
+  @override
+  State<SCommUnstableUpdatesTile> createState() =>
+      _SCommUnstableUpdatesTileState();
+}
+
+class _SCommUnstableUpdatesTileState extends State<SCommUnstableUpdatesTile> {
+  bool _changing = false;
+
+  Future<void> _set(bool on) async {
+    setState(() => _changing = true);
+    try {
+      await SCommUpdater.setUnstableUpdates(on);
+    } finally {
+      if (mounted) setState(() => _changing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = SCommSettings.unstableUpdates.value;
+    final current = SCommUpdater._current;
+    return SwitchListTile.adaptive(
+      secondary: const Icon(Icons.science_outlined),
+      value: on,
+      title: const Text('Get unstable updates'),
+      subtitle: Text(
+        !on && current != null && current.isUnstable
+            ? 'This unstable build stays until the next release.'
+            : "Test builds of big changes, before they're released.",
+      ),
+      onChanged: _changing ? null : _set,
+    );
+  }
 }

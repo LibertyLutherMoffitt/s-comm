@@ -92,15 +92,23 @@ abstract class SCommNixUpdates {
     String rev,
     Future<Object?> Function(String path) getJson,
   ) async {
-    final tags = ((await getJson('/tags?per_page=100')) as List? ?? [])
-        .cast<Map<String, Object?>>()
+    // Every unstable build adds a tag, so there can be more than one page.
+    final pages = <Map<String, Object?>>[];
+    for (var page = 1; page <= 10; page++) {
+      final tags = (await getJson('/tags?per_page=100&page=$page')) as List?;
+      if (tags == null) break;
+      pages.addAll(tags.cast<Map<String, Object?>>());
+      if (tags.length < 100) break;
+    }
+    final tags = pages
         .map(
           (tag) => (
             version: SCommVersion.tryParse(tag['name'] as String),
             sha: (tag['commit'] as Map<String, Object?>)['sha'] as String,
           ),
         )
-        .where((tag) => tag.version != null)
+        // Unstable builds are tags on s-comm, not releases on `stable`.
+        .where((tag) => tag.version != null && !tag.version!.isUnstable)
         .toList();
     final built = tags.where((tag) => tag.sha == rev).firstOrNull;
     if (built != null) {

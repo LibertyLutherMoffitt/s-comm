@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/linux_bundle.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_version.dart';
 import 'package:fluffychat/s_comm/updater.dart';
 import 'package:flutter/services.dart';
@@ -21,9 +22,12 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// GitHub, with one release.
+/// GitHub, with one release, and with [unstable] an unstable build too.
 class _GitHub {
   String version = '0.2.1';
+
+  /// An unstable build, listed with the releases (not at `/latest`).
+  String? unstable;
   List<int> file = utf8.encode('the new version');
   String? digest;
   bool offline = false;
@@ -32,31 +36,42 @@ class _GitHub {
   int? cutAfter;
   bool supportsRange = true;
   final List<String?> ranges = [];
+  final List<String> apiPaths = [];
+
+  Map<String, Object?> _release(String version, {bool prerelease = false}) => {
+    'tag_name': 'v$version',
+    'prerelease': prerelease,
+    'draft': false,
+    'assets': [
+      for (final suffix in [
+        '-linux-x64.tar.gz',
+        '-web.tar.gz',
+        '-windows-x64-setup.exe',
+        '.apk',
+      ])
+        {
+          'name': 's-comm-$version$suffix',
+          'browser_download_url': 'https://dl.test/$version$suffix',
+          'size': file.length,
+          'digest': digest ?? 'sha256:${sha256.convert(file)}',
+        },
+    ],
+  };
 
   late final client = MockClient.streaming((request, _) async {
     if (offline) throw const SocketException('offline');
     if (request.url.host == 'api.github.com') {
-      return _response(
-        utf8.encode(
-          jsonEncode({
-            'tag_name': 'v$version',
-            'assets': [
-              for (final suffix in [
-                '-linux-x64.tar.gz',
-                '-web.tar.gz',
-                '-windows-x64-setup.exe',
-                '.apk',
-              ])
-                {
-                  'name': 's-comm-$version$suffix',
-                  'browser_download_url': 'https://dl.test/$version$suffix',
-                  'size': file.length,
-                  'digest': digest ?? 'sha256:${sha256.convert(file)}',
-                },
-            ],
-          }),
-        ),
-      );
+      apiPaths.add(request.url.path);
+      final unstable = this.unstable;
+      final json = request.url.path.endsWith('/latest')
+          ? _release(version)
+          : [
+              // A draft is never offered, even when it's newer.
+              {..._release('9.9.9', prerelease: true), 'draft': true},
+              _release(version),
+              if (unstable != null) _release(unstable, prerelease: true),
+            ];
+      return _response(utf8.encode(jsonEncode(json)));
     }
     final range = request.headers['Range'];
     ranges.add(range);
@@ -113,6 +128,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await AppSettings.init();
     await AppSettings.checkForUpdates.setItem(true);
+    await SCommSettings.unstableUpdates.reset();
     await (await SharedPreferences.getInstance()).remove(
       'dismissed_update_version',
     );
@@ -461,6 +477,117 @@ void main() {
       expect(find.text('s-comm 0.2.0 is up to date.'), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
       SCommUpdater.resetForTest();
+    });
+  });
+
+  group('unstable updates', () {
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    Future<void> pump(WidgetTester tester, {String version = '0.2.0'}) async {
+      SCommUpdater.resetForTest(platform: 'android', version: version);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: ListView(
+              children: const [
+                SCommCheckForUpdatesButton(),
+                SCommUnstableUpdatesTile(),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final context = tester.element(find.byType(SCommUnstableUpdatesTile));
+      await tester.runAsync(() => online(() => SCommUpdater.start(context)));
+      await settle(tester);
+    }
+
+    Future<String?> check(WidgetTester tester) async {
+      final result = await tester.runAsync(
+        () => online(() => SCommUpdater.check(byUser: true)),
+      );
+      await settle(tester);
+      return result;
+    }
+
+    Future<void> flip(WidgetTester tester) async {
+      final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+      await tester.runAsync(
+        () => online(() async => tile.onChanged!(!tile.value)),
+      );
+      await settle(tester);
+    }
+
+    const unstableReady = 's-comm 0.2.1-unstable.2 is ready to install.';
+
+    void unstable(String name, Future<void> Function(WidgetTester) body) =>
+        testWidgets(name, (tester) async {
+          gitHub
+            ..version = '0.2.0'
+            ..unstable = '0.2.1-unstable.2';
+          await body(tester);
+          SCommUpdater.resetForTest();
+        });
+
+    unstable('off by default: only releases', (tester) async {
+      await pump(tester);
+      expect(SCommSettings.unstableUpdates.value, isFalse);
+      expect(find.byType(MaterialBanner), findsNothing);
+      expect(gitHub.apiPaths, everyElement(endsWith('/releases/latest')));
+    });
+
+    unstable('on: the newest unstable build, never a draft', (tester) async {
+      await pump(tester);
+      await flip(tester);
+      expect(SCommSettings.unstableUpdates.value, isTrue);
+      expect(gitHub.apiPaths.last, endsWith('/releases'));
+      expect(find.text(unstableReady), findsOneWidget);
+      expect(downloaded('s-comm-0.2.1-unstable.2.apk').existsSync(), isTrue);
+    });
+
+    unstable('on: a release newer than the unstable builds wins', (
+      tester,
+    ) async {
+      gitHub.version = '0.2.1';
+      await SCommSettings.unstableUpdates.setItem(true);
+      await pump(tester, version: '0.2.1-unstable.1');
+      expect(find.text('s-comm 0.2.1 is ready to install.'), findsWidgets);
+    });
+
+    unstable('turned off: the waiting build goes', (tester) async {
+      await pump(tester);
+      await flip(tester);
+      expect(find.byType(MaterialBanner), findsOneWidget);
+      await flip(tester);
+      expect(SCommSettings.unstableUpdates.value, isFalse);
+      expect(find.byType(MaterialBanner), findsNothing);
+      expect(find.text(unstableReady), findsNothing);
+      expect(downloaded('s-comm-0.2.1-unstable.2.apk').existsSync(), isFalse);
+    });
+
+    unstable('turned off on an unstable build: kept until the release', (
+      tester,
+    ) async {
+      gitHub.unstable = '0.2.1-unstable.3';
+      await pump(tester, version: '0.2.1-unstable.2');
+      expect(
+        find.text('This unstable build stays until the next release.'),
+        findsOneWidget,
+      );
+      expect(await check(tester), 's-comm 0.2.1-unstable.2 is up to date.');
+      gitHub.version = '0.2.1';
+      await check(tester);
+      expect(find.text('s-comm 0.2.1 is ready to install.'), findsWidgets);
     });
   });
 }

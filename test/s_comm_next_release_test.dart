@@ -139,4 +139,63 @@ void main() {
   test('refuses a bump it doesn\'t know', () {
     expect(run('huge').exitCode, isNot(0));
   });
+
+  group('unstable builds', () {
+    test('count toward the next patch version', () {
+      git(repo, ['tag', 'v0.2.0']);
+      expect(next('unstable'), '');
+      commit('lib/main.dart');
+      expect(next('unstable'), 'v0.2.1-unstable.1');
+      git(repo, ['tag', 'v0.2.1-unstable.1']);
+      expect(next('unstable'), '');
+      commit('lib/main.dart');
+      expect(next('unstable'), 'v0.2.1-unstable.2');
+    });
+
+    test("don't change which release comes next", () {
+      git(repo, ['tag', 'v0.2.0']);
+      commit('lib/main.dart');
+      git(repo, ['tag', 'v0.2.1-unstable.1']);
+      commit('lib/main.dart');
+      expect(next(), 'v0.2.1');
+      expect(next('minor'), 'v0.3.0');
+      git(repo, ['tag', 'v0.2.1']);
+      expect(next('unstable'), '');
+      commit('lib/main.dart');
+      expect(next('unstable'), 'v0.2.2-unstable.1');
+    });
+
+    test('need an app change since the last one', () {
+      git(repo, ['tag', 'v0.2.0']);
+      commit('lib/main.dart');
+      git(repo, ['tag', 'v0.2.1-unstable.1']);
+      commit('README.md');
+      commit('test/a_test.dart');
+      expect(next('unstable'), '');
+      commit('android/app/build.gradle.kts');
+      expect(next('unstable'), 'v0.2.1-unstable.2');
+    });
+
+    test('sort by number', () {
+      git(repo, ['tag', 'v0.2.0']);
+      for (var i = 1; i <= 10; i++) {
+        commit('lib/main.dart');
+        git(repo, ['tag', 'v0.2.1-unstable.$i']);
+      }
+      commit('lib/main.dart');
+      expect(next('unstable'), 'v0.2.1-unstable.11');
+    });
+
+    test('stop after 98', () {
+      git(repo, ['tag', 'v0.2.0']);
+      commit('lib/main.dart');
+      git(repo, ['tag', 'v0.2.1-unstable.98']);
+      commit('lib/main.dart');
+      final result = run('unstable');
+      expect(result.exitCode, isNot(0));
+      expect(result.stdout, '');
+    });
+
+    test('the very first', () => expect(next('unstable'), 'v0.0.1-unstable.1'));
+  });
 }
