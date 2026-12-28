@@ -34,6 +34,7 @@ import 'package:fluffychat/pages/settings_security/settings_security.dart';
 import 'package:fluffychat/pages/settings_style/settings_style.dart';
 import 'package:fluffychat/pages/sign_in/sign_in_page.dart';
 import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
+import 'package:fluffychat/s_comm/page_route.dart';
 import 'package:fluffychat/widgets/config_viewer.dart';
 import 'package:fluffychat/widgets/layouts/empty_page.dart';
 import 'package:fluffychat/widgets/layouts/two_column_layout.dart';
@@ -553,7 +554,9 @@ abstract class AppRoutes {
     }
     return FluffyThemes.isColumnMode(context)
         ? noTransitionPageBuilder(context, state, child)
-        : MaterialPage(
+        // s-comm: a back swipe closes a picture or dialog above the chat
+        // before it leaves the chat.
+        : SCommMaterialPage(
             key: state.pageKey,
             restorationId: state.pageKey.value,
             child: child,

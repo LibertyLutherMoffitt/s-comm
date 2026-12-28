@@ -640,3 +640,61 @@ class _SCommCheckForUpdatesButtonState
     label: Text(_text),
   );
 }
+
+/// For Settings: looks for an update now and says what it found. When an
+/// update is ready, its button installs it, as the banner's does.
+class SCommUpdateTile extends StatefulWidget {
+  const SCommUpdateTile({super.key});
+
+  @override
+  State<SCommUpdateTile> createState() => _SCommUpdateTileState();
+}
+
+class _SCommUpdateTileState extends State<SCommUpdateTile> {
+  bool _checking = false;
+  String? _result;
+
+  Future<void> _check() async {
+    setState(() {
+      _checking = true;
+      _result = null;
+    });
+    final result = await SCommUpdater.check(byUser: true);
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _result = result ?? 'Already checking for updates.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: SCommUpdater._offer,
+    builder: (context, offer, _) {
+      final actionLabel = offer?.actionLabel;
+      return ListTile(
+        leading: const Icon(Icons.system_update_outlined),
+        title: const Text('Check for updates'),
+        subtitle: Text(
+          offer?.text ??
+              (_checking ? 'Checking for updates…' : null) ??
+              _result ??
+              's-comm ${SCommUpdater._current}',
+        ),
+        trailing: offer != null && actionLabel != null
+            ? FilledButton.tonal(
+                onPressed: () =>
+                    SCommUpdater._act(ScaffoldMessenger.of(context), offer),
+                child: Text(actionLabel),
+              )
+            : _checking
+            ? const SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+              )
+            : null,
+        onTap: _checking ? null : _check,
+      );
+    },
+  );
+}

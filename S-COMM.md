@@ -68,6 +68,13 @@ DMs, and a whole-width chat setting.
 
 Done since: notification hooks (see [6b](#6b-notification-hooks-custom-transforms)).
 
+Second bug batch (after v0.2.0): Settings > Check for updates (installs a
+waiting update too); Android's back swipe closes a picture or dialog before
+it leaves the chat (`SCommMaterialPage`, lib/s_comm/page_route.dart); pushes
+keep the app awake while they are handled (lib/s_comm/push_awake.dart), and
+a notification that could only say "New message" shows the real message
+once its key arrives (lib/s_comm/late_decryption.dart).
+
 Still open: auto-translating whole rooms, Muninn.
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
