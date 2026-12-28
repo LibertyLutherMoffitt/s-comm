@@ -42,8 +42,11 @@ enum GameKind {
   /// Whether s-comm can play it itself. The other games open in the browser.
   /// Acquire needs signing in to the site, which only knows the addresses of
   /// the installed apps to return to, so the web version can't do that.
-  bool get playsInApp =>
-      const {ttt3d, ttti, qttt}.contains(this) || (this == acquire && !kIsWeb);
+  bool get playsInApp => hasSeats || (this == acquire && !kIsWeb);
+
+  /// Whether you play from a seat taken on one device (GameSeats), not with an
+  /// account.
+  bool get hasSeats => const {ttt3d, ttti, qttt}.contains(this);
 
   const GameKind(this.title, this.pagePath, [this.statePath, this.parse]);
 }

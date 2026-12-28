@@ -81,9 +81,9 @@ class SettingsChatView extends StatelessWidget {
                 setting: SCommSettings.gameCards,
                 title: 'Game cards',
                 subtitle:
-                    'Show the board for rhysfuller.com game links. Your '
-                    'device asks the site for it, so the site sees your IP '
-                    'address.',
+                    'Show the board for rhysfuller.com game links, and the '
+                    'games going on at the top of a chat. Your device asks '
+                    'the site for them, so the site sees your IP address.',
               ),
               // s-comm: link previews made when you send a link.
               const SCommSwitchListTile(

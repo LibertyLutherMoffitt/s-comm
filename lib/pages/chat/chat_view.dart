@@ -14,6 +14,7 @@ import 'package:fluffychat/pages/chat/chat_app_bar_title.dart';
 import 'package:fluffychat/pages/chat/chat_event_list.dart';
 import 'package:fluffychat/pages/chat/pinned_events.dart';
 import 'package:fluffychat/pages/chat/reply_display.dart';
+import 'package:fluffychat/s_comm/game_cards/game_bar.dart';
 import 'package:fluffychat/s_comm/go_secure/banner.dart';
 import 'package:fluffychat/s_comm/go_secure/ceremony.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
@@ -393,6 +394,20 @@ class ChatView extends StatelessWidget {
                           onTap: controller.clearSingleSelectedEvent,
                           child: ChatEventList(controller: controller),
                         ),
+                        // s-comm: the games going on in this chat.
+                        if (activeThreadId == null)
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: SafeArea(
+                              bottom: false,
+                              child: SCommGameBar(
+                                room: controller.room,
+                                timeline: controller.timeline,
+                              ),
+                            ),
+                          ),
                         Positioned(
                           bottom: 0,
                           left: 0,

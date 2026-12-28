@@ -70,18 +70,23 @@ class GamePlaySheet extends StatefulWidget {
 
   const GamePlaySheet(this.link, {super.key, this.suggestedName});
 
-  static Future<void> open(BuildContext context, GameLink link) {
+  /// Counts the games closed again, where you may have moved.
+  static final closed = ValueNotifier(0);
+
+  static Future<void> open(BuildContext context, GameLink link) async {
     if (link.kind == GameKind.acquire) {
-      return showAdaptiveBottomSheet(
+      await showAdaptiveBottomSheet<void>(
         context: context,
         builder: (context) => AcquireSheet(link),
       );
+    } else {
+      final name = GameNameField.suggest(Matrix.of(context).client);
+      await showAdaptiveBottomSheet<void>(
+        context: context,
+        builder: (context) => GamePlaySheet(link, suggestedName: name),
+      );
     }
-    final name = GameNameField.suggest(Matrix.of(context).client);
-    return showAdaptiveBottomSheet(
-      context: context,
-      builder: (context) => GamePlaySheet(link, suggestedName: name),
-    );
+    closed.value++;
   }
 
   @override
