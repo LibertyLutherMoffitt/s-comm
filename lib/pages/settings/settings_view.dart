@@ -263,6 +263,7 @@ class SettingsView extends StatelessWidget {
             ),
             // s-comm: look for an update, and install it.
             if (SCommUpdater.supported) const SCommUpdateTile(),
+            if (SCommUpdater.supported) const SCommUnstableUpdatesTile(),
             ListTile(
               leading: const Icon(Icons.info_outline_rounded),
               title: Text(L10n.of(context).about),

@@ -14,6 +14,25 @@ void main() {
     expect(SCommVersion.tryParse('Web'), isNull);
     expect(SCommVersion.tryParse('v0.1.0-rc1'), isNull);
     expect(SCommVersion.tryParse('v2.12.0-scomm.1'), isNull);
+    expect(SCommVersion.tryParse('v0.2.1-unstable'), isNull);
+    expect(v('v0.2.1-unstable.3').toString(), '0.2.1-unstable.3');
+    expect(v('v0.2.1-unstable.3').isUnstable, isTrue);
+    expect(v('0.2.1-unstable.3+100020103').unstable, 3);
+    expect(v('v0.2.1').isUnstable, isFalse);
+  });
+
+  test('an unstable build comes before its release', () {
+    expect(v('0.2.1-unstable.1') > v('0.2.0'), isTrue);
+    expect(v('0.2.1-unstable.10') > v('0.2.1-unstable.9'), isTrue);
+    expect(v('0.2.1') > v('0.2.1-unstable.98'), isTrue);
+    expect(v('0.2.2-unstable.1') > v('0.2.1'), isTrue);
+    expect(v('0.3.0') > v('0.2.1-unstable.4'), isTrue);
+    expect(v('0.2.1-unstable.2') == v('0.2.1-unstable.2'), isTrue);
+    expect(v('0.2.1-unstable.2') == v('0.2.1'), isFalse);
+    expect(
+      v('0.2.1-unstable.2').hashCode == v('0.2.1.0-unstable.2').hashCode,
+      isTrue,
+    );
   });
 
   test('compares numerically', () {

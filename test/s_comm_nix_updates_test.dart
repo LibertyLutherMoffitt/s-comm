@@ -19,6 +19,11 @@ void main() {
       'name': 'v0.1.0',
       'commit': {'sha': 'c1'},
     },
+    // Nor do unstable builds: they're tags on s-comm, not releases.
+    {
+      'name': 'v0.2.1-unstable.1',
+      'commit': {'sha': 'u1'},
+    },
     // FluffyChat's own tags don't count.
     {
       'name': 'v2.12.0-rc1',
@@ -28,7 +33,9 @@ void main() {
 
   Future<Object?> Function(String) api(Map<String, Object?> compare) =>
       (path) async {
-        if (path.startsWith('/tags')) return tags;
+        if (path.startsWith('/tags')) {
+          return path.endsWith('page=1') ? tags : <Object>[];
+        }
         if (path.startsWith('/compare/')) return compare;
         return null;
       };
@@ -66,5 +73,35 @@ void main() {
       await SCommNixUpdates.countUpdates('abc', (path) async => null),
       isNull,
     );
+  });
+
+  test('a build of an unstable tag counts commits, not releases', () async {
+    final updates = await SCommNixUpdates.countUpdates(
+      'u1',
+      api({'status': 'ahead', 'ahead_by': 2, 'html_url': 'https://x'}),
+    );
+    expect(updates!.releases, isFalse);
+    expect(updates.count, 2);
+  });
+
+  test('reads every page of tags', () async {
+    final pages = <String>[];
+    final updates = await SCommNixUpdates.countUpdates('c1', (path) async {
+      pages.add(path);
+      if (path.endsWith('page=1')) {
+        return [
+          for (var i = 100; i > 0; i--)
+            {
+              'name': 'v0.2.1-unstable.$i',
+              'commit': {'sha': 'u$i'},
+            },
+        ];
+      }
+      if (path.endsWith('page=2')) return tags;
+      return <Object>[];
+    });
+    expect(pages, hasLength(2));
+    expect(updates!.releases, isTrue);
+    expect(updates.count, 2);
   });
 }

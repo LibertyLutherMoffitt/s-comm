@@ -449,25 +449,39 @@ FluffyChat's (each part 99 or less).
 `pubspec.yaml` keeps upstream's version so upstream merges don't conflict, and the
 About dialog says which FluffyChat version the build is based on.
 `scripts/s-comm-version.sh` turns the tag into the build flags: Android's versionCode
-is 1000000 plus the version (0.1.0 is 1000100), above every dev build, and it refuses
-a tag that is FluffyChat's own, in case one comes along with an upstream merge.
+is 1MMmmppUU (0.2.1 is 100020199, its unstable build 3 is 100020103), above every dev
+build and the releases up to 0.2.0, and it refuses a tag that is FluffyChat's own, in
+case one comes along with an upstream merge.
 
-**Releases on every merge: done, but off** (`.github/workflows/release.yaml`). When on,
-a merge to `s-comm` that changes the app is tested, built and released as the next patch
-version, which every app then offers. `scripts/next-release.sh` picks the version; changes to
-only docs, tests, workflows or Nix don't release.
+**Releases: done** (`.github/workflows/release.yaml`). Actions > Release > Run workflow
+(patch, minor or major) releases `s-comm` as it is; pushing a tag like `v0.3.0` works
+too. Each is tested, built for every platform, published as the release that every
+app updates to, and `stable` moves to it. Merges on their own release nothing.
 
-- **By hand (patch, minor or major):** Actions > Release > Run workflow. Pushing a tag like
-  `v0.3.0` works too.
-- **Turn it on:** set the repository variable `AUTO_RELEASE` to `true` (Settings >
-  Secrets and variables > Actions > Variables). Anything else is off.
-- **Merges during a release** wait, and come out together in the next one. That also
+- **Merges during a release** wait, and come out together in the next run. That also
   goes for a tag pushed or a run started by hand meanwhile: if a later merge pushes it
   out of the queue (it shows as cancelled), run it again.
-- **A failed run** makes no tag and no release. Run it again, or let the next merge
-  release its changes too.
-- **A bad release:** fix it and merge; apps never go back to a lower version. Deleting
-  the release stops more apps from getting it.
+- **A failed run** makes no tag and no release. Run it again.
+- **A bad release:** fix it and release again; apps never go back to a lower version.
+  Deleting the release stops more apps from getting it.
+
+**Unstable builds: done.** A pre-release like `v0.2.1-unstable.3` (unstable build 3 on
+the way to 0.2.1), made from `s-comm` as it is. Only apps with Settings > Get unstable
+updates on take it (off by default, per device); `stable` doesn't move. A release
+counts as newer than all of its unstable builds, so everyone gets it. Turned off
+again, an app keeps its unstable build until the next release, since Android can't
+go back to a lower version. `scripts/next-release.sh unstable` picks the number; up to
+98 per version (versionCode has two digits for it), then make a release.
+
+- **When:** a notable change was merged, and nobody tested it on Android while it
+  was a PR. Otherwise the usual way is a release, and a quick patch release if a bug
+  turns up.
+- **How:** give the PR the label `unstable`; merging it then publishes the build
+  (merges since the last release or unstable build count, but only app changes).
+  Or Actions > Release > Run workflow > `unstable`, at any time.
+- **For Claude sessions:** when your PR is a notable change that hasn't been tested on
+  an Android phone, add the label `unstable` to it and say so in the PR and to the
+  user. Don't add it to small fixes, or to changes someone tested on Android.
 
 **In-app updates: done** (`lib/s_comm/updater.dart`). Release builds on Android,
 Windows and Linux (outside Nix) check GitHub at start and every 6 hours, download a
@@ -483,8 +497,9 @@ where it stopped, and is checked against GitHub's SHA-256.
 - **Linux** swaps the new files into the app's folder at once (only if the folder holds
   nothing but the app), so it starts next time, with a Restart button for now.
 
-About has a "Check for updates" button. `checkForUpdates` under About > Advanced
-configurations turns the automatic checks off.
+Settings and About have a "Check for updates" button, and Settings the "Get unstable
+updates" switch. `checkForUpdates` under About > Advanced configurations turns the
+automatic checks off.
 
 **NixOS: done** (`lib/s_comm/nix_updates.dart`): the flake passes the commit it was
 built from, and an icon at the bottom of the space rail counts newer releases (a build from a release tag, i.e. `stable`) or newer commits

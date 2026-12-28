@@ -111,7 +111,8 @@ FluffyChat has, plus the following.
 ## ⬢ Deploy
 
 Grab the newest build from **[the latest release](https://github.com/LibertyLutherMoffitt/s-comm/releases/latest)**.
-After that, s-comm keeps itself up to date.
+After that, s-comm keeps itself up to date. Turn on **Settings > Get unstable updates**
+to also get unstable builds: big changes, before anyone has tested them on Android.
 
 | Platform | File | Notes |
 | --- | --- | --- |
@@ -160,6 +161,8 @@ nix build .#s-comm-linux   # the Linux app, the way NixOS gets it
 For the web, run `./scripts/prepare-web.sh` once first, or `nix build .#s-comm-web`.
 
 Pushing a `vX.Y.Z` tag builds every platform, publishes the release and moves `stable`.
+Merging a PR labelled `unstable` publishes an unstable pre-release instead
+([S-COMM.md](../S-COMM.md) says when).
 s-comm's own code lives in `lib/s_comm/`; FluffyChat's files only get small hooks
 marked `// s-comm:`, so the weekly upstream merge stays painless.
 [S-COMM.md](../S-COMM.md) has the plans and the reasons behind them.

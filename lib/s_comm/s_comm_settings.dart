@@ -218,6 +218,13 @@ abstract class SCommSettings {
     true,
   );
 
+  /// Also update to unstable builds (pre-releases of big changes), not only to
+  /// releases (SCommUpdater). Not synced: it's per device.
+  static const unstableUpdates = SCommSetting<bool>(
+    '$_p.updates.unstable',
+    false,
+  );
+
   /// Spell checking in the message field (web and desktop), like iamb's.
   static const spellCheck = SCommSetting<bool>('$_p.spell.enabled', true);
 

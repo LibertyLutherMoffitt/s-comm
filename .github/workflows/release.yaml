@@ -5,14 +5,17 @@
 # Releases s-comm: tests and builds every platform, publishes a GitHub release
 # with the files, which the apps then update to, and moves `stable` to it.
 #
-# - With the repository variable AUTO_RELEASE set to `true`, a merge to s-comm
-#   that changes the app releases the next patch version. Off otherwise.
 # - Run by hand (Actions > Release > Run workflow), it releases s-comm as the
-#   next patch, minor or major version.
+#   next patch, minor or major version, or publishes an unstable build.
 # - Pushing a tag like v0.3.0 releases that.
+# - A merge to s-comm whose pull request has the label `unstable` publishes
+#   the next unstable build, like v0.2.1-unstable.3, as a pre-release. Only
+#   apps with "Get unstable updates" on take those, and `stable` stays where
+#   it is. Other merges publish nothing. When to use it: S-COMM.md, under
+#   "Unstable builds".
 #
 # The tag is only made once everything has built, so a failed run leaves
-# nothing behind, and the next merge releases its changes too.
+# nothing behind.
 name: Release
 
 on:
@@ -24,7 +27,7 @@ on:
       bump:
         description: Which part of the version to raise
         type: choice
-        options: [ patch, minor, major ]
+        options: [ patch, minor, major, unstable ]
         default: patch
 
 # One at a time. Of the runs that wait, GitHub keeps the newest, so merges
@@ -38,11 +41,11 @@ permissions:
 
 jobs:
   version:
-    if: >-
-      github.ref_type == 'tag' ||
-      (github.ref == 'refs/heads/s-comm' &&
-      (github.event_name == 'workflow_dispatch' || vars.AUTO_RELEASE == 'true'))
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/s-comm'
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
@@ -54,12 +57,30 @@ jobs:
           fetch-tags: true
       - id: version
         env:
-          BUMP: ${{ inputs.bump || 'auto' }}
+          BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             tag="$GITHUB_REF_NAME"
-          else
+          elif [ -n "$BUMP" ]; then
             tag=$(./scripts/next-release.sh "$BUMP")
+          else
+            # A merge: an unstable build if one of the pull requests merged
+            # since the last release or unstable build has the label
+            # `unstable`. Not only this push's, as a newer run that waits
+            # replaces an older one.
+            tag=""
+            for commit in $(git log --first-parent --format=%H -n 30 HEAD); do
+              if git tag --points-at "$commit" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-unstable\.[0-9]+)?$'; then
+                break
+              fi
+              labels=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" \
+                --jq '.[] | select(.merged_at != null) | .labels[].name')
+              if grep -qx unstable <<< "$labels"; then
+                tag=$(./scripts/next-release.sh unstable)
+                break
+              fi
+            done
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "${tag:-No release}" >> "$GITHUB_STEP_SUMMARY"
