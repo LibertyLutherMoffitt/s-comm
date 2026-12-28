@@ -83,6 +83,7 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.avatarScale,
     SCommSettings.avatarOutline,
     SCommSettings.font,
+    SCommSettings.runes,
     SCommSettings.namesBeside,
     SCommSettings.fullWidthChat,
     SCommSettings.reactionSize,

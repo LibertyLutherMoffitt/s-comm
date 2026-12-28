@@ -170,6 +170,10 @@ abstract class SCommSettings {
   );
   static const font = SCommSetting<String>('$_p.theme.font', 'system');
 
+  /// Runes turned on by hand, which stay with every preset. Read it through
+  /// SCommLook.runes, as a preset or a shared theme can bring runes too.
+  static const runes = SCommSetting<bool>('$_p.theme.runes', false);
+
   /// With profile pictures off: each sender's name in a column to the left
   /// of their messages, like Discord's compact mode.
   static const namesBeside = SCommSetting<bool>(

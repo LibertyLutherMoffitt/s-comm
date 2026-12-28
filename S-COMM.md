@@ -155,6 +155,8 @@ codebase.
     right or the left); all on the right; all centered.
   - AMOLED mode: everything the darkest possible black except the text, no profile
     pictures.
+  - Rune letters: a switch of its own (`SCommLook.runes`) that stays with any preset. The
+    AMOLED Runic preset brings runes as its font instead, and they leave with it.
   - Profile pictures on or off.
   - Presets that make the app look generally like other apps: Discord, Signal,
     Google Messages, etc.

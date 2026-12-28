@@ -2,7 +2,6 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -44,13 +43,13 @@ abstract class SCommPeek {
       release();
       return true;
     }
-    if (SCommLook.font != SCommFont.runic) return false;
+    if (!SCommLook.runes) return false;
     _set(held: true);
     return true;
   }
 }
 
-/// Switches between runes and Latin letters. Only there with the runic font.
+/// Switches between runes and Latin letters. Only there with the runes on.
 class SCommPeekButton extends StatelessWidget {
   const SCommPeekButton({super.key});
 
@@ -58,7 +57,7 @@ class SCommPeekButton extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: SCommSettings.lookChanges,
     builder: (context, _, _) {
-      if (SCommLook.font != SCommFont.runic) return const SizedBox.shrink();
+      if (!SCommLook.runes) return const SizedBox.shrink();
       final label = SCommPeek.toggled ? 'Show runes' : 'Show Latin letters';
       return Tooltip(
         richMessage: TextSpan(
