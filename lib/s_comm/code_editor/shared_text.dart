@@ -10,6 +10,37 @@ import 'package:crdt_lf/crdt_lf.dart';
 /// in Flutter's text fields and VS Code.
 typedef TextEdit = ({int start, int end, String text});
 
+/// The one edit that turns [before] into [after], or null if they are the same.
+/// It never starts or ends inside an emoji.
+TextEdit? textDifference(String before, String after) {
+  if (before == after) return null;
+  final shortest = before.length < after.length ? before.length : after.length;
+  var start = 0;
+  while (start < shortest &&
+      before.codeUnitAt(start) == after.codeUnitAt(start)) {
+    start++;
+  }
+  if (start > 0 && _isHighSurrogate(before.codeUnitAt(start - 1))) start--;
+  var same = 0;
+  while (same < shortest - start &&
+      before.codeUnitAt(before.length - 1 - same) ==
+          after.codeUnitAt(after.length - 1 - same)) {
+    same++;
+  }
+  if (same > 0 && _isLowSurrogate(before.codeUnitAt(before.length - same))) {
+    same--;
+  }
+  return (
+    start: start,
+    end: before.length - same,
+    text: after.substring(start, after.length - same),
+  );
+}
+
+bool _isHighSurrogate(int unit) => unit & 0xFC00 == 0xD800;
+
+bool _isLowSurrogate(int unit) => unit & 0xFC00 == 0xDC00;
+
 /// A file that several people can edit at once.
 ///
 /// Every device has its own copy. Once two copies have received the same edits
@@ -98,7 +129,7 @@ class SharedText {
         _waiting.remove(change.id);
         progress = true;
         final after = text;
-        final edit = _difference(before, after);
+        final edit = textDifference(before, after);
         if (edit != null) changed.add(edit);
         before = after;
       }
@@ -122,28 +153,5 @@ class SharedText {
     } catch (e) {
       throw FormatException('Not a list of edits: $e');
     }
-  }
-
-  static TextEdit? _difference(String before, String after) {
-    if (before == after) return null;
-    final shortest = before.length < after.length
-        ? before.length
-        : after.length;
-    var start = 0;
-    while (start < shortest &&
-        before.codeUnitAt(start) == after.codeUnitAt(start)) {
-      start++;
-    }
-    var same = 0;
-    while (same < shortest - start &&
-        before.codeUnitAt(before.length - 1 - same) ==
-            after.codeUnitAt(after.length - 1 - same)) {
-      same++;
-    }
-    return (
-      start: start,
-      end: before.length - same,
-      text: after.substring(start, after.length - same),
-    );
   }
 }
