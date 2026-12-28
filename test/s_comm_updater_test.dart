@@ -402,4 +402,65 @@ void main() {
       expect(find.text('Restart now'), findsOneWidget);
     });
   });
+
+  group('the Settings tile', () {
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    Future<void> pump(WidgetTester tester) async {
+      SCommUpdater.resetForTest(platform: 'android', version: '0.2.0');
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(body: ListView(children: const [SCommUpdateTile()])),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // As the app does when it starts, only with checks turned off, so
+      // that only the tile looks.
+      await AppSettings.checkForUpdates.setItem(false);
+      final context = tester.element(find.byType(SCommUpdateTile));
+      await tester.runAsync(() => SCommUpdater.start(context));
+      await settle(tester);
+    }
+
+    Future<void> tapTile(WidgetTester tester) async {
+      final tile = tester.widget<ListTile>(find.byType(ListTile));
+      await tester.runAsync(() => online(() async => tile.onTap!()));
+      await settle(tester);
+    }
+
+    testWidgets('finds an update and installs it', (tester) async {
+      await pump(tester);
+      expect(find.text('s-comm 0.2.0'), findsOneWidget);
+      expect(gitHub.ranges, isEmpty);
+
+      await tapTile(tester);
+      // The tile and the banner both say so, and both can install it.
+      expect(find.text('s-comm 0.2.1 is ready to install.'), findsNWidgets(2));
+      final install = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Install'),
+      );
+      await tester.runAsync(() async => install.onPressed!());
+      await settle(tester);
+      expect(androidCalls.last.method, 'installApk');
+      SCommUpdater.resetForTest();
+    });
+
+    testWidgets('says when there is nothing new', (tester) async {
+      gitHub.version = '0.2.0';
+      await pump(tester);
+      await tapTile(tester);
+      expect(find.text('s-comm 0.2.0 is up to date.'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+      SCommUpdater.resetForTest();
+    });
+  });
 }
