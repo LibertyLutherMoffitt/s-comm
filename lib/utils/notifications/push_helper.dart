@@ -13,7 +13,9 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
+import 'package:fluffychat/s_comm/late_decryption.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
+import 'package:fluffychat/s_comm/push_awake.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/client_manager.dart';
@@ -46,9 +48,14 @@ Future<void> pushHelper(
   L10n? l10n,
   String? activeRoomId,
   required FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin,
+  // s-comm: the message of an earlier push, decrypted since. See
+  // SCommLateDecryption.
+  Event? sCommDecrypted,
 }) async {
   l10n ??= await lookupL10n(PlatformDispatcher.instance.locale);
 
+  // s-comm: or Android may freeze the app halfway through.
+  await SCommPushAwake.hold();
   try {
     await _pushLock.synchronized(
       () => _tryPushHelper(
@@ -57,6 +64,7 @@ Future<void> pushHelper(
         l10n: l10n,
         activeRoomId: activeRoomId,
         flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
+        sCommDecrypted: sCommDecrypted,
       ).timeout(const Duration(seconds: 30)),
     );
   } catch (e, s) {
@@ -83,7 +91,8 @@ Future<void> pushHelper(
       ]);
     }
 
-    if (notification.roomId != null) {
+    // s-comm: not over a notification that's fine as it is.
+    if (notification.roomId != null && sCommDecrypted == null) {
       await flutterLocalNotificationsPlugin.show(
         id: notification.notificationId,
         title: brand(l10n.newMessageInFluffyChat),
@@ -109,6 +118,12 @@ Future<void> pushHelper(
             category: AndroidNotificationCategory.message,
             groupKey: notification.clientName,
             visibility: _lockScreenVisibility,
+            // s-comm: keep the messages shown for this chat so far.
+            styleInformation: await sCommKeepConversation(
+              notification.notificationId,
+              brand(l10n.newMessageInFluffyChat),
+              l10n.openAppToReadMessages,
+            ),
           ),
         ),
       );
@@ -121,6 +136,7 @@ Future<void> pushHelper(
     rethrow;
   } finally {
     if (!_pushLock.locked) ForegroundServices.stopService('background_push');
+    await SCommPushAwake.release(); // s-comm
   }
 }
 
@@ -130,6 +146,7 @@ Future<void> _tryPushHelper(
   L10n? l10n,
   String? activeRoomId,
   required FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin,
+  Event? sCommDecrypted,
 }) async {
   final isBackgroundMessage = clients == null;
   Logs().v(
@@ -158,15 +175,20 @@ Future<void> _tryPushHelper(
   l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
 
   Logs().v('Load event...');
-  var event = await client.getEventByPushNotification(
-    notification,
-    storeInDatabase: false,
-  );
+  var event =
+      sCommDecrypted ?? // s-comm
+      await client.getEventByPushNotification(
+        notification,
+        storeInDatabase: false,
+      );
+  // s-comm: to decrypt again, should the key come late.
+  final sCommEncrypted = event?.type == EventTypes.Encrypted ? event : null;
   if (event != null && event.type == EventTypes.Encrypted) {
     event = await _retryDecryption(client, event);
   }
 
-  updateAppBadge(notification.unreadCount ?? 0);
+  // s-comm: the push's count is old by now.
+  if (sCommDecrypted == null) updateAppBadge(notification.unreadCount ?? 0);
 
   if (event == null) {
     Logs().v('Notification is a clearing indicator.');
@@ -195,6 +217,14 @@ Future<void> _tryPushHelper(
 
   if (!client.pushruleEvaluator.match(event).notify) {
     Logs().i('Push helper: filtered by client-side push rules.');
+    // s-comm: an edit or reaction, say: no placeholder for it then.
+    if (sCommDecrypted != null) {
+      await sCommDropLonePlaceholder(
+        flutterLocalNotificationsPlugin,
+        notification.notificationId,
+        sCommDecrypted,
+      );
+    }
     return;
   }
 
@@ -237,6 +267,14 @@ Future<void> _tryPushHelper(
   ));
   if (hooked == null) {
     Logs().i('Push helper: hidden by a notification hook.');
+    // s-comm: nor its placeholder.
+    if (sCommDecrypted != null) {
+      await sCommDropLonePlaceholder(
+        flutterLocalNotificationsPlugin,
+        notification.notificationId,
+        sCommDecrypted,
+      );
+    }
     return;
   }
   final (:title, sender: hookedSender, :body) = hooked;
@@ -281,7 +319,18 @@ Future<void> _tryPushHelper(
       ? await AndroidFlutterLocalNotificationsPlugin()
             .getActiveNotificationMessagingStyle(id: id)
       : null;
-  messagingStyleInformation?.messages?.add(newMessage);
+  // s-comm: a late decryption replaces its placeholder, if still shown.
+  if (sCommDecrypted != null) {
+    if (!sCommReplacePlaceholder(
+      messagingStyleInformation?.messages,
+      sCommDecrypted,
+      newMessage,
+    )) {
+      return;
+    }
+  } else {
+    messagingStyleInformation?.messages?.add(newMessage);
+  }
 
   final androidPlatformChannelSpecifics = AndroidNotificationDetails(
     AppConfig.pushNotificationsChannelId,
@@ -292,8 +341,9 @@ Future<void> _tryPushHelper(
     shortcutId: titleChanged ? null : event.room.id,
     styleInformation:
         // s-comm: on Android, the picture itself, unless a hook changed the
-        // text: it may be there to keep what was sent off the screen.
-        (body != originalBody
+        // text: it may be there to keep what was sent off the screen. Not
+        // in place of a placeholder either: newer messages may follow it.
+        (body != originalBody || sCommDecrypted != null
             ? null
             : await sCommNotificationPictureStyle(
                 event,
@@ -326,6 +376,9 @@ Future<void> _tryPushHelper(
     priority: Priority.max,
     groupKey: client.clientName,
     visibility: _lockScreenVisibility,
+    // s-comm: a placeholder turning into the message makes no sound.
+    silent: sCommDecrypted != null,
+    onlyAlertOnce: sCommDecrypted != null,
     actions: switch (event.type) {
       EventTypes.Message ||
       EventTypes.Encrypted ||
@@ -405,6 +458,24 @@ Future<void> _tryPushHelper(
       clientName: client.clientName,
       l10n: l10n,
       flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
+    );
+  }
+
+  // s-comm: the placeholder becomes the message once its key arrives.
+  if (sCommEncrypted != null &&
+      sCommDecrypted == null &&
+      event.type == EventTypes.Encrypted) {
+    SCommLateDecryption.watch(
+      sCommEncrypted,
+      plugin: flutterLocalNotificationsPlugin,
+      notificationId: notification.notificationId,
+      show: (decrypted) => pushHelper(
+        notification,
+        clients: [client],
+        l10n: l10n,
+        flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
+        sCommDecrypted: decrypted,
+      ),
     );
   }
   Logs().v('Push helper has been completed!');
