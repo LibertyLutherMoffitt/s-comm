@@ -119,6 +119,23 @@ void main() {
     await tap(find.byType(BackButton));
     expect(find.text('Go Secure and encryption'), findsOneWidget);
 
+    // Look is also in Settings > Style, and each shows what the other set.
+    bool runesSwitch() => tester
+        .widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, 'Rune letters'),
+        )
+        .value;
+    await tap(find.text('Look'));
+    await tap(find.text('Rune letters'));
+    FluffyChatApp.router.go('/rooms/settings/style');
+    await settle();
+    expect(runesSwitch(), isTrue);
+    await tap(find.text('Rune letters'));
+    FluffyChatApp.router.go('/rooms/settings/s-comm');
+    await settle();
+    await tap(find.text('Look'));
+    expect(runesSwitch(), isFalse);
+
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
   });

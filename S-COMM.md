@@ -82,7 +82,8 @@ Still open: auto-translating whole rooms, Muninn.
 
 **Settings:** everything s-comm adds is in Settings > s-comm
 (`lib/s_comm/s_comm_settings_page.dart`), in sections that open with a tap. Put new
-s-comm settings there, not on FluffyChat's pages.
+s-comm settings there, not on FluffyChat's pages. Only Look is in two places: it's also
+in Change your style, as the same widget (`SCommLookSettings`).
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
 commented hooks (`// s-comm:`), so merging FluffyChat stays easy.
