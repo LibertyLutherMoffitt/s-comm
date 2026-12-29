@@ -11,6 +11,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/phrases.dart';
+import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
@@ -502,12 +503,25 @@ abstract class SCommScheduledSend {
       );
       return eventId != null;
     }
+    if (command != 'plain') {
+      final eventId = await SCommLinkPreviews.sendText(
+        room,
+        text,
+        txid: message.id,
+        msgtype: command == 'me' ? MessageTypes.Emote : MessageTypes.Text,
+        inReplyTo: inReplyTo,
+        threadRootEventId: threadRoot == null ? null : EventId(threadRoot),
+        threadLastEventId: threadLast == null ? null : EventId(threadLast),
+        // See below.
+        displayPendingEvent: false,
+      );
+      return eventId != null;
+    }
     final eventId = await room.sendTextEvent(
       text,
       txid: message.id,
       inReplyTo: inReplyTo,
-      msgtype: command == 'me' ? MessageTypes.Emote : MessageTypes.Text,
-      parseMarkdown: command != 'plain',
+      parseMarkdown: false,
       parseCommands: false,
       threadRootEventId: threadRoot == null ? null : EventId(threadRoot),
       threadLastEventId: threadLast == null ? null : EventId(threadLast),

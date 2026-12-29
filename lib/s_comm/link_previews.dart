@@ -7,14 +7,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:fluffychat/s_comm/formatting/markdown.dart';
+import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
-// The same Markdown as the SDK's own sendTextEvent, which can't take extra
-// content.
-// ignore: implementation_imports
-import 'package:matrix/src/utils/markdown.dart';
 
 /// Link previews made by the sender, like Discord's, without giving away
 /// what people read: the sender's s-comm reads the page (title,
@@ -449,19 +447,22 @@ abstract class SCommLinkPreviews {
       .replaceAll('&amp;', '&');
 
   /// Sends [text] as `Room.sendTextEvent` would (mentions, Markdown,
-  /// replies, threads), with [previews] in it.
+  /// replies, threads), with [previews] and an [effect] ([SCommEffect.parse])
+  /// in it, and with [sCommMarkdown].
   static Future<EventId?> sendText(
     Room room,
     String text, {
-    required List<Map<String, Object?>> previews,
+    List<Map<String, Object?>> previews = const [],
+    String msgtype = MessageTypes.Text,
+    Map<String, Object?> effect = const {},
+    String? txid,
     Event? inReplyTo,
+    EventId? editEventId,
     EventId? threadRootEventId,
     EventId? threadLastEventId,
+    bool displayPendingEvent = true,
   }) {
-    final content = <String, dynamic>{
-      'msgtype': MessageTypes.Text,
-      'body': text,
-    };
+    final content = <String, dynamic>{'msgtype': msgtype, 'body': text};
 
     // Mentions, as in the SDK's sendTextEvent.
     var mentions =
@@ -494,7 +495,7 @@ abstract class SCommLinkPreviews {
       };
     }
 
-    final html = markdown(
+    final html = sCommMarkdown(
       text,
       getEmotePacks: () => room.getImagePacksFlat(ImagePackUsage.emoticon),
       getMention: room.getMention,
@@ -505,12 +506,16 @@ abstract class SCommLinkPreviews {
       content['format'] = 'org.matrix.custom.html';
       content['formatted_body'] = html;
     }
-    content[key] = previews;
+    if (previews.isNotEmpty) content[key] = previews;
+    content.addAll(effect);
     return room.sendEvent(
       content,
+      txid: txid,
       inReplyTo: inReplyTo,
+      editEventId: editEventId,
       threadRootEventId: threadRootEventId,
       threadLastEventId: threadLastEventId,
+      displayPendingEvent: displayPendingEvent,
     );
   }
 

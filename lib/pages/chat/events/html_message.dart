@@ -8,6 +8,9 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/formatting/copy_code.dart';
+import 'package:fluffychat/s_comm/formatting/languages.dart';
+import 'package:fluffychat/s_comm/formatting/maths.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/code_highlight_theme.dart';
@@ -16,7 +19,6 @@ import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
-import 'package:highlight/highlight.dart' show highlight;
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as parser;
 import 'package:material_ui/material_ui.dart';
@@ -209,6 +211,10 @@ class HtmlMessage extends StatelessWidget {
       );
     }
 
+    // s-comm: LaTeX formulas.
+    final maths = SCommMaths.render(node, fontSize: fontSize, color: textColor);
+    if (maths != null) return maths;
+
     switch (node.localName) {
       case 'br':
         return const TextSpan(text: '\n');
@@ -387,18 +393,21 @@ class HtmlMessage extends StatelessWidget {
                 ?.split('language-')
                 .last ??
             'md';
-        final highlightedHtml = highlight
-            // s-comm: no empty last line in a block.
-            .parse(
-              isInline ? node.text : node.text.replaceFirst(RegExp(r'\n$'), ''),
-              language: lang,
-            )
-            .toHtml();
+        // s-comm: no empty last line in a block, and our own languages.
+        final code = isInline
+            ? node.text
+            : node.text.replaceFirst(RegExp(r'\n$'), '');
+        final highlightedHtml = sCommHighlight(code, lang);
         final element = parser.parse(highlightedHtml).body;
         if (element == null) {
           return const TextSpan(text: 'Unable to render code block!');
         }
 
+        final codeText = Text.rich(
+          TextSpan(children: [_renderCodeBlockNode(element)]),
+          style: SCommLook.exactText,
+          selectionColor: hightlightTextColor.withAlpha(128),
+        );
         return SCommWidgetSpan(
           child: Material(
             color: atomOneBackgroundColor,
@@ -410,11 +419,10 @@ class HtmlMessage extends StatelessWidget {
               padding: isInline
                   ? const EdgeInsets.symmetric(horizontal: 4.0)
                   : const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-              child: Text.rich(
-                TextSpan(children: [_renderCodeBlockNode(element)]),
-                style: SCommLook.exactText,
-                selectionColor: hightlightTextColor.withAlpha(128),
-              ),
+              // s-comm: a button that copies the block.
+              child: isInline
+                  ? codeText
+                  : SCommCopyCode(code: code, child: codeText),
             ),
           ),
         );
@@ -588,22 +596,47 @@ class HtmlMessage extends StatelessWidget {
       block:
       default:
         return TextSpan(
+          // s-comm: headings are bold.
           style: switch (node.localName) {
             'body' => TextStyle(fontSize: fontSize, color: textColor),
             'a' => linkStyle,
             'strong' || 'b' => const TextStyle(fontWeight: FontWeight.bold),
             'em' || 'i' => const TextStyle(fontStyle: FontStyle.italic),
-            'del' || 's' || 'strikethrough' => const TextStyle(
-              decoration: TextDecoration.lineThrough,
-            ),
+            'del' ||
+            's' ||
+            'strike' => const TextStyle(decoration: TextDecoration.lineThrough),
             'pre' => SCommLook.exactText,
             'u' => const TextStyle(decoration: TextDecoration.underline),
-            'h1' => TextStyle(fontSize: fontSize * 1.6, height: 2),
-            'h2' => TextStyle(fontSize: fontSize * 1.5, height: 2),
-            'h3' => TextStyle(fontSize: fontSize * 1.4, height: 2),
-            'h4' => TextStyle(fontSize: fontSize * 1.3, height: 1.75),
-            'h5' => TextStyle(fontSize: fontSize * 1.2, height: 1.75),
-            'h6' => TextStyle(fontSize: fontSize * 1.1, height: 1.5),
+            'h1' => TextStyle(
+              fontSize: fontSize * 1.6,
+              height: 2,
+              fontWeight: FontWeight.bold,
+            ),
+            'h2' => TextStyle(
+              fontSize: fontSize * 1.5,
+              height: 2,
+              fontWeight: FontWeight.bold,
+            ),
+            'h3' => TextStyle(
+              fontSize: fontSize * 1.4,
+              height: 2,
+              fontWeight: FontWeight.bold,
+            ),
+            'h4' => TextStyle(
+              fontSize: fontSize * 1.3,
+              height: 1.75,
+              fontWeight: FontWeight.bold,
+            ),
+            'h5' => TextStyle(
+              fontSize: fontSize * 1.2,
+              height: 1.75,
+              fontWeight: FontWeight.bold,
+            ),
+            'h6' => TextStyle(
+              fontSize: fontSize * 1.1,
+              height: 1.5,
+              fontWeight: FontWeight.bold,
+            ),
             'span' => TextStyle(
               color:
                   node.attributes['color']?.hexToColor ??

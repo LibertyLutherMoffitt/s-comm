@@ -14,11 +14,14 @@ import 'package:fluffychat/pages/chat/chat_app_bar_title.dart';
 import 'package:fluffychat/pages/chat/chat_event_list.dart';
 import 'package:fluffychat/pages/chat/pinned_events.dart';
 import 'package:fluffychat/pages/chat/reply_display.dart';
+import 'package:fluffychat/s_comm/formatting/composer_preview.dart';
+import 'package:fluffychat/s_comm/formatting/maths.dart';
 import 'package:fluffychat/s_comm/game_cards/game_bar.dart';
 import 'package:fluffychat/s_comm/go_secure/banner.dart';
 import 'package:fluffychat/s_comm/go_secure/ceremony.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
+import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/utils/account_config.dart';
@@ -27,6 +30,7 @@ import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:fluffychat/widgets/pulsating_widget.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -177,6 +181,27 @@ class ChatView extends StatelessWidget {
                           }
                         },
                         itemBuilder: (context) => [
+                          // s-comm: the LaTeX of the message's formulas.
+                          if (SCommMaths.sourceIn(
+                                controller.selectedEvents.single,
+                                controller.timeline!,
+                              )
+                              case final latex?)
+                            PopupMenuItem(
+                              onTap: () {
+                                Clipboard.setData(ClipboardData(text: latex));
+                                controller.clearSelectedEvents();
+                              },
+                              value: null,
+                              child: const Row(
+                                mainAxisSize: .min,
+                                children: [
+                                  Icon(Icons.functions),
+                                  SizedBox(width: 12),
+                                  Flexible(child: Text('Copy LaTeX')),
+                                ],
+                              ),
+                            ),
                           if (controller.canPinSelectedEvents)
                             PopupMenuItem(
                               onTap: controller.pinEvent,
@@ -394,6 +419,15 @@ class ChatView extends StatelessWidget {
                           onTap: controller.clearSingleSelectedEvent,
                           child: ChatEventList(controller: controller),
                         ),
+                        // s-comm: confetti and the like.
+                        Positioned.fill(
+                          child: SCommEffects(
+                            room: controller.room,
+                            timeline: controller.timeline,
+                            threadId: activeThreadId,
+                            readUpTo: controller.readMarkerEventId,
+                          ),
+                        ),
                         // s-comm: the games going on in this chat.
                         if (activeThreadId == null)
                           Positioned(
@@ -608,6 +642,12 @@ class ChatView extends StatelessWidget {
                                                         controller.closeThread,
                                                   ),
                                                   ReplyDisplay(controller),
+                                                  // s-comm: how it will look.
+                                                  SCommComposerPreview(
+                                                    room: controller.room,
+                                                    text: controller
+                                                        .sendController,
+                                                  ),
                                                   ChatInputRow(controller),
                                                   ChatEmojiPicker(controller),
                                                 ],

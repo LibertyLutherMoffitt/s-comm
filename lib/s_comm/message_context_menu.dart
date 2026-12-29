@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
+import 'package:fluffychat/s_comm/formatting/maths.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -44,6 +45,10 @@ Future<void> showMessageContextMenu(
   final copySelection = _selectionArea(context)?.contextMenuButtonItems
       .where((item) => item.type == ContextMenuButtonType.copy)
       .firstOrNull;
+  // The formula under the pointer, or else all of them.
+  final latex =
+      SCommMaths.sourceAt(context, position) ??
+      SCommMaths.sourceIn(event, controller.timeline!);
   final isPinned = controller.room.pinnedEventIds.contains(event.eventId);
   final canThread =
       controller.activeThreadId == null &&
@@ -87,6 +92,8 @@ Future<void> showMessageContextMenu(
       if (copySelection != null)
         _Item(_Action.copySelection, Icons.content_copy_outlined, l10n.copy),
       _Item(_Action.copy, Icons.copy_outlined, l10n.copyToClipboard),
+      if (latex != null)
+        _Item(_Action.copyLatex, Icons.functions, 'Copy LaTeX'),
       _Item(_Action.forward, Icons.forward_outlined, l10n.forward),
       if (canPin)
         _Item(
@@ -112,13 +119,17 @@ Future<void> showMessageContextMenu(
   );
 
   if (!controller.mounted || action == null) return;
+  if (action == _Action.copyLatex) {
+    await Clipboard.setData(ClipboardData(text: latex!));
+    return;
+  }
   if (action == _Action.copySelection) {
     copySelection?.onPressed?.call();
     return;
   }
   selectOnly();
   switch (action) {
-    case _Action.copySelection:
+    case _Action.copySelection || _Action.copyLatex:
       break;
     case _Action.reactions:
       controller.clearSelectedEvents();
@@ -165,6 +176,7 @@ enum _Action {
   edit,
   react,
   copy,
+  copyLatex,
   forward,
   pin,
   save,
