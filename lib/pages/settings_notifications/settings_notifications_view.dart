@@ -7,7 +7,6 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/settings_notifications/push_rule_extensions.dart';
-import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/notifications/background_push.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
@@ -15,7 +14,6 @@ import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:fluffychat/widgets/settings_switch_list_tile.dart';
 import 'package:flutter/foundation.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:unifiedpush/unifiedpush.dart';
@@ -73,23 +71,6 @@ class SettingsNotificationsView extends StatelessWidget {
                       title: Text('Last received push notification'),
                       subtitle: Text(lastReceivedPush.toIso8601String()),
                     ),
-                  if (PlatformInfos.isMobile)
-                    const SCommSwitchListTile(
-                      setting: SCommSettings.lockScreenContent,
-                      title: 'Show message text on the lock screen',
-                      subtitle:
-                          'Otherwise a locked phone only shows that a message arrived.',
-                    ),
-                  // s-comm: scripts that change notifications.
-                  ListTile(
-                    title: const Text('Notification hooks'),
-                    subtitle: const Text(
-                      'Your own scripts that rewrite or hide notifications',
-                    ),
-                    trailing: const Icon(Icons.chevron_right_outlined),
-                    onTap: () =>
-                        context.go('/rooms/settings/notifications/hooks'),
-                  ),
                   if (kIsWeb)
                     SettingsSwitchListTile.adaptive(
                       title: L10n.of(context).playSoundOnNotification,

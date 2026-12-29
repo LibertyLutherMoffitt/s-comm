@@ -59,11 +59,11 @@ translate window in an unencrypted chat, s-comm contacts that server, which
 sees your IP address. It gets the text you translate only after you sign in
 there with a rhysfuller.com account. It can read that text, but doesn't store
 or log it. The sign-in stays on your device until you sign out in Settings >
-Chat, remove the server, log out of your last chat account, or end it in your
+s-comm, remove the server, log out of your last chat account, or end it in your
 rhysfuller.com account.
 
 Text from encrypted chats goes to the server only if you turn that on in
-Settings > Chat. There you can also pick another server, or none.
+Settings > s-comm. There you can also pick another server, or none.
 
 If nothing can translate a message, s-comm can hand it to a translator app on
 your phone, if you agree. That app may send it online.
@@ -78,7 +78,7 @@ which see your IP address.
 
 A message that is only a link to a game there shows as a card, and loading
 the card shows rhysfuller.com your IP address. You can turn game cards off in
-the chat settings. When you start or join a Tic-Tac-Toe game, the name you
+Settings > s-comm. When you start or join a Tic-Tac-Toe game, the name you
 choose is visible to anyone with its link. Acquire uses your rhysfuller.com
 account, and asks you to sign in first. That sign-in stays on your device
 until you sign out in the game's menu.

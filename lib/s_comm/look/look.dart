@@ -41,7 +41,7 @@ enum ReactionSize {
   const ReactionSize(this.scale);
 }
 
-/// A named look, applied in one tap from Settings > Style.
+/// A named look, applied in one tap from Settings > s-comm.
 class LookPreset {
   final String id;
   final String name;
@@ -247,7 +247,7 @@ abstract class SCommLook {
     ReactionSize.normal,
   );
 
-  /// What the slider in Settings > Style goes from and to.
+  /// What the slider in Settings > s-comm goes from and to.
   static const minAvatarScale = 0.6, maxAvatarScale = 1.6;
 
   /// Kept within the slider's range: a theme somebody sent, or another

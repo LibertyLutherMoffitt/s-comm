@@ -78,7 +78,7 @@ class SCommDailyRailItems extends StatelessWidget {
   );
 }
 
-/// Turns the daily games on, in the chat settings.
+/// Turns the daily games on, in Settings > s-comm.
 class SCommDailySettings extends StatelessWidget {
   const SCommDailySettings({super.key});
 

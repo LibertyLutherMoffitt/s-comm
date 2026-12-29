@@ -9,7 +9,7 @@ import 'package:fluffychat/s_comm/go_secure/style.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Go Secure part of Settings > Chat, with a message to try it on.
+/// The Go Secure part of Settings > s-comm, with a message to try it on.
 class GoSecureSettings extends StatefulWidget {
   const GoSecureSettings({super.key});
 
@@ -39,16 +39,8 @@ class _GoSecureSettingsState extends State<GoSecureSettings> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Divider(color: theme.dividerColor),
-        ListTile(
-          title: Text(
-            'Go Secure',
-            style: TextStyle(
-              color: theme.colorScheme.secondary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          subtitle: const Text(
+        const ListTile(
+          subtitle: Text(
             'Send "Go secure @alice @bob" in a chat, and only they can read '
             'what you all write. Everybody else sees letters, until somebody '
             'sends "Go insecure" and the keys are burned.',

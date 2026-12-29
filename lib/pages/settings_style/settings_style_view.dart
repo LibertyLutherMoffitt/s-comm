@@ -10,7 +10,6 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/events/state_message.dart';
-import 'package:fluffychat/s_comm/look/look_settings.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/color_value.dart';
@@ -138,8 +137,6 @@ class SettingsStyleView extends StatelessWidget {
                 );
               },
             ),
-            Divider(color: theme.dividerColor),
-            const SCommLookSettings(),
             Divider(color: theme.dividerColor),
             ListTile(
               title: Text(

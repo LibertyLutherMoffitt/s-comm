@@ -10,7 +10,7 @@ import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Settings > Notifications > Notification hooks.
+/// Settings > s-comm > Notifications > Notification hooks.
 class NotificationHooksSettings extends StatelessWidget {
   const NotificationHooksSettings({super.key});
 

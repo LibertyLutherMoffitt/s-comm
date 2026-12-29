@@ -37,7 +37,7 @@ import 'package:matrix/matrix.dart';
 /// and Alt+1…9 send a quick reaction, to the selected message or else the
 /// newest one.
 ///
-/// With vim mode on (Settings > Chat), Escape in the message field switches
+/// With vim mode on (Settings > s-comm), Escape in the message field switches
 /// to normal mode on the draft ([SCommComposerVim]); k on its first line or
 /// a second Escape goes up to the messages (or, while editing a message,
 /// Escape cancels the edit), where j/k move a cursor and keys
@@ -914,7 +914,7 @@ Future<void> showKeyboardHelp(BuildContext context) {
         width: 520,
         child: SingleChildScrollView(
           child: _HelpTable(
-            '$_helpText\nYour macros (Settings > Chat > Vim macros)\n'
+            '$_helpText\nYour macros (Settings > s-comm > Keyboard)\n'
             '${macros.entries.map((e) => '  ${e.key}   ${e.value}').join('\n')}',
           ),
         ),

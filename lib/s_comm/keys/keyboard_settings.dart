@@ -8,7 +8,7 @@ import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Keyboard part of Settings > Chat.
+/// The Keyboard part of Settings > s-comm.
 class SCommKeyboardSettings extends StatelessWidget {
   const SCommKeyboardSettings({super.key});
 

@@ -12,7 +12,7 @@ import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// s-comm's part of Settings > Style: looks, colours, bubbles, layout and
+/// The Look part of Settings > s-comm: looks, colours, bubbles, layout and
 /// avatars.
 class SCommLookSettings extends StatefulWidget {
   const SCommLookSettings({super.key});

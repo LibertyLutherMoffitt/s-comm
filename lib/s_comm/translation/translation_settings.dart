@@ -14,7 +14,7 @@ import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart'
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// s-comm's translator settings, shown in Settings > Chat.
+/// s-comm's translator settings, shown in Settings > s-comm.
 class TranslationSettings extends StatefulWidget {
   const TranslationSettings({super.key});
 
