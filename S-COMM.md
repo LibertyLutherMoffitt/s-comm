@@ -401,13 +401,24 @@ Translate in the desktop right-click menu.
 - **LaTeX** (`maths.dart`): `$x^2$` in a line, and `$$...$$` on lines of its own. Sent as
   `data-mx-maths`, as the Matrix spec says, with the source as code for apps that can't
   draw it. Drawn by `flutter_math_fork`, without a browser or the network. What isn't
-  valid LaTeX is shown as code.
-- **Effects** (`lib/s_comm/message_effects.dart`): `/confetti`, `/snow` and `/explosion`,
-  with or without a message. They send an ordinary message with the emoji in it and
+  valid LaTeX is shown as code. `\( \)` and `\[ \]` work too, as chatbots write them.
+  - **Copy LaTeX** is in the message's right-click menu, for the formula under the mouse or
+    else all of them, and in the ⋮ menu of a selected message.
+- **Preview** (`composer_preview.dart`): above the message field while the message has
+  formatting, with what's wrong with a formula. Settings → s-comm → Messages turns it off.
+- **Code** (`languages.dart`, `language_words.dart`): blocks are coloured by the `highlight`
+  package, and our own languages (Domain, cRust, Weave) by a small tokenizer, as that
+  package's grammars can't look at what's around a word. The words are copied from the
+  languages' repositories, so new builtins have to be added here. Every block has a button
+  that copies it.
+- **Effects** (`lib/s_comm/message_effects.dart`): `/confetti`, `/snow`,
+  `/explosion` and `/rain :emoji:`, with or without a message. They send an ordinary message with the emoji in it and
   `top.ws42.scomm.effect`. An effect plays once, over the open chat, for messages that
   just came in or were unread when you opened it (up to two days old).
   - Settings → s-comm → Messages turns them off, and so does the system's switch for
     animations.
+  - `/rain` takes any emoji, also a custom one, whose `mxc:` address then goes into
+    `top.ws42.scomm.effect_drop`.
   - In a Go Secure bubble only the emoji is sent, sealed.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)

@@ -348,7 +348,7 @@ class GoSecure {
     } else {
       session = _sessionForText(room.id, threadRootEventId);
     }
-    final effect = parseCommands ? SCommEffect.parse(text) : null;
+    final effect = parseCommands ? SCommEffect.parse(text, room) : null;
     if (effect != null) {
       // In a bubble it's only the emoji: what it does would be in the clear.
       text = effect.text;
@@ -362,7 +362,7 @@ class GoSecure {
         me == null ? text : text.substring(me.end),
         previews: linkPreviews,
         msgtype: me == null ? MessageTypes.Text : MessageTypes.Emote,
-        effect: editEventId == null ? effect?.effect : null,
+        effect: editEventId == null ? effect?.content ?? const {} : const {},
         inReplyTo: inReplyTo,
         editEventId: editEventId,
         threadRootEventId: threadRootEventId,

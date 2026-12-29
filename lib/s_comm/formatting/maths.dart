@@ -8,7 +8,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_math_fork/ast.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' show parseFragment;
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart' hide Result;
 
 /// LaTeX formulas in messages, as the Matrix spec has them: in the
 /// `data-mx-maths` of a span, or of a div for one on its own line.
@@ -18,6 +20,54 @@ abstract class SCommMaths {
   /// More than anybody writes by hand, and slow to lay out.
   static const _maxLength = 4000;
 
+  /// The formulas in a message's [html], without those in the message it
+  /// replies to.
+  static List<String> sourcesIn(String html) => html.contains(attribute)
+      ? [
+          for (final node in parseFragment(
+            html.replaceAll(
+              RegExp('<mx-reply>.*</mx-reply>', dotAll: true),
+              '',
+            ),
+          ).querySelectorAll('span[$attribute], div[$attribute]'))
+            ?_sourceOf(node),
+        ]
+      : const [];
+
+  /// The formulas in [event] as it's shown now, one on each line, or null if
+  /// it has none. A Go Secure message only has its letters.
+  static String? sourceIn(Event event, Timeline timeline) {
+    final shown = event.getDisplayEvent(timeline);
+    if (shown.redacted) return null;
+    final sources = sourcesIn(shown.formattedText);
+    return sources.isEmpty ? null : sources.join('\n');
+  }
+
+  /// The formula drawn at [position] in the window.
+  static String? sourceAt(BuildContext context, Offset position) {
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      result,
+      position,
+      View.of(context).viewId,
+    );
+    for (final entry in result.path) {
+      final target = entry.target;
+      if (target is RenderMetaData && target.metaData is _Source) {
+        return (target.metaData as _Source).tex;
+      }
+    }
+    return null;
+  }
+
+  /// Whether [tex] can be drawn.
+  static bool isValid(String tex) => Math.tex(tex).parseError == null;
+
+  static String? _sourceOf(dom.Element node) {
+    final tex = node.attributes[attribute]?.trim();
+    return tex == null || tex.isEmpty || tex.length > _maxLength ? null : tex;
+  }
+
   /// The formula in [node], or null if there's none or it isn't valid LaTeX.
   /// What's inside [node] then stands in for it.
   static InlineSpan? render(
@@ -25,8 +75,8 @@ abstract class SCommMaths {
     required double fontSize,
     required Color color,
   }) {
-    final tex = node.attributes[attribute]?.trim();
-    if (tex == null || tex.isEmpty || tex.length > _maxLength) return null;
+    final tex = _sourceOf(node);
+    if (tex == null) return null;
     final block = node.localName == 'div';
     final maths = Math.tex(
       tex,
@@ -49,7 +99,7 @@ abstract class SCommMaths {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: _Measurable(child: maths),
+            child: _Formula(tex, child: maths),
           ),
         ),
       );
@@ -70,7 +120,7 @@ abstract class SCommMaths {
                 padding: EdgeInsets.only(
                   right: i == parts.length - 1 ? 0 : fontSize * 1.1 * 5 / 18,
                 ),
-                child: _Measurable(child: part),
+                child: _Formula(tex, child: part),
               ),
             ),
           ),
@@ -109,6 +159,26 @@ abstract class SCommMaths {
     }
     return parts;
   }
+}
+
+/// What a [_Formula] on screen was written as.
+class _Source {
+  final String tex;
+  const _Source(this.tex);
+}
+
+class _Formula extends StatelessWidget {
+  final String tex;
+  final Widget child;
+
+  const _Formula(this.tex, {required this.child});
+
+  @override
+  Widget build(BuildContext context) => MetaData(
+    metaData: _Source(tex),
+    behavior: HitTestBehavior.translucent,
+    child: _Measurable(child: child),
+  );
 }
 
 /// Shrinks a formula that's too wide for the message, and guesses where its

@@ -447,13 +447,14 @@ abstract class SCommLinkPreviews {
       .replaceAll('&amp;', '&');
 
   /// Sends [text] as `Room.sendTextEvent` would (mentions, Markdown,
-  /// replies, threads), with [previews] in it, and with [sCommMarkdown].
+  /// replies, threads), with [previews] and an [effect] ([SCommEffect.parse])
+  /// in it, and with [sCommMarkdown].
   static Future<EventId?> sendText(
     Room room,
     String text, {
     List<Map<String, Object?>> previews = const [],
     String msgtype = MessageTypes.Text,
-    SCommEffect? effect,
+    Map<String, Object?> effect = const {},
     String? txid,
     Event? inReplyTo,
     EventId? editEventId,
@@ -506,7 +507,7 @@ abstract class SCommLinkPreviews {
       content['formatted_body'] = html;
     }
     if (previews.isNotEmpty) content[key] = previews;
-    if (effect != null) content[SCommEffect.key] = effect.name;
+    content.addAll(effect);
     return room.sendEvent(
       content,
       txid: txid,

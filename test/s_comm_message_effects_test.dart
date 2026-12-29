@@ -44,6 +44,19 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     room = _Room(id: RoomId('!r:b'), client: await prepareTestClient());
     SCommEffect.register(room.client);
+    // ignore: invalid_use_of_internal_member
+    room.setState(
+      StrippedStateEvent(
+        type: 'im.ponies.room_emotes',
+        stateKey: 'frogs',
+        senderId: UserId('@ann:b'),
+        content: {
+          'images': {
+            'pepe': {'url': 'mxc://b/pepe'},
+          },
+        },
+      ),
+    );
   });
 
   setUp(() async {
@@ -93,6 +106,35 @@ void main() {
 
     test('work with text on the next lines', () async {
       expect((await send('/snow\n- a\n- b'))['body'], '- a\n- b\n\n❄️');
+    });
+
+    test('/rain takes any emoji', () async {
+      for (final (text, body, drop) in [
+        ('/rain 🍉 Summer!', 'Summer! 🍉', '🍉'),
+        ('/rain :watermelon: Summer!', 'Summer! 🍉', '🍉'),
+        ('/rain 👍🏽', '👍🏽', '👍🏽'),
+        ('/rain :pepe: hi', 'hi :pepe:', 'mxc://b/pepe'),
+        ('/rain :frogs~pepe:', ':frogs~pepe:', 'mxc://b/pepe'),
+        ('/rain', '💧', '💧'),
+        ('/rain again', 'again 💧', '💧'),
+        ('/rain :nonsense_x: a', ':nonsense_x: a 💧', '💧'),
+      ]) {
+        room.sent.clear();
+        final content = await send(text);
+        expect(content['body'], body, reason: text);
+        expect(content[SCommEffect.key], 'rain');
+        expect(content[SCommEffect.dropKey], drop, reason: text);
+      }
+    });
+
+    test('only rain what is an emoji', () {
+      String drop(Object? drop) =>
+          SCommEffect.dropOf(event('\$1', {SCommEffect.dropKey: drop}));
+      expect(drop('🍓'), '🍓');
+      expect(drop('mxc://b/pepe'), 'mxc://b/pepe');
+      for (final bad in [null, 3, 'a long text', 'https://a.b/c', 'mxc:']) {
+        expect(drop(bad), '💧');
+      }
     });
 
     test('leave other text alone', () async {
@@ -153,6 +195,26 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('rain without its picture is still rain', (tester) async {
+      await show(tester, [
+        event('\$1', {
+          SCommEffect.key: 'rain',
+          SCommEffect.dropKey: 'mxc://b/none',
+        }),
+      ]);
+      // Not before it's clear that there is none.
+      for (var i = 0; i < 50 && playing().evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(playing(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(playing(), findsNothing);
+    });
 
     testWidgets('old ones only play if they are unread', (tester) async {
       final old = effect('snow', '\$2', const Duration(hours: 1));

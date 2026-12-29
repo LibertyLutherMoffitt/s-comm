@@ -15,12 +15,17 @@ const _blank = '\uFDD1';
 const _dollar = '\uFDD2';
 
 final _fence = RegExp(r'^[\s>]*(`{3,}|~{3,})(.*)$');
-final _mathsStart = RegExp(r'^ {0,3}\$\$');
-final _mathsEnd = RegExp(r'\$\$\s*$');
 
-/// An escaped character or inline code, which stay as they are, or a formula
-/// between double dollars.
-final _inlineMaths = RegExp(r'\\.|(`+)[^`](?:.*?[^`])?\1(?!`)|\$\$([^$]+)\$\$');
+/// How a formula on lines of its own starts, and how it then ends. LaTeX
+/// itself, and what's copied from chatbots, has the second one.
+const _mathsMarks = {r'$$': r'$$', r'\[': r'\]'};
+
+/// A formula in `\( \)`, or in `\[ \]` or double dollars although there's more
+/// on its line. Or an escaped character or inline code, which stay as they are.
+final _inlineMaths = RegExp(
+  r'\\\(([^$]+?)\\\)|\\\[([^$]+?)\\\](?!\()|\$\$([^$]+)\$\$|'
+  r'\\.|(`+)[^`](?:.*?[^`])?\4(?!`)',
+);
 
 /// A dollar that would start a formula ending right before a digit, like in
 /// "$5/$6". That's money.
@@ -28,7 +33,8 @@ final _money = RegExp(r'\$(?=[^\s$](?:[^$]*[^\s$])?\$\d)');
 
 /// The SDK's Markdown, without its mistakes: `<` and blank lines in code,
 /// line breaks after two spaces or a backslash, and formulas over several
-/// lines, with text after them, or that are really prices.
+/// lines, with text after them, or that are really prices. It also takes
+/// formulas in `\( \)` and `\[ \]`.
 String sCommMarkdown(
   String text, {
   Map<String, Map<String, String>> Function()? getEmotePacks,
@@ -70,17 +76,25 @@ String _prepare(String text, {required bool maths}) {
       prepared.add(line);
       continue;
     }
-    if (maths && _mathsStart.hasMatch(line)) {
+    final open = maths && !line.startsWith('    ')
+        ? _mathsMarks.keys.where(line.trimLeft().startsWith).firstOrNull
+        : null;
+    if (open != null) {
+      final close = _mathsMarks[open]!;
       final start = line.trimLeft().substring(2);
-      final end = start.indexOf(r'$$');
+      final end = start.indexOf(close);
       if (end < 0) {
-        final last = lines.indexWhere(_mathsEnd.hasMatch, i + 1);
+        final last = lines.indexWhere(
+          (line) => line.trimRight().endsWith(close),
+          i + 1,
+        );
         if (last > 0) {
           // On one line, as the SDK would drop the line breaks in it.
+          final lastLine = lines[last].trimRight();
           final formula = [
             start,
             ...lines.sublist(i + 1, last),
-            lines[last].replaceFirst(_mathsEnd, ''),
+            lastLine.substring(0, lastLine.length - 2),
           ].map((line) => line.trim()).join(' ').trim();
           if (formula.isNotEmpty) {
             prepared.add('\$\$$formula\$\$');
@@ -88,14 +102,17 @@ String _prepare(String text, {required bool maths}) {
             continue;
           }
         }
-        // It never ends, and would take the rest of the message with it.
-        prepared.add(line.replaceFirst(r'$$', '$_dollar$_dollar'));
-        continue;
-      }
-      if (start.substring(0, end).trim().isNotEmpty &&
-          start.substring(end + 2).trim().isEmpty) {
-        prepared.add(line);
-        continue;
+        if (open == r'$$') {
+          // It never ends, and would take the rest of the message with it.
+          prepared.add(line.replaceFirst(open, '$_dollar$_dollar'));
+          continue;
+        }
+      } else {
+        final formula = start.substring(0, end).trim();
+        if (formula.isNotEmpty && start.substring(end + 2).trim().isEmpty) {
+          prepared.add('\$\$$formula\$\$');
+          continue;
+        }
       }
     }
     // Every line break counts, so two spaces before it mean nothing.
@@ -105,10 +122,11 @@ String _prepare(String text, {required bool maths}) {
           ? trimmed
           : trimmed
                 .replaceAllMapped(_inlineMaths, (match) {
-                  final formula = match[2]?.trim();
+                  final formula = (match[1] ?? match[2] ?? match[3])?.trim();
                   return formula == null || formula.isEmpty
                       ? match[0]!
-                      : '\$$formula\$';
+                      // So that a digit after it doesn't make it money.
+                      : '\$$formula\$$_blank';
                 })
                 .replaceAll(_money, _dollar),
     );

@@ -247,7 +247,7 @@ class InputBar extends StatelessWidget {
         child: ListTile(
           onTap: () => onSelected(suggestion),
           title: Text(
-            effect == null ? commandExample(command) : '/$command <message>',
+            effect?.example ?? commandExample(command),
             style: const TextStyle(fontFamily: 'RobotoMono'),
           ),
           subtitle: Text(

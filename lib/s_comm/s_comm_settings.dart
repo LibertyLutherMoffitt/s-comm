@@ -95,6 +95,9 @@ abstract class SCommSettings {
   /// Confetti and the like over the chat (SCommEffects).
   static const messageEffects = SCommSetting<bool>('$_p.chat.effects', true);
 
+  /// How a message with formatting will look, above the message field.
+  static const composerPreview = SCommSetting<bool>('$_p.chat.preview', true);
+
   // Feed (lib/s_comm/feed/)
   static const feed = SCommSetting<bool>('$_p.feed.enabled', false);
 

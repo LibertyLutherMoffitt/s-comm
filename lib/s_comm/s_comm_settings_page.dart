@@ -54,7 +54,8 @@ class SCommSettingsPage extends StatelessWidget {
                 icon: Icons.forum_outlined,
                 title: 'Messages',
                 subtitle:
-                    'Link previews, effects, sending files, spell checking',
+                    'Link previews, effects, formatting, sending files, spell '
+                    'checking',
                 children: [
                   SCommSwitchListTile(
                     setting: SCommSettings.sendLinkPreviews,
@@ -68,8 +69,16 @@ class SCommSettingsPage extends StatelessWidget {
                     setting: SCommSettings.messageEffects,
                     title: 'Message effects',
                     subtitle:
-                        'Confetti, snow and explosions over the chat. Send '
-                        'them with /confetti, /snow and /explosion.',
+                        'Confetti, snow, explosions and raining emoji over '
+                        'the chat. Send them with /confetti, /snow, '
+                        '/explosion and /rain.',
+                  ),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.composerPreview,
+                    title: 'Preview formatting',
+                    subtitle:
+                        'Shows how a message with formulas, code or other '
+                        'formatting will look while you write it.',
                   ),
                   SCommSwitchListTile(
                     setting: SCommSettings.fileSendingText,

@@ -3,8 +3,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:math';
+import 'dart:ui' as ui;
 
+import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/utils/client_download_content_extension.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -14,7 +17,8 @@ import 'package:matrix/matrix.dart';
 enum SCommEffect {
   confetti('🎉', 'Send your message with confetti', Duration(seconds: 4)),
   snow('❄️', 'Send your message with snow', Duration(seconds: 8)),
-  explosion('💥', 'Send your message with an explosion', Duration(seconds: 2));
+  explosion('💥', 'Send your message with an explosion', Duration(seconds: 2)),
+  rain('💧', 'Send your message with raining emoji', Duration(seconds: 5));
 
   final String emoji;
   final String hint;
@@ -25,6 +29,13 @@ enum SCommEffect {
   /// In the message, next to its text.
   static const key = 'top.ws42.scomm.effect';
 
+  /// What [rain] is made of: an emoji, or the `mxc:` address of a custom one.
+  static const dropKey = 'top.ws42.scomm.effect_drop';
+
+  /// How to use it, for the message field's suggestions.
+  String get example =>
+      this == rain ? '/rain :emoji: <message>' : '/$name <message>';
+
   static SCommEffect? named(Object? name) =>
       values.where((effect) => effect.name == name).firstOrNull;
 
@@ -33,19 +44,73 @@ enum SCommEffect {
 
   static final _command = RegExp(r'^/(\w+)(?:\s+|$)');
 
-  /// The effect that [text] asks for, like "/confetti Well done!", and the
-  /// message to send with it. Null if it's anything else.
-  static ({SCommEffect effect, String text})? parse(String text) {
+  static final _firstWord = RegExp(r'^(\S+)(?:\s+|$)');
+  static final _shortcode = RegExp(r'^:([^\s:]+):$');
+
+  /// The message to send for [text] with an effect, like "/confetti Well
+  /// done!" or "/rain :watermelon:", and the effect to put in its content.
+  /// Null if it's anything else.
+  static ({String text, Map<String, Object?> content})? parse(
+    String text,
+    Room room,
+  ) {
     final command = _command.firstMatch(text);
     final effect = named(command?[1]!.toLowerCase());
     if (effect == null) return null;
+    text = text.substring(command!.end).trimRight();
+    var emoji = effect.emoji;
+    var drop = emoji;
+    if (effect == rain) {
+      final word = _firstWord.firstMatch(text);
+      final found = word == null ? null : _dropFor(word[1]!, room);
+      if (found != null) {
+        (emoji, drop) = found;
+        text = text.substring(word!.end);
+      }
+    }
     return (
-      effect: effect,
-      text: effect._withEmoji(text.substring(command!.end).trimRight()),
+      text: _withEmoji(text, emoji),
+      content: {key: effect.name, if (effect == rain) dropKey: drop},
     );
   }
 
-  String _withEmoji(String text) => text.isEmpty
+  /// The emoji [word] is, as it goes into the message, and as a [dropKey].
+  static (String, String)? _dropFor(String word, Room room) {
+    if (SCommShortcodes.isEmoji(word)) return (word, word);
+    final name = _shortcode.firstMatch(word)?[1];
+    if (name == null) return null;
+    final packs = room.getImagePacksFlat(ImagePackUsage.emoticon);
+    // From a certain pack it's `:pack~name:`.
+    final parts = name.split('~');
+    final custom = [
+      for (final MapEntry(key: pack, value: emotes) in packs.entries)
+        if (parts.length != 2)
+          ?emotes[name]
+        else if (pack == parts.first)
+          ?emotes[parts.last],
+    ].firstOrNull;
+    if (custom != null) return (word, custom);
+    final emoji = SCommShortcodes.emojiFor(name);
+    return emoji == null ? null : (emoji, emoji);
+  }
+
+  /// What [event] lets rain. Others can write anything there.
+  static String dropOf(Event event) {
+    final drop = event.content[dropKey];
+    return drop is String &&
+            (_mxcOf(drop) != null || SCommShortcodes.isEmoji(drop))
+        ? drop
+        : rain.emoji;
+  }
+
+  static Uri? _mxcOf(String drop) {
+    final uri = Uri.tryParse(drop);
+    return uri != null && uri.isScheme('mxc') && uri.host.isNotEmpty
+        ? uri
+        : null;
+  }
+
+  static String _withEmoji(String text, String emoji) => text.isEmpty
       ? emoji
       : text.contains(emoji)
       ? text
@@ -100,11 +165,14 @@ class _SCommEffectsState extends State<SCommEffects>
   bool _opened = false;
   _Scene? _scene;
 
+  /// Counts them, so that one whose picture comes late can't replace a newer.
+  int _plays = 0;
+
   @override
   void initState() {
     super.initState();
     _controller.addStatusListener((status) {
-      if (status.isCompleted && mounted) setState(() => _scene = null);
+      if (status.isCompleted && mounted) _show(null);
     });
     _lookSoon();
   }
@@ -115,8 +183,10 @@ class _SCommEffectsState extends State<SCommEffects>
     if (old.room.id != widget.room.id) {
       _seen.clear();
       _opened = false;
-      _scene = null;
+      _plays++;
       _controller.reset();
+      _scene?.drop?.dispose();
+      _scene = null;
     }
     _lookSoon();
   }
@@ -124,6 +194,7 @@ class _SCommEffectsState extends State<SCommEffects>
   @override
   void dispose() {
     _controller.dispose();
+    _scene?.drop?.dispose();
     super.dispose();
   }
 
@@ -137,7 +208,7 @@ class _SCommEffectsState extends State<SCommEffects>
     final now = DateTime.now();
     var unread = !_opened && widget.readUpTo.isNotEmpty;
     _opened = true;
-    SCommEffect? newest;
+    Event? newest;
     for (final event in timeline.events.take(_newest)) {
       if (event.eventId == widget.readUpTo) unread = false;
       final effect = SCommEffect.of(event);
@@ -151,21 +222,59 @@ class _SCommEffectsState extends State<SCommEffects>
       final own = event.senderId == widget.room.client.userID;
       final limit = unread && !own ? _unread : _fresh;
       if (isNew && now.difference(event.originServerTs) < limit) {
-        newest ??= effect;
+        newest ??= event;
       }
     }
     if (newest != null) _play(newest);
   }
 
-  void _play(SCommEffect effect) {
+  void _show(_Scene? scene) {
+    final old = _scene;
+    setState(() => _scene = scene);
+    old?.drop?.dispose();
+  }
+
+  Future<void> _play(Event event) async {
     if (!SCommSettings.messageEffects.value ||
         MediaQuery.disableAnimationsOf(context)) {
       return;
     }
-    setState(() => _scene = _Scene(effect));
+    final effect = SCommEffect.of(event)!;
+    final play = ++_plays;
+    _Drop? drop;
+    if (effect == SCommEffect.rain) {
+      final style = Theme.of(context).textTheme.bodyLarge;
+      final emoji = SCommEffect.dropOf(event);
+      final mxc = SCommEffect._mxcOf(emoji);
+      final image = mxc == null ? null : await _load(mxc);
+      if (!mounted || play != _plays) {
+        image?.dispose();
+        return;
+      }
+      drop = image == null
+          ? _EmojiDrop(mxc == null ? emoji : effect.emoji, style)
+          : _ImageDrop(image);
+    }
+    _show(_Scene(effect, drop));
     _controller
       ..duration = effect.duration
       ..forward(from: 0);
+  }
+
+  /// Null if it can't be had, or is no picture.
+  Future<ui.Image?> _load(Uri mxc) async {
+    try {
+      final bytes = await widget.room.client
+          .downloadMxcCached(mxc)
+          .timeout(const Duration(seconds: 10));
+      final codec = await ui.instantiateImageCodec(bytes, targetHeight: 96);
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      return frame.image;
+    } catch (e) {
+      Logs().w('s-comm: no picture for the rain', e);
+      return null;
+    }
   }
 
   @override
@@ -188,14 +297,63 @@ class _SCommEffectsState extends State<SCommEffects>
 /// One run of an effect, and where its pieces go.
 class _Scene {
   final SCommEffect effect;
+  final _Drop? drop;
   final List<_Piece> pieces;
 
-  factory _Scene(SCommEffect effect) {
+  factory _Scene(SCommEffect effect, _Drop? drop) {
     final random = Random();
-    return _Scene._(effect, [for (var i = 0; i < 140; i++) _Piece(random)]);
+    // Emoji are larger, so there are fewer of them.
+    final count = drop == null ? 140 : 70;
+    return _Scene._(effect, drop, [
+      for (var i = 0; i < count; i++) _Piece(random),
+    ]);
   }
 
-  const _Scene._(this.effect, this.pieces);
+  const _Scene._(this.effect, this.drop, this.pieces);
+}
+
+/// What rains, painted around the canvas's origin, about 32 pixels high.
+sealed class _Drop {
+  void paint(Canvas canvas);
+  void dispose();
+}
+
+class _EmojiDrop implements _Drop {
+  final TextPainter _text;
+
+  _EmojiDrop(String emoji, TextStyle? style)
+    : _text = TextPainter(
+        text: TextSpan(
+          text: emoji,
+          style: (style ?? const TextStyle()).copyWith(fontSize: 26),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+  @override
+  void paint(Canvas canvas) =>
+      _text.paint(canvas, -_text.size.center(Offset.zero));
+
+  @override
+  void dispose() => _text.dispose();
+}
+
+class _ImageDrop implements _Drop {
+  final ui.Image _image;
+
+  _ImageDrop(this._image);
+
+  @override
+  void paint(Canvas canvas) => paintImage(
+    canvas: canvas,
+    rect: Rect.fromCenter(center: Offset.zero, width: 32, height: 32),
+    image: _image,
+    fit: BoxFit.contain,
+    filterQuality: FilterQuality.medium,
+  );
+
+  @override
+  void dispose() => _image.dispose();
 }
 
 /// Numbers from 0 to 1, which each effect reads in its own way.
@@ -246,6 +404,8 @@ class _EffectPainter extends CustomPainter {
         _paintSnow(canvas, size);
       case SCommEffect.explosion:
         _paintExplosion(canvas, size);
+      case SCommEffect.rain:
+        _paintRain(canvas, size);
     }
   }
 
@@ -291,6 +451,24 @@ class _EffectPainter extends CustomPainter {
       final radius = 1.5 + piece.size * 3;
       canvas.drawCircle(at, radius, flake);
       canvas.drawCircle(at, radius, edge);
+    }
+  }
+
+  void _paintRain(Canvas canvas, Size size) {
+    final t = time.value;
+    for (final piece in scene.pieces) {
+      // Even the last and slowest one is out at the bottom in the end.
+      final y =
+          -30 -
+          piece.y * size.height * 0.9 +
+          t * (size.height * (1.95 + piece.speed) + 60);
+      if (y > size.height + 30) continue;
+      canvas.save();
+      canvas.translate(piece.x * size.width, y);
+      canvas.rotate(sin((t * 2 + piece.turn) * 2 * pi) * 0.35);
+      canvas.scale(0.7 + piece.size * 0.6);
+      scene.drop?.paint(canvas);
+      canvas.restore();
     }
   }
 
