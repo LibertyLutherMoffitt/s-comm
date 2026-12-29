@@ -10,6 +10,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/sticker_picker_dialog.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
+import 'package:fluffychat/s_comm/gifs/gif_picker.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -35,13 +36,14 @@ class ChatEmojiPicker extends StatelessWidget {
                 min(280, MediaQuery.sizeOf(context).height - 136),
               ),
               child: DefaultTabController(
-                length: 2,
+                length: sCommGifTab ? 3 : 2, // s-comm: GIFs
                 child: Column(
                   children: [
                     TabBar(
                       tabs: [
                         Tab(text: L10n.of(context).emojis),
                         Tab(text: L10n.of(context).stickers),
+                        if (sCommGifTab) const Tab(text: 'GIFs'), // s-comm
                       ],
                     ),
                     Expanded(
@@ -102,6 +104,7 @@ class ChatEmojiPicker extends StatelessWidget {
                               controller.hideEmojiPicker();
                             },
                           ),
+                          if (sCommGifTab) SCommGifPicker(controller), // s-comm
                         ],
                       ),
                     ),

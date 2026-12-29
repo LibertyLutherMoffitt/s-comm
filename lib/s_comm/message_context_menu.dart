@@ -5,10 +5,12 @@
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/s_comm/copy_image.dart';
+import 'package:fluffychat/s_comm/gifs/gif_sending.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -100,6 +102,8 @@ Future<void> showMessageContextMenu(
         ),
       if (sCommCanCopyImage(event))
         _Item(_Action.copyImage, Icons.image_outlined, 'Copy image'),
+      if (sCommIsGifEvent(event) && !sCommIsFavoriteGifEvent(event))
+        _Item(_Action.favoriteGif, Icons.star_outline, 'Add to favourite GIFs'),
       if (canSave)
         _Item(_Action.save, Icons.download_outlined, l10n.downloadFile),
       if (hasReactions)
@@ -126,6 +130,19 @@ Future<void> showMessageContextMenu(
     if (context.mounted) await sCommCopyImage(context, event);
     return;
   }
+  if (action == _Action.favoriteGif) {
+    if (!context.mounted) return;
+    final result = await showFutureLoadingDialog(
+      context: context,
+      future: () => sCommFavoriteGifEvent(event),
+    );
+    if (result.error == null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Added to your favourite GIFs')),
+      );
+    }
+    return;
+  }
   if (action == _Action.translate) {
     await controller.translateEventAction(event);
     return;
@@ -134,6 +151,7 @@ Future<void> showMessageContextMenu(
   switch (action) {
     case _Action.copySelection:
     case _Action.copyImage:
+    case _Action.favoriteGif:
     case _Action.translate:
       break;
     case _Action.reactions:
@@ -177,6 +195,7 @@ Future<void> showMessageContextMenu(
 enum _Action {
   copySelection,
   copyImage,
+  favoriteGif,
   reply,
   thread,
   edit,
