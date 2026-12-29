@@ -457,8 +457,11 @@ class ChatListController extends State<ChatList>
         UpdateNotifier.showUpdateDialog(context);
         UpdateNotifier.showUpdateAvailableBanner(context);
         SCommNixUpdates.start();
-        enableDefaultEmotePack(Matrix.of(context).client);
-        SCommSpaceEmotePacks.start(Matrix.of(context).client); // s-comm
+        // s-comm: one after the other, as both write the same account data.
+        final client = Matrix.of(context).client;
+        enableDefaultEmotePack(
+          client,
+        ).then((_) => SCommSpaceEmotePacks.start(client));
         startSettingsSync(
           context,
           Matrix.of(context).client,
