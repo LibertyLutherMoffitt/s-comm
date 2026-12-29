@@ -28,7 +28,7 @@ class SCommFeedRailItem extends StatelessWidget {
   );
 }
 
-/// Turns the Feed on, in the chat settings.
+/// Turns the Feed on, in Settings > s-comm.
 class SCommFeedSettings extends StatelessWidget {
   const SCommFeedSettings({super.key});
 

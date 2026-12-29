@@ -1,0 +1,195 @@
+// SPDX-FileCopyrightText: 2026-Present s-comm contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
+import 'package:fluffychat/s_comm/desktop_tray.dart';
+import 'package:fluffychat/s_comm/feed/feed_entry.dart';
+import 'package:fluffychat/s_comm/go_secure/settings.dart';
+import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/look/look_settings.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/spell/spell_keys.dart';
+import 'package:fluffychat/s_comm/translation/translation_settings.dart';
+import 'package:fluffychat/s_comm/updater.dart';
+import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/widgets/layouts/max_width_body.dart';
+import 'package:flutter/foundation.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Settings > s-comm: everything s-comm adds to FluffyChat's settings, in
+/// sections that open with a tap.
+class SCommSettingsPage extends StatelessWidget {
+  static const route = '/rooms/settings/s-comm';
+
+  const SCommSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('s-comm', style: SCommLook.exactText),
+        automaticallyImplyLeading: !FluffyThemes.isColumnMode(context),
+        centerTitle: FluffyThemes.isColumnMode(context),
+      ),
+      body: ListTileTheme(
+        iconColor: theme.colorScheme.onSurface,
+        child: MaxWidthBody(
+          child: Column(
+            children: [
+              // The way back out of the runes stays in Latin letters.
+              _Section(
+                icon: Icons.palette_outlined,
+                title: 'Look',
+                subtitle:
+                    'Themes, colours, rune letters, bubbles, profile pictures',
+                titleStyle: SCommLook.exactText,
+                children: const [SCommLookSettings()],
+              ),
+              const _Section(
+                icon: Icons.forum_outlined,
+                title: 'Messages',
+                subtitle: 'Link previews, sending files, spell checking',
+                children: [
+                  SCommSwitchListTile(
+                    setting: SCommSettings.sendLinkPreviews,
+                    title: 'Send link previews',
+                    subtitle:
+                        'When you send a link, s-comm adds its title, '
+                        'description and picture to the message, so others '
+                        'see a preview without their app visiting the site.',
+                  ),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.fileSendingText,
+                    title: 'Show progress text when sending files',
+                    subtitle:
+                        'Words like "Generating thumbnail" under a file you '
+                        'send. Off: just the small spinner.',
+                  ),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.compressPictures,
+                    title: 'Compress pictures by default',
+                    subtitle:
+                        'Shrinks pictures to 1600 px before sending. Off: '
+                        'pictures go as they are. You can still switch it in '
+                        'the send dialog.',
+                  ),
+                  SCommSpellSettings(),
+                ],
+              ),
+              _Section(
+                icon: Icons.notifications_outlined,
+                title: 'Notifications',
+                subtitle: 'Lock screen, tray and your own scripts',
+                children: [
+                  if (PlatformInfos.isMobile)
+                    const SCommSwitchListTile(
+                      setting: SCommSettings.lockScreenContent,
+                      title: 'Show message text on the lock screen',
+                      subtitle:
+                          'Otherwise a locked phone only shows that a message '
+                          'arrived.',
+                    ),
+                  const SCommTraySettings(),
+                  ListTile(
+                    title: const Text('Notification hooks'),
+                    subtitle: const Text(
+                      'Your own scripts that rewrite or hide notifications',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_outlined),
+                    onTap: () => context.go('$route/hooks'),
+                  ),
+                ],
+              ),
+              const _Section(
+                icon: Icons.enhanced_encryption_outlined,
+                title: 'Go Secure and encryption',
+                subtitle: 'Reading sealed messages, people with new keys',
+                children: [
+                  GoSecureSettings(),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.verifyBeforeFirstMessage,
+                    title: 'Ask before messaging people with new keys',
+                    subtitle:
+                        'Show who can read your message before your first '
+                        "message to people whose encryption keys you haven't "
+                        'checked. Off: their keys are trusted on first use.',
+                  ),
+                ],
+              ),
+              const _Section(
+                icon: Icons.translate,
+                title: 'Translation',
+                subtitle: 'Your language and the translation server',
+                children: [TranslationSettings()],
+              ),
+              const _Section(
+                icon: Icons.sports_esports_outlined,
+                title: 'rhysfuller.com',
+                // The Feed and the daily games need a sign-in, which the web
+                // version doesn't have.
+                subtitle: kIsWeb
+                    ? 'Game cards'
+                    : 'Game cards, Feed, Wordle and Quotes',
+                children: [
+                  SCommSwitchListTile(
+                    setting: SCommSettings.gameCards,
+                    title: 'Game cards',
+                    subtitle:
+                        'Show the board for rhysfuller.com game links, and '
+                        'the games going on at the top of a chat. Your device '
+                        'asks the site for them, so the site sees your IP '
+                        'address.',
+                  ),
+                  SCommFeedSettings(),
+                  SCommDailySettings(),
+                ],
+              ),
+              const _Section(
+                icon: Icons.keyboard_outlined,
+                title: 'Keyboard',
+                subtitle: 'Shortcuts, vim mode and macros',
+                children: [SCommKeyboardSettings()],
+              ),
+              if (SCommUpdater.supported) ...[
+                Divider(color: theme.dividerColor),
+                const SCommUpdateTile(),
+                const SCommUnstableUpdatesTile(),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final TextStyle? titleStyle;
+  final List<Widget> children;
+
+  const _Section({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.children,
+    this.titleStyle,
+  });
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    leading: Icon(icon),
+    title: Text(title, style: titleStyle),
+    subtitle: Text(subtitle, style: titleStyle),
+    shape: const Border(),
+    childrenPadding: const EdgeInsets.only(bottom: 16),
+    children: children,
+  );
+}

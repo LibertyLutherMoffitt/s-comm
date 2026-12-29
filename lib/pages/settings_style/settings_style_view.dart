@@ -139,6 +139,7 @@ class SettingsStyleView extends StatelessWidget {
               },
             ),
             Divider(color: theme.dividerColor),
+            // s-comm: the looks, also in Settings > s-comm.
             const SCommLookSettings(),
             Divider(color: theme.dividerColor),
             ListTile(

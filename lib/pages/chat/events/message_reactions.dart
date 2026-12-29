@@ -183,7 +183,7 @@ class _Reaction extends StatelessWidget {
           spacing: 2,
           children: [
             content,
-            // s-comm: optionally the count and who reacted (Settings > Style).
+            // s-comm: optionally the count and who reacted (Settings > s-comm).
             if (count > 1 || SCommSettings.reactionAvatars.value)
               Text(count.toString(), style: textStyle),
             if (SCommSettings.reactionAvatars.value && reactors.isNotEmpty)

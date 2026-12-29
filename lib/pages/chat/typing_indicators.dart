@@ -39,7 +39,7 @@ class TypingIndicators extends StatelessWidget {
           alignment: Alignment.center,
           child: AnimatedContainer(
             constraints: BoxConstraints(
-              // s-comm: or the whole width (Settings > Style).
+              // s-comm: or the whole width (Settings > s-comm).
               maxWidth: SCommLook.timelineMaxWidth,
             ),
             height: typingUsers.isEmpty ? 0 : avatarSize + 8,

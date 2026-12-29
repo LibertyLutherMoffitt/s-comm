@@ -430,7 +430,7 @@ class ChatView extends StatelessWidget {
                               child: Container(
                                 margin: EdgeInsets.all(bottomSheetPadding),
                                 constraints: BoxConstraints(
-                                  // s-comm: or the whole width (Settings > Style).
+                                  // s-comm: or the whole width (Settings > s-comm).
                                   maxWidth: SCommLook.timelineMaxWidth,
                                 ),
                                 child: controller.room.isExtinct

@@ -39,6 +39,7 @@ import 'package:fluffychat/s_comm/daily_games/daily_game_page.dart';
 import 'package:fluffychat/s_comm/feed/feed_page.dart';
 import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
 import 'package:fluffychat/s_comm/page_route.dart';
+import 'package:fluffychat/s_comm/s_comm_settings_page.dart';
 import 'package:fluffychat/widgets/config_viewer.dart';
 import 'package:fluffychat/widgets/layouts/empty_page.dart';
 import 'package:fluffychat/widgets/layouts/two_column_layout.dart';
@@ -246,8 +247,17 @@ abstract class AppRoutes {
                         const SettingsNotifications(),
                       ),
                       redirect: loggedOutRedirect,
+                    ),
+                    // s-comm: s-comm's own settings.
+                    GoRoute(
+                      path: 's-comm',
+                      pageBuilder: (context, state) => defaultPageBuilder(
+                        context,
+                        state,
+                        const SCommSettingsPage(),
+                      ),
+                      redirect: loggedOutRedirect,
                       routes: [
-                        // s-comm: scripts that change notifications.
                         GoRoute(
                           path: 'hooks',
                           pageBuilder: (context, state) => defaultPageBuilder(

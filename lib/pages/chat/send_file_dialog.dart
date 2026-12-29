@@ -51,7 +51,7 @@ class SendFileDialog extends StatefulWidget {
 }
 
 class SendFileDialogState extends State<SendFileDialog> {
-  // s-comm: off by default (Settings > Chat), like Element.
+  // s-comm: off by default (Settings > s-comm), like Element.
   bool compress = SCommSettings.compressPictures.value;
   bool spoiler = false;
 
