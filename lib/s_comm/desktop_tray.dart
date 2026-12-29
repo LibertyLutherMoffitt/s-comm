@@ -12,7 +12,7 @@ import 'package:window_manager/window_manager.dart';
 /// Desktop s-comm (Linux and Windows) keeps running in the tray when its
 /// window is closed, so notifications keep coming. The tray icon opens it
 /// again, and its menu quits. `s-comm --background` starts it in the tray
-/// with no window. Settings > Chat turns this off, and closing then quits.
+/// with no window. Settings > s-comm turns this off, and closing then quits.
 abstract final class SCommTray {
   static bool get _supported =>
       PlatformInfos.isLinux || PlatformInfos.isWindows;
@@ -101,7 +101,7 @@ class _Listener with WindowListener, TrayListener {
   }
 }
 
-/// The setting, for Settings > Chat (desktop only).
+/// The setting, for Settings > s-comm (desktop only).
 class SCommTraySettings extends StatelessWidget {
   const SCommTraySettings({super.key});
 

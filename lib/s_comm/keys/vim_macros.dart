@@ -103,7 +103,7 @@ String normaliseKey(String key) {
 }
 
 /// The user's macros: [defaultVimMacros] unless they've changed them in
-/// Settings > Keyboard.
+/// Settings > s-comm > Keyboard.
 Map<String, String> loadVimMacros() => parseVimMacros(
   SCommSettings.vimMacros.value.isEmpty
       ? defaultVimMacros

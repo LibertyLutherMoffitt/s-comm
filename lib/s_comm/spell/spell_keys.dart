@@ -223,7 +223,7 @@ class _Suggestions extends StatelessWidget {
   }
 }
 
-/// Settings > Chat: spell checking on or off, and its language.
+/// Settings > s-comm: spell checking on or off, and its language.
 class SCommSpellSettings extends StatefulWidget {
   const SCommSpellSettings({super.key});
 

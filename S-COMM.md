@@ -68,7 +68,7 @@ DMs, and a whole-width chat setting.
 
 Done since: notification hooks (see [6b](#6b-notification-hooks-custom-transforms)).
 
-Second bug batch (after v0.2.0): Settings > Check for updates (installs a
+Second bug batch (after v0.2.0): Settings > s-comm > Check for updates (installs a
 waiting update too); Android's back swipe closes a picture or dialog before
 it leaves the chat (`SCommMaterialPage`, lib/s_comm/page_route.dart); pushes
 keep the app awake while they are handled (lib/s_comm/push_awake.dart), and
@@ -79,6 +79,11 @@ Also done: a browser for your rhysfuller.com Feed ([6d](#6d-feed-articles)) and 
 the games in a chat ([6c](#6c-game-cards)).
 
 Still open: auto-translating whole rooms, Muninn.
+
+**Settings:** everything s-comm adds is in Settings > s-comm
+(`lib/s_comm/s_comm_settings_page.dart`), in sections that open with a tap. Put new
+s-comm settings there, not on FluffyChat's pages. Only Look is in two places: it's also
+in Change your style, as the same widget (`SCommLookSettings`).
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
 commented hooks (`// s-comm:`), so merging FluffyChat stays easy.
@@ -188,7 +193,7 @@ Bokmål, Latin, Esperanto, German and English, only when asked: received message
 several) and your own draft before sending.
 
 **Where the code is:** `lib/s_comm/translation/`, with small hooks in `chat_view.dart`,
-`chat_input_row.dart`, `events/message.dart`, `settings_chat_view.dart` and `matrix.dart`
+`chat_input_row.dart`, `events/message.dart` and `matrix.dart`
 (sign-out), and strings in `lib/l10n/` (en, nb, de, eo, la). Tests: `test/s_comm_translation_*_test.dart`.
 
 **Engines** (`TranslationEngine`; `TranslationService` uses the first ready one and falls
@@ -201,15 +206,15 @@ back to the next):
 2. **A server:** [LibreTranslate](https://github.com/LibreTranslate/LibreTranslate)'s API, on
    every platform. It has no Latin, and goes through English for pairs without it.
    - The default is `https://rhysfuller.com/translate`, for anyone with an account there
-     (docs/translate.md in that repo). Clear the address in Settings → Chat to use none.
+     (docs/translate.md in that repo). Clear the address in Settings → s-comm to use none.
    - It answers 401 and says where to sign in. The app opens the browser once per device
      (OAuth code with PKCE) and then renews its access by itself. The server gets no text
-     before that. Settings → Chat has a sign-out, and logging out of the last Matrix
+     before that. Settings → s-comm has a sign-out, and logging out of the last Matrix
      account signs out here too.
    - None by default on the web: the site has to allow the web app's `auth.html` address
      first.
 
-"Translate with" in Settings → Chat turns the order around.
+"Translate with" in Settings → s-comm turns the order around.
 
 **Encrypted rooms don't use the server** unless the user allows it ("Use the server in
 encrypted rooms", off by default), because it can read the text. That covers language
@@ -267,7 +272,7 @@ Translate in the desktop right-click menu.
   decrypting the event (see Push notifications), so the hook runs on the device and
   message text never leaves it.
 - **Done (2026-12-23)**, in `lib/s_comm/notification_hooks/`, set up in Settings →
-  Notifications → Notification hooks. Decisions:
+  s-comm → Notifications → Notification hooks. Decisions:
   - **Language:** Lua 5.3, run by `lua_dardo_plus`. It's pure Dart, so it works the
     same on every platform and in Android's background isolate. Its string patterns
     aren't Lua's, so we have our own (`lua_pattern.dart`). It has no `goto`.
@@ -312,6 +317,10 @@ Translate in the desktop right-click menu.
     `play` and `feed` scopes, which only open these games and your Feed's articles (6d).
     The web version can't sign in, so it opens the browser. The site says which moves are
     legal, so s-comm has no rules for them.
+  - Sign-ins (this one and the translation server's) are kept in the system's keyring. A
+    Linux desktop without one (no Secret Service, as on a bare NixOS) keeps them
+    unencrypted in the app's settings instead (`sign_in_storage.dart`). A keyring that is
+    only locked still gives an error.
   - Senet's special squares have the site's symbols (`senet_house.dart`), and a piece on
     one wears it too.
 - **Who is who** (`game_people.dart`, `site_link.dart`): people can link their Matrix ID to
@@ -325,7 +334,7 @@ Translate in the desktop right-click menu.
 - **Still played in the browser:** the other games. The ones with accounts need the site
   to let the `play` scope into their API, and a board here. MMM needs no account, but its
   battle rules only exist in the site's JavaScript.
-- A switch in the chat settings turns cards off, since loading one shows the site
+- A switch in Settings → s-comm turns cards off, since loading one shows the site
   your IP address.
 - **Games bar** (`game_bar.dart`): a game link scrolls away, so a bar floats at the top of
   a chat until its game is over. It has a light on it when it's your turn. One game
@@ -339,8 +348,8 @@ Translate in the desktop right-click menu.
 
 ### 6d. Feed articles
 
-- **The Feed browser** (`lib/s_comm/feed/`) is off until you turn on Feed in the chat
-  settings. Then it's in the rail with your spaces and in the menu behind your profile
+- **The Feed browser** (`lib/s_comm/feed/`) is off until you turn on Feed in
+  Settings → s-comm. Then it's in the rail with your spaces and in the menu behind your profile
   picture. It has your ranked articles, Trending, Read later, a search, and filters for
   unread and category. Articles open in the app, where you can star them, save them for
   later or send them to a chat. Reading one marks it read.
@@ -363,7 +372,7 @@ Translate in the desktop right-click menu.
 ### 6e. Wordle and Quotes
 
 - rhysfuller.com's two daily games (`lib/s_comm/daily_games/`). Each has its own switch in
-  the chat settings, off at first. Then it's in the rail with your spaces and in the menu
+  Settings → s-comm, off at first. Then it's in the rail with your spaces and in the menu
   behind your profile picture, like the Feed.
 - They use the same sign-in as Acquire, through the site's `/api/play/wordle/` and
   `/api/play/quotes/`. It's the same round you'd play on the site or with the Matrix bot,
@@ -450,7 +459,7 @@ Started as a joke about Enigma. It looks like Enigma, but the encryption is real
   shows it inside the parent, and other apps show it in the chat.
 - **From then on:** text sent in the thread by anyone in the bubble goes out as groups
   of five letters. Element and FluffyChat friends see those letters. s-comm shows them
-  too, until you **hold to reveal** (or tap, or always; see Settings > Chat).
+  too, until you **hold to reveal** (or tap, or always; see Settings > s-comm).
 - **Off switch:** `Go insecure`, from anyone in the bubble, on any client. In a thread it
   ends that bubble and the ones started inside it. In the chat itself it ends every
   bubble you're in. It burns the keys, so the messages can't be read again.
@@ -571,7 +580,7 @@ it. Merges without a label release nothing.
   Deleting the release stops more apps from getting it.
 
 **Unstable builds: done.** A pre-release like `v0.2.1-unstable.3` (unstable build 3 on
-the way to 0.2.1), made from `s-comm` as it is. Only apps with Settings > Get unstable
+the way to 0.2.1), made from `s-comm` as it is. Only apps with Settings > s-comm > Get unstable
 updates on take it (off by default, per device); `stable` doesn't move. A release
 counts as newer than all of its unstable builds, so everyone gets it. Turned off
 again, an app keeps its unstable build until the next release, since Android can't
@@ -609,7 +618,7 @@ where it stopped, and is checked against GitHub's SHA-256.
 - **Linux** swaps the new files into the app's folder at once (only if the folder holds
   nothing but the app), so it starts next time, with a Restart button for now.
 
-Settings and About have a "Check for updates" button, and Settings the "Get unstable
+Settings → s-comm and About have a "Check for updates" button, and Settings → s-comm the "Get unstable
 updates" switch. `checkForUpdates` under About > Advanced configurations turns the
 automatic checks off.
 

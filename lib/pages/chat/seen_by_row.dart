@@ -43,7 +43,7 @@ class SeenByRow extends StatelessWidget {
           alignment: Alignment.center,
           child: AnimatedContainer(
             constraints: BoxConstraints(
-              // s-comm: or the whole width (Settings > Style).
+              // s-comm: or the whole width (Settings > s-comm).
               maxWidth: SCommLook.timelineMaxWidth,
             ),
             height: seenByUsers.isEmpty ? 0 : 24,

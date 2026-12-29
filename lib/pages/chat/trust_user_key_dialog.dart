@@ -36,7 +36,7 @@ Future<bool> showTrustUserInRoomDialog(BuildContext context, Room room) async {
 
   if (users.isEmpty) return true;
 
-  // s-comm: unless turned on in Settings > Security, don't ask: trust their
+  // s-comm: unless turned on in Settings > s-comm, don't ask: trust their
   // keys on first use, as Continue does (and as Element does by default).
   if (!SCommSettings.verifyBeforeFirstMessage.value) {
     for (final user in users) {

@@ -7,7 +7,7 @@ import 'package:async/async.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
-import 'package:fluffychat/s_comm/updater.dart';
+import 'package:fluffychat/s_comm/s_comm_settings_page.dart';
 import 'package:fluffychat/utils/fluffy_share.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -212,6 +212,16 @@ class SettingsView extends StatelessWidget {
                   : null,
               onTap: () => context.go('/rooms/settings/style'),
             ),
+            // s-comm: all of s-comm's own settings. In Latin letters, as the way
+            // back out of the runes.
+            ListTile(
+              leading: const Icon(Icons.hexagon_outlined),
+              title: Text('s-comm', style: SCommLook.exactText),
+              tileColor: activeRoute.startsWith(SCommSettingsPage.route)
+                  ? theme.colorScheme.surfaceContainerHigh
+                  : null,
+              onTap: () => context.go(SCommSettingsPage.route),
+            ),
             ListTile(
               leading: const Icon(Icons.notifications_outlined),
               title: Text(L10n.of(context).notifications),
@@ -263,9 +273,6 @@ class SettingsView extends StatelessWidget {
               title: Text(L10n.of(context).privacy),
               onTap: () => launchUrlString(AppSettings.privacyPolicy.value),
             ),
-            // s-comm: look for an update, and install it.
-            if (SCommUpdater.supported) const SCommUpdateTile(),
-            if (SCommUpdater.supported) const SCommUnstableUpdatesTile(),
             ListTile(
               leading: const Icon(Icons.info_outline_rounded),
               title: Text(L10n.of(context).about),

@@ -255,7 +255,7 @@ class Message extends StatelessWidget {
         onReply: onSwipe,
         child: Container(
           constraints: BoxConstraints(
-            // s-comm: or the whole width (Settings > Style).
+            // s-comm: or the whole width (Settings > s-comm).
             maxWidth: SCommLook.timelineMaxWidth,
           ),
           padding: EdgeInsets.only(

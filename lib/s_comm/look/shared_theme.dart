@@ -15,7 +15,7 @@ import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
-/// Themes you can send as a message: Settings > Style > Share this theme
+/// Themes you can send as a message: Settings > s-comm > Look > Share this theme
 /// sends your look to a chat (another person, or a room of your own to keep
 /// it in), and s-comm shows such a message as a card with a preview and a
 /// button to use it. Other clients see the theme's name and its JSON.
