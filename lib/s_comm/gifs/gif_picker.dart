@@ -155,23 +155,12 @@ class _SCommGifPickerState extends State<SCommGifPicker> {
       mainAxisSpacing: 4,
       crossAxisSpacing: 4,
     );
-    Widget heading(String text) => SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-        child: Text(
-          text,
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.primary,
-          ),
-        ),
-      ),
-    );
     final error = _error;
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          padding: const EdgeInsets.only(left: 8, top: 8, right: 8),
           child: TextField(
             controller: _query,
             onChanged: _onQueryChanged,
@@ -194,7 +183,7 @@ class _SCommGifPickerState extends State<SCommGifPicker> {
             controller: _scroll,
             slivers: [
               if (favorites.isNotEmpty) ...[
-                heading('Favourites'),
+                const _Heading('Favourites'),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   sliver: SliverGrid.builder(
@@ -225,7 +214,7 @@ class _SCommGifPickerState extends State<SCommGifPicker> {
                     },
                   ),
                 ),
-                heading('Trending'),
+                const _Heading('Trending'),
               ],
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -281,6 +270,25 @@ class _SCommGifPickerState extends State<SCommGifPicker> {
       ],
     );
   }
+}
+
+class _Heading extends StatelessWidget {
+  final String text;
+
+  const _Heading(this.text);
+
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    ),
+  );
 }
 
 class _GifTile extends StatelessWidget {
