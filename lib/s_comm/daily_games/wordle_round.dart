@@ -204,6 +204,38 @@ class _WordleRoundState extends State<WordleRound> {
   }
 }
 
+/// The colours of a round's guesses, without their letters.
+class WordleColours extends StatelessWidget {
+  final List<String> patterns;
+
+  const WordleColours(this.patterns, {super.key});
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final pattern in patterns)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final letter in pattern.split(''))
+                Container(
+                  width: 14,
+                  height: 14,
+                  margin: const EdgeInsets.all(1),
+                  decoration: BoxDecoration(
+                    color: _Hint.of(letter).color,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    ),
+  );
+}
+
 class _Tile extends StatelessWidget {
   final double side;
   final String letter;

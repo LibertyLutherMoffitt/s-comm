@@ -11,6 +11,7 @@ import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/markdown_context_builder.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -237,14 +238,16 @@ class InputBar extends StatelessWidget {
     const size = 30.0;
     if (suggestion['type'] == 'command') {
       final command = suggestion['name']!;
-      final hint = commandHint(L10n.of(context), command);
+      // s-comm: /confetti and the like.
+      final effect = SCommEffect.named(command);
+      final hint = effect?.hint ?? commandHint(L10n.of(context), command);
       return Tooltip(
         message: hint,
         waitDuration: const Duration(days: 1), // don't show on hover
         child: ListTile(
           onTap: () => onSelected(suggestion),
           title: Text(
-            commandExample(command),
+            effect == null ? commandExample(command) : '/$command <message>',
             style: const TextStyle(fontFamily: 'RobotoMono'),
           ),
           subtitle: Text(

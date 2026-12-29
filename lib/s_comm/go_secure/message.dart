@@ -2,11 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:convert';
-
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/pages/chat/events/html_message.dart';
+import 'package:fluffychat/s_comm/formatting/markdown.dart';
 import 'package:fluffychat/s_comm/go_secure/cipher.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/signal_view.dart';
@@ -17,9 +16,6 @@ import 'package:fluffychat/s_comm/text_direction.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-// The SDK's own Markdown, as used for every other message, isn't exported.
-// ignore: implementation_imports
-import 'package:matrix/src/utils/markdown.dart';
 
 /// A Go Secure message in the timeline.
 class GoSecureMessage extends StatelessWidget {
@@ -57,9 +53,9 @@ class GoSecureMessage extends StatelessWidget {
 
   Widget _buildText(BuildContext context, GoSecureText text, Color color) {
     final room = event.room;
-    // What the SDK would have sent as formatted_body for text in the clear.
+    // What would be the formatted_body of text in the clear.
     var html = AppSettings.renderHtml.value
-        ? markdown(
+        ? sCommMarkdown(
             text.text,
             getEmotePacks: () =>
                 room.getImagePacksFlat(ImagePackUsage.emoticon),
@@ -67,7 +63,7 @@ class GoSecureMessage extends StatelessWidget {
             convertLinebreaks: room.client.convertLinebreaksInFormatting,
             enableLatex: room.client.enableLatexMarkdown,
           )
-        : const HtmlEscape(HtmlEscapeMode.element).convert(text.text);
+        : sCommPlainHtml(text.text);
     if (text.emote) html = '* $html';
     final link = GoSecureStyle.current == GoSecureStyle.bubble
         ? linkColor

@@ -8,6 +8,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/formatting/maths.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/code_highlight_theme.dart';
@@ -208,6 +209,10 @@ class HtmlMessage extends StatelessWidget {
         onOpen: onOpen,
       );
     }
+
+    // s-comm: LaTeX formulas.
+    final maths = SCommMaths.render(node, fontSize: fontSize, color: textColor);
+    if (maths != null) return maths;
 
     switch (node.localName) {
       case 'br':
@@ -588,22 +593,47 @@ class HtmlMessage extends StatelessWidget {
       block:
       default:
         return TextSpan(
+          // s-comm: headings are bold.
           style: switch (node.localName) {
             'body' => TextStyle(fontSize: fontSize, color: textColor),
             'a' => linkStyle,
             'strong' || 'b' => const TextStyle(fontWeight: FontWeight.bold),
             'em' || 'i' => const TextStyle(fontStyle: FontStyle.italic),
-            'del' || 's' || 'strikethrough' => const TextStyle(
-              decoration: TextDecoration.lineThrough,
-            ),
+            'del' ||
+            's' ||
+            'strike' => const TextStyle(decoration: TextDecoration.lineThrough),
             'pre' => SCommLook.exactText,
             'u' => const TextStyle(decoration: TextDecoration.underline),
-            'h1' => TextStyle(fontSize: fontSize * 1.6, height: 2),
-            'h2' => TextStyle(fontSize: fontSize * 1.5, height: 2),
-            'h3' => TextStyle(fontSize: fontSize * 1.4, height: 2),
-            'h4' => TextStyle(fontSize: fontSize * 1.3, height: 1.75),
-            'h5' => TextStyle(fontSize: fontSize * 1.2, height: 1.75),
-            'h6' => TextStyle(fontSize: fontSize * 1.1, height: 1.5),
+            'h1' => TextStyle(
+              fontSize: fontSize * 1.6,
+              height: 2,
+              fontWeight: FontWeight.bold,
+            ),
+            'h2' => TextStyle(
+              fontSize: fontSize * 1.5,
+              height: 2,
+              fontWeight: FontWeight.bold,
+            ),
+            'h3' => TextStyle(
+              fontSize: fontSize * 1.4,
+              height: 2,
+              fontWeight: FontWeight.bold,
+            ),
+            'h4' => TextStyle(
+              fontSize: fontSize * 1.3,
+              height: 1.75,
+              fontWeight: FontWeight.bold,
+            ),
+            'h5' => TextStyle(
+              fontSize: fontSize * 1.2,
+              height: 1.75,
+              fontWeight: FontWeight.bold,
+            ),
+            'h6' => TextStyle(
+              fontSize: fontSize * 1.1,
+              height: 1.5,
+              fontWeight: FontWeight.bold,
+            ),
             'span' => TextStyle(
               color:
                   node.attributes['color']?.hexToColor ??

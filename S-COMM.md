@@ -381,6 +381,34 @@ Translate in the desktop right-click menu.
   When an answer gets lost, s-comm asks how the round stands before you can guess again.
 - Wordle's Hint button is the site's solver, filled in with your guesses: it lists the
   words that still fit, and tapping one types it.
+- **Results in a chat** (`daily_result.dart`): "Compare in a chat" on a finished round
+  sends how you did. The newest message about a round shows a card with everyone's, the
+  best first. It has Wordle's colours but no letters, and for Quotes the number of tries
+  but not the names.
+  - It only knows the results sent to that chat, among the messages loaded. The site has
+    everyone's (`/api/wordle/results/`, `/api/quotes/results/`), but not under
+    `/api/play/`, where the app's sign-in works.
+  - Other apps show the usual coloured squares. In a Go Secure bubble it's sealed text
+    without the card. Anyone could send a made-up result.
+
+### 6f. Formatting and message effects
+
+- **Markdown** (`lib/s_comm/formatting/markdown.dart`): typed text goes through
+  `sCommMarkdown`, the SDK's Markdown with its mistakes fixed (`<` and blank lines in code,
+  double line breaks, formulas over several lines, prices taken for formulas). Messages
+  without formatting keep their line breaks. Enter in a list starts the next item at the
+  cursor.
+- **LaTeX** (`maths.dart`): `$x^2$` in a line, and `$$...$$` on lines of its own. Sent as
+  `data-mx-maths`, as the Matrix spec says, with the source as code for apps that can't
+  draw it. Drawn by `flutter_math_fork`, without a browser or the network. What isn't
+  valid LaTeX is shown as code.
+- **Effects** (`lib/s_comm/message_effects.dart`): `/confetti`, `/snow` and `/explosion`,
+  with or without a message. They send an ordinary message with the emoji in it and
+  `top.ws42.scomm.effect`. An effect plays once, over the open chat, for messages that
+  just came in or were unread when you opened it (up to two days old).
+  - Settings → s-comm → Messages turns them off, and so does the system's switch for
+    animations.
+  - In a Go Secure bubble only the emoji is sent, sealed.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 

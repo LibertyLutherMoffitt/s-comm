@@ -19,6 +19,7 @@ import 'package:fluffychat/s_comm/go_secure/banner.dart';
 import 'package:fluffychat/s_comm/go_secure/ceremony.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
+import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/utils/account_config.dart';
@@ -393,6 +394,15 @@ class ChatView extends StatelessWidget {
                         GestureDetector(
                           onTap: controller.clearSingleSelectedEvent,
                           child: ChatEventList(controller: controller),
+                        ),
+                        // s-comm: confetti and the like.
+                        Positioned.fill(
+                          child: SCommEffects(
+                            room: controller.room,
+                            timeline: controller.timeline,
+                            threadId: activeThreadId,
+                            readUpTo: controller.readMarkerEventId,
+                          ),
                         ),
                         // s-comm: the games going on in this chat.
                         if (activeThreadId == null)

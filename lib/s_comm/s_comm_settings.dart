@@ -92,6 +92,9 @@ abstract class SCommSettings {
   // Chat
   static const gameCards = SCommSetting<bool>('$_p.chat.game_cards', true);
 
+  /// Confetti and the like over the chat (SCommEffects).
+  static const messageEffects = SCommSetting<bool>('$_p.chat.effects', true);
+
   // Feed (lib/s_comm/feed/)
   static const feed = SCommSetting<bool>('$_p.feed.enabled', false);
 

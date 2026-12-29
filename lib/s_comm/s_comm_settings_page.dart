@@ -53,7 +53,8 @@ class SCommSettingsPage extends StatelessWidget {
               const _Section(
                 icon: Icons.forum_outlined,
                 title: 'Messages',
-                subtitle: 'Link previews, sending files, spell checking',
+                subtitle:
+                    'Link previews, effects, sending files, spell checking',
                 children: [
                   SCommSwitchListTile(
                     setting: SCommSettings.sendLinkPreviews,
@@ -62,6 +63,13 @@ class SCommSettingsPage extends StatelessWidget {
                         'When you send a link, s-comm adds its title, '
                         'description and picture to the message, so others '
                         'see a preview without their app visiting the site.',
+                  ),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.messageEffects,
+                    title: 'Message effects',
+                    subtitle:
+                        'Confetti, snow and explosions over the chat. Send '
+                        'them with /confetti, /snow and /explosion.',
                   ),
                   SCommSwitchListTile(
                     setting: SCommSettings.fileSendingText,

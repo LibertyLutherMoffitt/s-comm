@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
+import 'package:fluffychat/s_comm/daily_games/daily_result.dart';
 import 'package:fluffychat/s_comm/daily_games/quotes_round.dart';
 import 'package:fluffychat/s_comm/daily_games/wordle_round.dart';
 import 'package:fluffychat/s_comm/game_cards/game_api.dart';
@@ -150,6 +151,10 @@ class _DailyGamePageState extends State<DailyGamePage> {
                       onRefresh: _refresh,
                     ),
                   ),
+                  if (round != null)
+                    if (DailyResult.ofRound(widget.game, round)
+                        case final DailyResult result)
+                      DailyResultButton(result),
                   if (round?['stats'] case final GameJson stats)
                     Text(
                       'Played ${stats['played']} · Won ${stats['won']} · '
