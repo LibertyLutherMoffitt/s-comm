@@ -317,6 +317,10 @@ Translate in the desktop right-click menu.
     `play` and `feed` scopes, which only open these games and your Feed's articles (6d).
     The web version can't sign in, so it opens the browser. The site says which moves are
     legal, so s-comm has no rules for them.
+  - Sign-ins (this one and the translation server's) are kept in the system's keyring. A
+    Linux desktop without one (no Secret Service, as on a bare NixOS) keeps them
+    unencrypted in the app's settings instead (`sign_in_storage.dart`). A keyring that is
+    only locked still gives an error.
   - Senet's special squares have the site's symbols (`senet_house.dart`), and a piece on
     one wears it too.
 - **Who is who** (`game_people.dart`, `site_link.dart`): people can link their Matrix ID to
