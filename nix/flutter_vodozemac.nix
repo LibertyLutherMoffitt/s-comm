@@ -1,9 +1,7 @@
 # Builds flutter_vodozemac's Rust library for the Linux app. nixpkgs ships a
 # builder for this package, but only knows the cargo hashes of versions up to
-# 0.8.x. When pubspec.lock moves to a new flutter_vodozemac, add its hash here
-# (build once, copy the hash from the mismatch error).
+# 0.8.x.
 {
-  lib,
   rustPlatform,
   writeText,
   stdenv,
@@ -17,12 +15,11 @@ let
     inherit version src;
     sourceRoot = "${src.name}/rust";
 
-    cargoHash =
-      {
-        "0.10.0" = "sha256-34u7EA8cavlYHGCWUm62ElupeI/xZWBsks5pUOmZr78=";
-      }
-      .${version}
-        or (throw "s-comm: add a cargoHash for flutter_vodozemac ${version} in nix/flutter_vodozemac.nix");
+    # Not cargoHash: that downloads all ~260 crates in one derivation, which
+    # doesn't retry a download that stalls halfway, so one slow crate fails the
+    # build and throws the others away. This makes each crate a fetchurl of its
+    # own (retried, resumed and kept), with the checksum from Cargo.lock.
+    cargoLock.lockFile = "${src}/rust/Cargo.lock";
 
     passthru.libraryPath = "lib/libvodozemac_bindings_dart.so";
   };

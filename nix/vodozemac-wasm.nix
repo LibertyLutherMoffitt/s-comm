@@ -65,11 +65,14 @@ stdenv.mkDerivation {
   cargoRoot = "rust";
 
   cargoDeps = symlinkJoin {
-    name = "vodozemac-wasm-cargodeps";
+    # The name that the .cargo/config.toml in cargoDeps points to.
+    name = "cargo-vendor-dir";
     paths = [ pubSources.flutter_vodozemac.passthru.cargoDeps ];
     # `-Z build-std=std,panic_abort` rebuilds std, which needs its vendored deps.
     postBuild = ''
-      cp -rsn ${rustPlatform.rustVendorSrc}/* $out/*/
+      for crate in ${rustPlatform.rustVendorSrc}/*; do
+        [ -e "$out/''${crate##*/}" ] || ln -s "$crate" $out/
+      done
     '';
   };
 
