@@ -415,10 +415,16 @@ with the Car App Library (`androidx.car.app` 1.8.0).
 - Most of the work is the data: Kotlin can't read the Matrix database or decrypt.
   Dart has to keep a small encrypted snapshot of recent conversations for it, and
   replies have to go back through Dart (and Go Secure and notification hooks).
-- **Distribution is the catch.** Templated messaging is in beta: Play internal
-  and closed testing tracks only. Third-party guides say "Unknown sources" does
-  not cover Car App Library apps, so our GitHub APK wouldn't show it. It would
-  take a Play build without the self-updater (`REQUEST_INSTALL_PACKAGES`,
+- **Debugging:** Google's Desktop Head Unit shows the car screen on a computer
+  (Windows, macOS, Linux), connected to a real phone over USB. A locally built
+  app should show there; Google's pages don't say "debug APK" outright.
+- **Distribution is the catch.** In a real car, a Car App Library app must come
+  from a trusted source such as Play; Google's
+  [testing page](https://developer.android.com/training/cars/testing) says
+  "Unknown sources" doesn't apply to it. So our GitHub APK wouldn't show it.
+  Play's internal app sharing or internal test track work without review, and
+  templated messaging (beta) can't go beyond internal and closed testing. That
+  means a Play build without the self-updater (`REQUEST_INSTALL_PACKAGES`,
   `UPDATE_PACKAGES_WITHOUT_USER_ACTION`) and with `USE_EXACT_ALARM` reconsidered.
 
 **Graphics.** Messaging apps may not animate, auto-scroll text or draw their own
@@ -441,8 +447,10 @@ digits. No need to call `/ktv/`, which takes whole-hour offsets only.
   they are announced but not released, and we found no developer documentation.
   Look again later.
 
-**Cron time: unknown.** joshhammer.xyz did not answer (2026-12-27) and nothing
-else found describes it. We need the definition or a working address.
+**Chron time** is base 100 time. Still to confirm: that it is the local day
+from midnight split into 100 parts, each into 100 again (and how far to go).
+If so it is computed like Kaktovik time, and plain digits work in notifications
+and read aloud.
 
 **Suggested order:** A, try it in a real car, then decide whether B is worth a
 Play listing.
