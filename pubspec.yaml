@@ -19,6 +19,7 @@ dependencies:
   blurhash_dart: ^1.2.1
   chewie: ^1.18.1
   collection: ^1.18.0
+  crdt_lf: 5.5.0
   crop_image: ^1.0.17
   cross_file: ^0.3.5
   crypto: ^3.0.7
@@ -102,6 +103,7 @@ dependencies:
   video_player: ^2.14.1
   video_player_media_kit: ^2.0.0
   wakelock_plus: ^1.8.0
+  webcrypto: ^0.6.1
   window_manager: ^0.5.1
 
 dev_dependencies:
