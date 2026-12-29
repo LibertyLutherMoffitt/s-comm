@@ -71,4 +71,52 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     expect(SCommRoomList.isShown, isFalse);
   });
+
+  testWidgets('a room opened with Alt+Down is scrolled into view', (
+    tester,
+  ) async {
+    final client = Client('test', database: _NoDatabase());
+    final rooms = [
+      for (var i = 0; i < 60; i++)
+        Room(id: RoomId('!$i:localhost'), client: client),
+    ];
+    final scroll = ScrollController();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              SCommRoomList.attach(context, rooms, (_) {}, scroll: scroll);
+              return ListView.builder(
+                controller: scroll,
+                itemCount: rooms.length,
+                itemBuilder: (_, i) => SizedBox(
+                  height: 60,
+                  child: Text('$i'),
+                ).withSCommListCursor(rooms[i].id),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    SCommRoomList.hide();
+    await tester.pumpAndSettle();
+    // The next room, just past the bottom edge.
+    SCommRoomList.reveal(rooms[10].id);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 11 * 60 - 600);
+    expect(SCommRoomList.cursor.value, isNull);
+
+    // From the last room round to the first, and far down again: rooms the
+    // list hasn't built yet.
+    SCommRoomList.reveal(rooms[55].id);
+    await tester.pumpAndSettle();
+    expect(find.text('55'), findsOneWidget);
+    expect(tester.getRect(find.text('55')).bottom, lessThanOrEqualTo(600));
+    SCommRoomList.reveal(rooms[0].id);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 0);
+  });
 }

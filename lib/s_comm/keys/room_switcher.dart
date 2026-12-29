@@ -51,6 +51,8 @@ void switchRoomBy(
       ? (offset > 0 ? 0 : rooms.length - 1)
       : (index + offset) % rooms.length;
   context.go('/rooms/${rooms[next].id}');
+  // The list follows, also past its top or bottom edge.
+  SCommRoomList.reveal(rooms[next].id);
 }
 
 /// What the room list shows when it opens, without a filter.

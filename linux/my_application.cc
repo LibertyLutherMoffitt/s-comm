@@ -18,7 +18,42 @@ struct _MyApplication {
   // s-comm: the one window, shown again when s-comm is launched while it
   // runs in the tray.
   GtkWindow* window;
+  // s-comm: "Copy image" (lib/s_comm/copy_image.dart).
+  FlMethodChannel* clipboard_channel;
 };
+
+// s-comm: puts a picture on the clipboard. The pasteboard plugin can only
+// read pictures on Linux, so s-comm sends the PNG here.
+static void s_comm_clipboard_call(FlMethodChannel* channel,
+                                  FlMethodCall* method_call,
+                                  gpointer user_data) {
+  if (g_strcmp0(fl_method_call_get_name(method_call), "writeImage") != 0) {
+    fl_method_call_respond_not_implemented(method_call, nullptr);
+    return;
+  }
+  FlValue* args = fl_method_call_get_args(method_call);
+  if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_UINT8_LIST) {
+    fl_method_call_respond_error(method_call, "bad_args", "Expected bytes",
+                                 nullptr, nullptr);
+    return;
+  }
+  GdkPixbufLoader* loader = gdk_pixbuf_loader_new();
+  g_autoptr(GError) error = nullptr;
+  gboolean ok = gdk_pixbuf_loader_write(loader, fl_value_get_uint8_list(args),
+                                        fl_value_get_length(args), &error) &&
+                gdk_pixbuf_loader_close(loader, &error);
+  GdkPixbuf* pixbuf = ok ? gdk_pixbuf_loader_get_pixbuf(loader) : nullptr;
+  if (pixbuf == nullptr) {
+    fl_method_call_respond_error(
+        method_call, "bad_image",
+        error != nullptr ? error->message : "Unable to read the picture",
+        nullptr, nullptr);
+  } else {
+    gtk_clipboard_set_image(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), pixbuf);
+    fl_method_call_respond_success(method_call, nullptr, nullptr);
+  }
+  g_object_unref(loader);
+}
 
 // s-comm: started with --background: running, with no window shown.
 static gboolean s_comm_in_background(char** arguments) {
@@ -139,6 +174,14 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  // s-comm: see s_comm_clipboard_call.
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->clipboard_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "top.ws42.scomm/clipboard", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->clipboard_channel, s_comm_clipboard_call, nullptr, nullptr);
+
   // s-comm: --background starts s-comm in the tray, with the window
   // realized (so the app runs and notifies) but not shown.
   if (s_comm_in_background(self->dart_entrypoint_arguments)) {
@@ -200,6 +243,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->clipboard_channel);  // s-comm
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

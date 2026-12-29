@@ -4,8 +4,10 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
+import 'package:fluffychat/s_comm/copy_image.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/reactions_dialog.dart';
+import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -87,6 +89,8 @@ Future<void> showMessageContextMenu(
       if (copySelection != null)
         _Item(_Action.copySelection, Icons.content_copy_outlined, l10n.copy),
       _Item(_Action.copy, Icons.copy_outlined, l10n.copyToClipboard),
+      if (controller.canTranslateEvent(event))
+        _Item(_Action.translate, Icons.translate, l10n.translate),
       _Item(_Action.forward, Icons.forward_outlined, l10n.forward),
       if (canPin)
         _Item(
@@ -94,6 +98,8 @@ Future<void> showMessageContextMenu(
           Icons.push_pin_outlined,
           isPinned ? l10n.unpin : l10n.pinMessage,
         ),
+      if (sCommCanCopyImage(event))
+        _Item(_Action.copyImage, Icons.image_outlined, 'Copy image'),
       if (canSave)
         _Item(_Action.save, Icons.download_outlined, l10n.downloadFile),
       if (hasReactions)
@@ -116,9 +122,19 @@ Future<void> showMessageContextMenu(
     copySelection?.onPressed?.call();
     return;
   }
+  if (action == _Action.copyImage) {
+    if (context.mounted) await sCommCopyImage(context, event);
+    return;
+  }
+  if (action == _Action.translate) {
+    await controller.translateEventAction(event);
+    return;
+  }
   selectOnly();
   switch (action) {
     case _Action.copySelection:
+    case _Action.copyImage:
+    case _Action.translate:
       break;
     case _Action.reactions:
       controller.clearSelectedEvents();
@@ -160,11 +176,13 @@ Future<void> showMessageContextMenu(
 
 enum _Action {
   copySelection,
+  copyImage,
   reply,
   thread,
   edit,
   react,
   copy,
+  translate,
   forward,
   pin,
   save,

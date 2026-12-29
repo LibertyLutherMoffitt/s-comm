@@ -285,7 +285,9 @@ class Message extends StatelessWidget {
                     child: InkWell(
                       hoverColor: longPressSelect ? Colors.transparent : null,
                       enableFeedback: !selected,
-                      onTap: longPressSelect ? null : () => onSelect(event),
+                      // s-comm: in select mode too, so a tap beside a
+                      // message picks or unpicks it, not only the circle.
+                      onTap: () => onSelect(event),
                       borderRadius: BorderRadius.circular(
                         AppConfig.borderRadius / 2,
                       ),

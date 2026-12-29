@@ -98,6 +98,10 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.spellCheck,
     SCommSettings.sendLinkPreviews,
     SCommSettings.spellWords,
+    // Synced so that two devices don't keep turning the packs on and off.
+    SCommSettings.spaceEmotePacks,
+    SCommSettings.gifSearch,
+    SCommSettings.spaceRoomsAsChats,
   ])
     s.key: s.defaultValue,
 };

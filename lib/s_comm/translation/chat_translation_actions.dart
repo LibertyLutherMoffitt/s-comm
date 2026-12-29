@@ -8,6 +8,7 @@ import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/s_comm_settings_page.dart';
 import 'package:fluffychat/s_comm/translation/batch_translation.dart';
 import 'package:fluffychat/s_comm/translation/message_translation.dart';
 import 'package:fluffychat/s_comm/translation/translate_dialog.dart';
@@ -18,6 +19,8 @@ import 'package:fluffychat/s_comm/translation/translation_sign_in.dart';
 import 'package:fluffychat/s_comm/translation/translators.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
+import 'package:flutter/foundation.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' hide Result;
 
@@ -56,10 +59,57 @@ extension ChatTranslationActions on ChatController {
       )
       .toList();
 
-  /// Whether to show the Translate button for the selected messages.
-  bool get canTranslateSelectedEvents =>
-      Translators.isAvailable(onDeviceOnly: _onDeviceOnly) &&
-      _translatableSelection.isNotEmpty;
+  /// Whether to show the Translate button for the selected messages. It
+  /// shows also when nothing here can translate, and then says why, so
+  /// that it can be found (on desktop and web there is no translator on the
+  /// device, and encrypted chats don't use the server unless allowed).
+  bool get canTranslateSelectedEvents => _translatableSelection.isNotEmpty;
+
+  /// Whether the right-click menu offers Translate for [event].
+  bool canTranslateEvent(Event event) =>
+      event.type == EventTypes.Message &&
+      !event.redacted &&
+      _translatableTypes.contains(event.messageType) &&
+      !GoSecure.isSignal(event) &&
+      !(timeline != null &&
+          GoSecure.isSignal(event.getDisplayEvent(timeline!)));
+
+  /// Translate in the right-click menu.
+  Future<void> translateEventAction(Event event) async {
+    final text = translatableText(event.getDisplayEvent(timeline!));
+    if (text == null || !await _readyOrExplain()) return;
+    await _translateMessage(event.eventId, text);
+  }
+
+  /// Whether something can translate here. If not, says why and offers the
+  /// way out: allowing the server in encrypted chats, or Settings.
+  Future<bool> _readyOrExplain() async {
+    if (Translators.isAvailable(onDeviceOnly: _onDeviceOnly)) return true;
+    if (_serverSkipped) {
+      return await _allowServer() &&
+          Translators.isAvailable(onDeviceOnly: _onDeviceOnly);
+    }
+    final ok = await showOkCancelAlertDialog(
+      context: context,
+      title: 'Nothing here can translate',
+      message: _goSecure
+          ? 'Go Secure text is only translated on the device, and this one '
+                'has no translator of its own.'
+          : kIsWeb
+          ? 's-comm on the web has no translator of its own, and no '
+                'translation server is set. You can add one in Settings > '
+                's-comm > Translation.'
+          : 'This device has no translator of its own, and no translation '
+                'server is set. You can add one in Settings > s-comm > '
+                'Translation.',
+      okLabel: 'Open settings',
+      cancelLabel: L10n.of(context).cancel,
+    );
+    if (ok == OkCancelResult.ok && mounted && !_goSecure) {
+      context.go(SCommSettingsPage.route);
+    }
+    return false;
+  }
 
   /// Whether to show the translate button next to the draft.
   bool get canTranslateDraft =>
@@ -67,6 +117,7 @@ extension ChatTranslationActions on ChatController {
       sendController.text.trim().isNotEmpty;
 
   Future<void> translateSelectedEventsAction() async {
+    if (!await _readyOrExplain()) return;
     final texts = {
       for (final event in _translatableSelection)
         event.eventId: ?translatableText(event.getDisplayEvent(timeline!)),

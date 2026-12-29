@@ -18,6 +18,7 @@ import 'package:fluffychat/s_comm/default_emote_pack.dart';
 import 'package:fluffychat/s_comm/keys/history.dart';
 import 'package:fluffychat/s_comm/nix_updates.dart';
 import 'package:fluffychat/s_comm/settings_sync.dart';
+import 'package:fluffychat/s_comm/space_emote_packs.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -457,6 +458,7 @@ class ChatListController extends State<ChatList>
         UpdateNotifier.showUpdateAvailableBanner(context);
         SCommNixUpdates.start();
         enableDefaultEmotePack(Matrix.of(context).client);
+        SCommSpaceEmotePacks.start(Matrix.of(context).client); // s-comm
         startSettingsSync(
           context,
           Matrix.of(context).client,
