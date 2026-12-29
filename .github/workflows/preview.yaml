@@ -12,8 +12,15 @@ on:
   pull_request:
     types: [ labeled, synchronize, closed ]
 
+# Runs with nothing to do get a group of their own, so they don't stop a build.
 concurrency:
-  group: preview-${{ github.event.number }}-${{ github.event.action == 'labeled' && github.event.label.name != 'preview' && github.run_id || 'build' }}
+  group: >-
+    preview-${{ github.event.number }}-${{
+    (github.event.action == 'closed'
+    || github.event.action == 'labeled' && github.event.label.name == 'preview'
+    || github.event.action == 'synchronize'
+    && contains(github.event.pull_request.labels.*.name, 'preview'))
+    && 'build' || github.run_id }}
   cancel-in-progress: true
 
 permissions:
