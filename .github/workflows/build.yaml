@@ -4,7 +4,7 @@
 
 # Builds s-comm for Android (signed APK), Linux, Windows and web.
 # Runs on every push to s-comm (a dev build), by hand, and from the release
-# workflow.
+# workflow, and as an app of its own from the preview workflow.
 name: Build
 
 on:
@@ -21,6 +21,10 @@ on:
         description: Release tag, e.g. v0.1.0. It doesn't have to exist yet
         type: string
         required: true
+      preview:
+        description: Builds "s-comm test" instead, with this in the file names
+        type: string
+        default: ''
 
 concurrency:
   group: build-${{ inputs.ref || github.ref }}
@@ -38,6 +42,8 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
       - id: version
+        env:
+          PREVIEW: ${{ inputs.preview }}
         run: ./scripts/s-comm-version.sh "${{ inputs.tag }}"
 
   android:
@@ -47,6 +53,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
+      - if: inputs.preview != ''
+        shell: bash
+        run: ./scripts/make-preview.sh
       - uses: ./.github/actions/free_up_space
       - uses: subosito/flutter-action@v2
         with:
@@ -106,6 +115,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
+      - if: inputs.preview != ''
+        shell: bash
+        run: ./scripts/make-preview.sh
       - name: Install dependencies
         run: sudo apt-get update && sudo apt-get install git wget curl clang cmake ninja-build pkg-config libgtk-3-dev libblkid-dev liblzma-dev libjsoncpp-dev cmake-data libsecret-1-dev libsecret-1-0 librhash1 libssl-dev libwebkit2gtk-4.1-dev libpulse-dev libmpv-dev libepoxy-dev libayatana-appindicator3-dev -y
       - run: echo "FLUTTER_VERSION=$(yq '.flutter' < .fvmrc)" >> $GITHUB_ENV
@@ -129,6 +141,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
+      - if: inputs.preview != ''
+        shell: bash
+        run: ./scripts/make-preview.sh
       # Workaround for https://github.com/subosito/flutter-action/issues/408
       - run: choco install unzip -y
       - uses: subosito/flutter-action@v2
@@ -159,6 +174,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.ref }}
+      - if: inputs.preview != ''
+        shell: bash
+        run: ./scripts/make-preview.sh
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .fvmrc
