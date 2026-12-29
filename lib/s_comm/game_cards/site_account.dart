@@ -6,11 +6,9 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
-import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/game_cards/game_api.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
-import 'package:fluffychat/utils/platform_infos.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:fluffychat/s_comm/sign_in_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 
@@ -202,20 +200,11 @@ abstract class SiteAccount {
   static String _base64(List<int> bytes) =>
       base64UrlEncode(bytes).replaceAll('=', '');
 
-  // Kept like the Matrix session backup: in the system's secure storage where
-  // the app uses that, and in the app's settings elsewhere.
-
   static const _key = 'top.ws42.scomm.games.account';
-
-  static bool get _secure =>
-      PlatformInfos.isMobile ||
-      (PlatformInfos.isLinux && PlatformInfos.canUseSecureStorage);
 
   static Future<_Tokens?> _load() async {
     try {
-      final stored = _secure
-          ? await const FlutterSecureStorage().read(key: _key)
-          : AppSettings.store.getString(_key);
+      final stored = await SignInStorage.read(_key);
       if (stored != null) {
         return _Tokens.parse(jsonDecode(stored) as GameJson);
       }
@@ -230,17 +219,10 @@ abstract class SiteAccount {
   static int get changes => _changes;
   static int _changes = 0;
 
-  static Future<void> _save(_Tokens? tokens) async {
-    final value = tokens == null ? null : jsonEncode(tokens.toJson());
-    if (_secure) {
-      // Writing null deletes it.
-      await const FlutterSecureStorage().write(key: _key, value: value);
-    } else if (value == null) {
-      await AppSettings.store.remove(_key);
-    } else {
-      await AppSettings.store.setString(_key, value);
-    }
-  }
+  static Future<void> _save(_Tokens? tokens) => SignInStorage.write(
+    _key,
+    tokens == null ? null : jsonEncode(tokens.toJson()),
+  );
 }
 
 class _Tokens {
