@@ -16,7 +16,8 @@
 #   build_args  flags for `flutter build` (dev builds also get SCOMM_COMMIT)
 #   version     the s-comm version, e.g. 0.1.0 or 0.2.1-unstable.3 (empty
 #               for dev builds)
-#   suffix      file name part for release assets, e.g. 0.1.0 or dev
+#   suffix      file name part for release assets, e.g. 0.1.0 or dev, or
+#               $PREVIEW for the preview of a pull request
 set -euo pipefail
 
 ref="${1:-}"
@@ -73,7 +74,7 @@ else
   if [ -n "$commit" ]; then
     build_args="$build_args --dart-define=SCOMM_COMMIT=$commit"
   fi
-  suffix="dev"
+  suffix="${PREVIEW:-dev}"
 fi
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then

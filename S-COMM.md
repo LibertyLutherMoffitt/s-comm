@@ -588,6 +588,13 @@ go back to a lower version. `scripts/next-release.sh unstable` picks the number;
   an Android phone, add the label `unstable` to it and say so in the PR and to the
   user. Don't add it to small fixes, or to changes someone tested on Android.
 
+**Previews of a pull request: done** (`.github/workflows/preview.yaml`). A PR with the
+label `preview` gets builds for every platform before it's merged, as the pre-release
+`preview-pr-<number>`. They are an app of their own, "s-comm test", which installs
+beside s-comm and has its own login. The tag isn't a version, so no app updates to
+one. Each push replaces the builds, and closing the PR deletes them. For Claude
+sessions: add the label when the user asks for builds of a branch.
+
 **In-app updates: done** (`lib/s_comm/updater.dart`). Release builds on Android,
 Windows and Linux (outside Nix) check GitHub at start and every 6 hours, download a
 newer release on their own and offer to install it. A download that breaks off goes on

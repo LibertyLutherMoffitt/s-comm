@@ -15,6 +15,7 @@ void main() {
     expect(SCommVersion.tryParse('v0.1.0-rc1'), isNull);
     expect(SCommVersion.tryParse('v2.12.0-scomm.1'), isNull);
     expect(SCommVersion.tryParse('v0.2.1-unstable'), isNull);
+    expect(SCommVersion.tryParse('preview-pr-25'), isNull);
     expect(v('v0.2.1-unstable.3').toString(), '0.2.1-unstable.3');
     expect(v('v0.2.1-unstable.3').isUnstable, isTrue);
     expect(v('0.2.1-unstable.3+100020103').unstable, 3);
