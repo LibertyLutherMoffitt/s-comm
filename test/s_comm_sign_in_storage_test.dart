@@ -5,9 +5,18 @@
 @TestOn('linux')
 library;
 
+import 'dart:convert';
+
+import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/game_cards/game_api.dart';
+import 'package:fluffychat/s_comm/game_cards/game_link.dart';
+import 'package:fluffychat/s_comm/game_cards/game_state.dart';
+import 'package:fluffychat/s_comm/game_cards/site_account.dart';
 import 'package:fluffychat/s_comm/sign_in_storage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -87,5 +96,39 @@ void main() {
     await expectLater(SignInStorage.write('key', 'a'), stillLocked);
     await expectLater(SignInStorage.read('key'), stillLocked);
     expect(await inSettings(), isNull);
+  });
+
+  test('games know you without a keyring', () async {
+    problem = missing;
+    await AppSettings.init(loadWebConfigFile: false);
+    addTearDown(() => GameApi.testClient = null);
+    GameApi.testClient = MockClient((request) async {
+      final path = request.url.path;
+      if (path == '/o/token/') {
+        return http.Response(
+          jsonEncode({'access_token': 'a', 'refresh_token': 'r'}),
+          200,
+        );
+      }
+      if (path == '/api/hnef/3/state/' &&
+          request.headers['Authorization'] == 'Bearer a') {
+        return http.Response(
+          jsonEncode({'me': 'bob', 'player1': 'alice', 'player2': 'bob'}),
+          200,
+        );
+      }
+      return http.Response('{"error": "sign_in"}', 401);
+    });
+    await SiteAccount.signIn(
+      redirectUrl: Uri.parse('http://localhost:3001/login'),
+      openBrowser: (url, redirect) async => redirect.replace(
+        queryParameters: {
+          'state': url.queryParameters['state'],
+          'code': 'code',
+        },
+      ),
+    );
+    final state = await GameState.load(const GameLink(GameKind.hnef, '3'));
+    expect(state.you, 1);
   });
 }
