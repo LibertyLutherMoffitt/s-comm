@@ -41,6 +41,11 @@ void main() {
       Provider<MatrixState>.value(
         value: _Matrix(client),
         child: MaterialApp(
+          localizationsDelegates: const [
+            // ignore: deprecated_member_use
+            legacy.GlobalMaterialLocalizations.delegate,
+            legacy.GlobalWidgetsLocalizations.delegate,
+          ],
           home: Scaffold(
             body: SCommEmojiPicker(
               config: const Config(checkPlatformCompatibility: false),

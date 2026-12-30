@@ -5,8 +5,8 @@
 import 'dart:async';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/s_comm/custom_emoji.dart';
+import 'package:fluffychat/s_comm/emoji_set.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -63,6 +63,27 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
   Timer? _debounce;
   bool _submitting = false;
 
+  /// The picker's setup for how many columns fit, made once for each.
+  final _configs = <int, Config>{};
+
+  /// About how wide an emoji's cell is, at most, before there are more
+  /// columns.
+  static const _cellWidth = 48.0;
+
+  Config _configFor(double width) {
+    final columns = width.isFinite ? (width / _cellWidth).floor() : 0;
+    return _configs[columns] ??= sCommPickerConfig(
+      widget.config,
+      columns: columns,
+    );
+  }
+
+  @override
+  void didUpdateWidget(SCommEmojiPicker old) {
+    super.didUpdateWidget(old);
+    if (old.config != widget.config) _configs.clear();
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -101,9 +122,7 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
 
   /// The emojis for [query], best matches first.
   Future<List<Emoji>> _find(String query) async {
-    final emojiSet = (widget.config.emojiSet ?? getDefaultEmojiLocale)(
-      widget.config.locale,
-    );
+    final emojiSet = sCommEmojiSet(widget.config.locale);
     final results = await EmojiPickerUtils().searchEmoji(
       query,
       emojiSet,
@@ -335,10 +354,12 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
                 final emoji = _emojiAt(e.position);
                 if (emoji != null) _toggleFavorite(emoji);
               },
-              child: EmojiPicker(
-                onEmojiSelected: _select,
-                onBackspacePressed: widget.onBackspacePressed,
-                config: widget.config,
+              child: LayoutBuilder(
+                builder: (context, constraints) => EmojiPicker(
+                  onEmojiSelected: _select,
+                  onBackspacePressed: widget.onBackspacePressed,
+                  config: _configFor(constraints.maxWidth),
+                ),
               ),
             ),
           ),

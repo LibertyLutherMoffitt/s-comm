@@ -110,6 +110,14 @@ call window can be dragged anywhere (`lib/s_comm/call_window.dart`); and "Show r
 in spaces like chats" with rows of their own height, as the space's list squeezed
 the chat list's item into its 40 pixel rows.
 
+The emoji picker also has the 296 emojis up to Unicode 16 that emoji_picker_flutter's
+set leaves out (🟣, 🩷, the people without a gender and more), each in its place, in
+`lib/s_comm/emoji_additions.dart`, which `scripts/s-comm-emoji-additions.py` writes
+from emojibase-data (see the script for how to run it again; newer emojis wait for
+`assets/fonts/emoji/NotoColorEmoji.ttf` to draw them). `sCommEmojiSet` is that set,
+and `sCommPickerConfig` gives the picker it, no tab of recent emojis (s-comm's own
+row is the one that counts) and more columns in a wide window.
+
 Still open: auto-translating whole rooms, Muninn.
 
 **Settings:** everything s-comm adds is in Settings > s-comm

@@ -5,8 +5,8 @@
 import 'dart:math';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/s_comm/emoji_names.dart';
+import 'package:fluffychat/s_comm/emoji_set.dart';
 import 'package:fluffychat/s_comm/keys/vim_macros.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -35,7 +35,7 @@ abstract final class SCommShortcodes {
   /// draws as an emoji, as newer ones the picker doesn't know yet.
   static bool isEmoji(String text) {
     final all = _allEmoji ??= {
-      for (final category in getDefaultEmojiLocale(const Locale('en')))
+      for (final category in sCommEmojiSet(const Locale('en')))
         for (final emoji in category.emoji) _plain(emoji.emoji),
     };
     return all.contains(_plain(text)) || _anyEmoji.hasMatch(text);
@@ -67,7 +67,7 @@ abstract final class SCommShortcodes {
     final known = emojiShortcodes[name] ?? _byName[name];
     if (known != null) return known;
     final byKeyword = _byKeyword ??= {
-      for (final category in getDefaultEmojiLocale(const Locale('en')).reversed)
+      for (final category in sCommEmojiSet(const Locale('en')).reversed)
         for (final emoji in category.emoji.reversed)
           for (final keyword in emoji.keywords)
             keyword.trim().toLowerCase().replaceAll(' ', '_'): emoji.emoji,
