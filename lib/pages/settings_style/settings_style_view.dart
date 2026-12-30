@@ -10,6 +10,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/events/state_message.dart';
+import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/look_settings.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/account_config.dart';
@@ -87,10 +88,13 @@ class SettingsStyleView extends StatelessWidget {
                     Theme.of(context).brightness == Brightness.light
                     ? light?.primary
                     : dark?.primary;
-                final colors = [null, AppConfig.chatColor, ...Colors.primaries];
-                if (systemColor == null) {
-                  colors.remove(null);
-                }
+                // s-comm: null is s-comm's brass, not the system's colour.
+                final colors = [
+                  null,
+                  ?systemColor,
+                  AppConfig.chatColor,
+                  ...Colors.primaries,
+                ];
                 return GridView.builder(
                   shrinkWrap: true,
                   physics: NeverScrollableScrollPhysics(),
@@ -104,13 +108,15 @@ class SettingsStyleView extends StatelessWidget {
                       padding: const EdgeInsets.all(12.0),
                       child: Tooltip(
                         message: color == null
+                            ? 's-comm'
+                            : color == systemColor
                             ? L10n.of(context).systemTheme
                             : '#${color.hexValue.toRadixString(16).toUpperCase()}',
                         child: InkWell(
                           borderRadius: BorderRadius.circular(colorPickerSize),
                           onTap: () => controller.setChatColor(color),
                           child: Material(
-                            color: color ?? systemColor,
+                            color: color ?? SCommLook.brass,
                             elevation: 6,
                             borderRadius: BorderRadius.circular(
                               colorPickerSize,

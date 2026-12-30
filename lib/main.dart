@@ -11,6 +11,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/browser_back.dart';
 import 'package:fluffychat/s_comm/desktop_tray.dart';
+import 'package:fluffychat/s_comm/desktop_video_player.dart';
 import 'package:fluffychat/s_comm/events/known_events.dart';
 import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/games_page/home_widgets.dart';
@@ -33,7 +34,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_html/universal_html.dart' as web;
-import 'package:video_player_media_kit/video_player_media_kit.dart';
 
 import 'config/setting_keys.dart';
 import 'widgets/fluffy_chat_app.dart';
@@ -162,7 +162,7 @@ Future<void> startGui(List<Client> clients, SharedPreferences store) async {
     try {
       JustAudioMediaKit.ensureInitialized();
       // s-comm: play videos in the app on desktop too, through libmpv.
-      VideoPlayerMediaKit.ensureInitialized(linux: true, windows: true);
+      SCommDesktopVideoPlayer.ensureInitialized();
     } catch (e, s) {
       Logs().w('Unable to initialize media_kit, audio playback disabled', e, s);
     }
