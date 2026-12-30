@@ -322,7 +322,7 @@ abstract class SCommSettings {
 }
 
 /// A switch for an s-comm setting.
-class SCommSwitchListTile extends StatefulWidget {
+class SCommSwitchListTile extends StatelessWidget {
   final SCommSetting<bool> setting;
   final String title;
   final String? subtitle;
@@ -335,21 +335,17 @@ class SCommSwitchListTile extends StatefulWidget {
   });
 
   @override
-  State<SCommSwitchListTile> createState() => _SCommSwitchListTileState();
-}
-
-class _SCommSwitchListTileState extends State<SCommSwitchListTile> {
-  @override
   Widget build(BuildContext context) {
-    final subtitle = widget.subtitle;
-    return SwitchListTile.adaptive(
-      value: widget.setting.value,
-      title: Text(widget.title),
-      subtitle: subtitle == null ? null : Text(subtitle),
-      onChanged: (newValue) async {
-        await widget.setting.setItem(newValue);
-        setState(() {});
-      },
+    final subtitle = this.subtitle;
+    // Something else can change it too, like picking a look.
+    return ValueListenableBuilder(
+      valueListenable: SCommSettings.changes,
+      builder: (context, _, _) => SwitchListTile.adaptive(
+        value: setting.value,
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle),
+        onChanged: setting.setItem,
+      ),
     );
   }
 }

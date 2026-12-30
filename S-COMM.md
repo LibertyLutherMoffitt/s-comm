@@ -32,7 +32,8 @@ search/recents/favourites, :shortcode: and +:shortcode:, right-click menus,
 calmer select mode, keybinds and a vim mode (iamb-style), themes (presets,
 colours, AMOLED, bubble shapes, layouts, avatar shape/outline/size, Linux
 system font), sharper avatars, call fullscreen and per-person volume, Sygnal
-payload fixes, in-app video playback on desktop and web, dark by default
+payload fixes, in-app video playback on desktop and web, dark and brass by default (not
+the system's colour; Settings > Style still offers that one)
 (sign-in always dark, on a see-through card), and look and chat settings
 shared between your s-comm apps through account data
 (`top.ws42.scomm.settings`; device-only settings listed in
@@ -796,6 +797,8 @@ where it stopped, and is checked against GitHub's SHA-256.
 - **Windows** runs the installer quietly, which starts s-comm again.
 - **Linux** swaps the new files into the app's folder at once (only if the folder holds
   nothing but the app), so it starts next time, with a Restart button for now.
+  CI builds it on Ubuntu 24.04 on purpose: a build only starts on systems with a glibc
+  as new as the one it was built with, and one from 26.04 didn't start on 24.04.
 
 Settings → s-comm and About have a "Check for updates" button, and Settings → s-comm the "Get unstable
 updates" switch. `checkForUpdates` under About > Advanced configurations turns the
