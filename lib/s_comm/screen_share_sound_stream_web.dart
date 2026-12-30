@@ -5,5 +5,5 @@
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
 /// Browsers share a tab's sound themselves; this is never called there.
-rtc.MediaStream localStreamFromMap(Map<dynamic, dynamic> response) =>
+rtc.MediaStream localStreamFromMap(Map<Object?, Object?> response) =>
     throw UnsupportedError('No app sound in browsers');

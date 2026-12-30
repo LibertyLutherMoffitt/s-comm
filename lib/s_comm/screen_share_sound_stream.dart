@@ -8,8 +8,8 @@ import 'package:flutter_webrtc/src/native/media_stream_impl.dart';
 
 /// A local stream that flutter_webrtc's native code described, as
 /// getDisplayMedia does.
-rtc.MediaStream localStreamFromMap(Map<dynamic, dynamic> response) =>
+rtc.MediaStream localStreamFromMap(Map<Object?, Object?> response) =>
     MediaStreamNative(response['streamId'] as String, 'local')..setMediaTracks(
-      response['audioTracks'] as List<dynamic>? ?? const [],
-      response['videoTracks'] as List<dynamic>? ?? const [],
+      response['audioTracks'] as List<Object?>? ?? const [],
+      response['videoTracks'] as List<Object?>? ?? const [],
     );

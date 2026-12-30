@@ -40,11 +40,11 @@ abstract class SCommScreenShareSound {
   static Future<List<SCommSoundApp>?> apps() async {
     if (!_linux) return null;
     try {
-      final list = await WebRTC.invokeMethod<List<dynamic>, dynamic>(
+      final list = await WebRTC.invokeMethod<List<Object?>, Object?>(
         'sCommAudioApps',
       );
       return [
-        for (final app in list ?? const [])
+        for (final app in (list ?? const []).whereType<Map<Object?, Object?>>())
           SCommSoundApp(app['id'] as String, app['name'] as String),
       ];
     } on MissingPluginException {
@@ -57,7 +57,7 @@ abstract class SCommScreenShareSound {
 
   /// A track with the sound of the app with this [appId].
   static Future<lk.LocalAudioTrack> track(String appId) async {
-    final response = await WebRTC.invokeMethod<Map<dynamic, dynamic>, dynamic>(
+    final response = await WebRTC.invokeMethod<Map<Object?, Object?>, Object?>(
       'sCommAppAudio',
       {'app': appId},
     );
