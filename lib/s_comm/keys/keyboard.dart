@@ -6,10 +6,10 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/s_comm/browser_back.dart';
+import 'package:fluffychat/s_comm/emoji_set.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
@@ -760,7 +760,7 @@ class _VimEngine {
     if (shortcode.runes.any((r) => r > 0x7f)) return shortcode;
     final results = await EmojiPickerUtils().searchEmoji(
       shortcode.replaceAll('_', ' '),
-      getDefaultEmojiLocale(const Locale('en')),
+      sCommEmojiSet(const Locale('en')),
     );
     return results.firstOrNull?.emoji;
   }

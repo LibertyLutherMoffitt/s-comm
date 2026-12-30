@@ -7,6 +7,7 @@ import 'package:async/async.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
+import 'package:fluffychat/s_comm/desktop_tray.dart';
 import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/events/events_page.dart';
 import 'package:fluffychat/s_comm/feed/feed_entry.dart';
@@ -136,6 +137,18 @@ class ClientChooserButton extends StatelessWidget {
           ],
         ),
       ),
+      // s-comm: quits, also out of the tray.
+      if (SCommTray.canExit)
+        const PopupMenuItem(
+          value: SettingsAction.exit,
+          child: Row(
+            children: [
+              Icon(Icons.power_settings_new_outlined),
+              SizedBox(width: 18),
+              Flexible(child: Text('Exit s-comm')),
+            ],
+          ),
+        ),
       // s-comm: no FluffyChat donation link in the menu.
       if (sCommShowsUpstreamDonation)
         PopupMenuItem(
@@ -297,6 +310,9 @@ class ClientChooserButton extends StatelessWidget {
         case SettingsAction.setStatus:
           controller.setStatus();
           break;
+        case SettingsAction.exit: // s-comm
+          await SCommTray.exitApp();
+          break;
       }
     }
   }
@@ -313,6 +329,7 @@ enum SettingsAction {
   feed, // s-comm
   wordle, // s-comm
   quotes, // s-comm
+  exit, // s-comm
   games, // s-comm
   events, // s-comm
 }

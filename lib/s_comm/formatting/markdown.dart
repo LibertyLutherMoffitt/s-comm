@@ -32,10 +32,17 @@ final _inlineMaths = RegExp(
 /// "$5/$6". That's money.
 final _money = RegExp(r'\$(?=[^\s$](?:[^$]*[^\s$])?\$\d)');
 
+/// A spoiler with spaces inside its bars, like `|| this ||`, which the SDK
+/// only takes without them. Or an escaped character or inline code, which
+/// stay as they are.
+final _spacedSpoiler = RegExp(
+  r'\\.|(`+)[^`](?:.*?[^`])?\1(?!`)|\|\|[ \t]*([^\s|](?:.*?[^\s|])?)[ \t]*\|\|',
+);
+
 /// The SDK's Markdown, without its mistakes: `<` and blank lines in code,
 /// line breaks after two spaces or a backslash, and formulas over several
 /// lines, with text after them, or that are really prices. It also takes
-/// formulas in `\( \)` and `\[ \]`.
+/// formulas in `\( \)` and `\[ \]`, and spoilers like `|| this ||`.
 String sCommMarkdown(
   String text, {
   Map<String, Map<String, String>> Function()? getEmotePacks,
@@ -119,7 +126,13 @@ String _prepare(String text, {required bool maths}) {
       }
     }
     // Every line break counts, so two spaces before it mean nothing.
-    final trimmed = line.replaceFirst(RegExp(r' {2,}$'), '');
+    var trimmed = line.replaceFirst(RegExp(r' {2,}$'), '');
+    if (!trimmed.startsWith('    ')) {
+      trimmed = trimmed.replaceAllMapped(
+        _spacedSpoiler,
+        (match) => match[2] == null ? match[0]! : '||${match[2]}||',
+      );
+    }
     prepared.add(
       !maths
           ? trimmed

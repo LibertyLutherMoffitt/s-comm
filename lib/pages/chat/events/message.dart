@@ -10,6 +10,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/custom_emoji.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/go_secure/thread_button.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
@@ -749,14 +750,11 @@ class Message extends StatelessWidget {
                                                                 .contains(emoji)
                                                             ? 0.33
                                                             : 1,
-                                                        child: Text(
+                                                        // s-comm: also custom emojis.
+                                                        child: SCommEmojiGlyph(
                                                           emoji,
-                                                          style:
-                                                              const TextStyle(
-                                                                fontSize: 20,
-                                                              ),
-                                                          textAlign:
-                                                              TextAlign.center,
+                                                          client:
+                                                              event.room.client,
                                                         ),
                                                       ),
                                                     ),
@@ -824,6 +822,8 @@ class Message extends StatelessWidget {
                                                                   child: TabBarView(
                                                                     children: [
                                                                       SCommEmojiPicker(
+                                                                        room: event
+                                                                            .room, // s-comm
                                                                         onEmojiSelected:
                                                                             (
                                                                               _,
@@ -965,7 +965,7 @@ class Message extends StatelessWidget {
                               onPressed: () => enterThread(event.eventId),
                               icon: const Icon(Icons.message),
                               label: Text(
-                                '${L10n.of(context).countReplies(threadChildren.length)} | ${L10n.of(context).senderMessage(threadChildren.first.senderId == event.room.client.userID ? L10n.of(context).you : threadChildren.first.senderFromMemoryOrFallback.calcDisplayname(), threadChildren.first.calcLocalizedBody(MatrixLocals(L10n.of(context))))}',
+                                '${L10n.of(context).countReplies(threadChildren.length)} | ${L10n.of(context).senderMessage(threadChildren.first.senderId == event.room.client.userID ? L10n.of(context).you : threadChildren.first.senderFromMemoryOrFallback.calcDisplayname(), threadChildren.first.calcLocalizedBody(MatrixLocals(L10n.of(context)), plaintextBody: true))}', // s-comm: no spoilers
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),

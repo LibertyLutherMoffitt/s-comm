@@ -5,7 +5,8 @@
 import 'dart:async';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
+import 'package:fluffychat/s_comm/custom_emoji.dart';
+import 'package:fluffychat/s_comm/emoji_set.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -15,16 +16,24 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 /// FluffyChat's emoji picker with a search field, a row of quick reactions
 /// and a row of recently used emojis on top. Right-click or long-press an
 /// emoji in those rows or in the search results to add it to or remove it
 /// from the quick reactions, which the right-click menu and Alt+1…9 use.
+/// There are at most [SCommQuickReactions.max], sorted by dragging them in
+/// their row.
+///
+/// Given a [room], it also has a row of the custom emojis that the room can
+/// use, which a search finds too. Picking one gives its `mxc:` address as
+/// the emoji ([SCommCustomEmoji]).
 class SCommEmojiPicker extends StatefulWidget {
   final void Function(Category? category, Emoji emoji) onEmojiSelected;
   final VoidCallback? onBackspacePressed;
   final Config config;
   final bool autofocusSearch;
+  final Room? room;
 
   const SCommEmojiPicker({
     super.key,
@@ -32,6 +41,7 @@ class SCommEmojiPicker extends StatefulWidget {
     this.onBackspacePressed,
     this.config = const Config(),
     this.autofocusSearch = false,
+    this.room,
   });
 
   /// Remembers [emoji] as most recently used.
@@ -52,6 +62,27 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
   List<Emoji>? _results;
   Timer? _debounce;
   bool _submitting = false;
+
+  /// The picker's setup for how many columns fit, made once for each.
+  final _configs = <int, Config>{};
+
+  /// About how wide an emoji's cell is, at most, before there are more
+  /// columns.
+  static const _cellWidth = 48.0;
+
+  Config _configFor(double width) {
+    final columns = width.isFinite ? (width / _cellWidth).floor() : 0;
+    return _configs[columns] ??= sCommPickerConfig(
+      widget.config,
+      columns: columns,
+    );
+  }
+
+  @override
+  void didUpdateWidget(SCommEmojiPicker old) {
+    super.didUpdateWidget(old);
+    if (old.config != widget.config) _configs.clear();
+  }
 
   @override
   void dispose() {
@@ -91,9 +122,7 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
 
   /// The emojis for [query], best matches first.
   Future<List<Emoji>> _find(String query) async {
-    final emojiSet = (widget.config.emojiSet ?? getDefaultEmojiLocale)(
-      widget.config.locale,
-    );
+    final emojiSet = sCommEmojiSet(widget.config.locale);
     final results = await EmojiPickerUtils().searchEmoji(
       query,
       emojiSet,
@@ -124,7 +153,11 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
         : e.keywords.any((k) => k.trim().toLowerCase() == exact)
         ? 1
         : 2;
-    return [for (var r = 0; r < 3; r++) ...results.where((e) => rank(e) == r)];
+    return [
+      // Custom emojis first: a search by name is mostly for those.
+      ...SCommCustomEmoji.search(widget.room, query),
+      for (var r = 0; r < 3; r++) ...results.where((e) => rank(e) == r),
+    ];
   }
 
   void _select(Category? category, Emoji emoji) {
@@ -143,36 +176,77 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
   Future<void> _toggleFavorite(String emoji) async {
     final quick = _quickReactions;
     final isQuick = quick.contains(emoji);
-    final updated = isQuick
-        ? quick.where((e) => e != emoji).toList()
-        : [...quick, emoji];
-    setState(() => _quick = updated);
     final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      await Matrix.of(context).client.setQuickReactions(updated);
-    } catch (e) {
-      if (mounted) setState(() => _quick = quick);
+    if (!isQuick && quick.length >= SCommQuickReactions.max) {
       messenger?.showSnackBar(
-        SnackBar(content: Text('Could not save quick reactions: $e')),
+        const SnackBar(
+          content: Text(
+            'You have ${SCommQuickReactions.max} quick reactions. Remove one '
+            'first (right-click or long-press it).',
+          ),
+        ),
       );
       return;
     }
+    final updated = isQuick
+        ? quick.where((e) => e != emoji).toList()
+        : [...quick, emoji];
+    if (!await _saveQuick(updated)) return;
+    final name = SCommCustomEmoji.isCustom(emoji)
+        ? SCommCustomEmoji.nameOf(emoji, widget.room) ?? 'The custom emoji'
+        : emoji;
     messenger?.showSnackBar(
       SnackBar(
         content: Text(
           isQuick
-              ? '$emoji removed from quick reactions'
-              : '$emoji added to quick reactions',
+              ? '$name removed from quick reactions'
+              : '$name added to quick reactions',
         ),
         duration: const Duration(seconds: 2),
       ),
     );
   }
 
+  /// Moves the quick reaction at [from] to [to], as a drag in their row does.
+  Future<void> _reorderQuick(int from, int to) async {
+    final updated = [..._quickReactions];
+    if (from < 0 || from >= updated.length) return;
+    final emoji = updated.removeAt(from);
+    updated.insert(to.clamp(0, updated.length), emoji);
+    await _saveQuick(updated);
+  }
+
+  /// Shows [updated] at once and saves it, or puts back the old list and
+  /// says so if that fails.
+  Future<bool> _saveQuick(List<String> updated) async {
+    final quick = _quickReactions;
+    setState(() => _quick = updated);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await Matrix.of(context).client.setQuickReactions(updated);
+      return true;
+    } catch (e) {
+      if (mounted) setState(() => _quick = quick);
+      messenger?.showSnackBar(
+        SnackBar(content: Text('Could not save quick reactions: $e')),
+      );
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final favorites = _quickReactions;
-    final recent = SCommSettings.recentEmojis.value;
+    final custom = SCommCustomEmoji.of(widget.room);
+    // Custom ones only where they can be used: one from another room's
+    // packs couldn't be typed here.
+    final recent = [
+      for (final emoji in SCommSettings.recentEmojis.value)
+        if (!SCommCustomEmoji.isCustom(emoji) ||
+            custom.any((c) => c.mxc == emoji))
+          emoji,
+    ];
+    final client = widget.room?.client;
     final results = _results;
     // On a phone held sideways these rows would leave no room for the emojis.
     final short = MediaQuery.sizeOf(context).height < 480;
@@ -227,6 +301,7 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
                         _EmojiButton(
                           emoji: e.emoji,
                           name: e.name,
+                          client: client,
                           onSelect: (emoji) => _select(null, emoji),
                           onToggleFavorite: _toggleFavorite,
                         ),
@@ -236,20 +311,37 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
         else ...[
           if (!short)
             _EmojiRow(
-              label: 'Quick reactions (right-click or long-press to remove)',
+              label:
+                  'Quick reactions, up to ${SCommQuickReactions.max} '
+                  '(drag to sort, right-click or long-press to remove)',
               hint:
                   'Right-click or long-press an emoji in Recently used or '
                   'in a search to make it a quick reaction',
               icon: Icons.bolt,
               emojis: favorites,
+              room: widget.room,
               onSelect: (emoji) => _select(null, emoji),
               onToggleFavorite: _toggleFavorite,
+              onReorder: _reorderQuick,
             ),
           if (recent.isNotEmpty && !short)
             _EmojiRow(
               label: 'Recently used',
               icon: Icons.history,
               emojis: recent,
+              room: widget.room,
+              onSelect: (emoji) => _select(null, emoji),
+              onToggleFavorite: _toggleFavorite,
+            ),
+          if (custom.isNotEmpty && !short)
+            _EmojiRow(
+              label:
+                  'Custom emojis (right-click or long-press to make one a '
+                  'quick reaction)',
+              icon: Icons.emoji_emotions_outlined,
+              emojis: [for (final e in custom) e.mxc],
+              room: widget.room,
+              rows: custom.length > 12 ? 2 : 1,
               onSelect: (emoji) => _select(null, emoji),
               onToggleFavorite: _toggleFavorite,
             ),
@@ -262,10 +354,12 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
                 final emoji = _emojiAt(e.position);
                 if (emoji != null) _toggleFavorite(emoji);
               },
-              child: EmojiPicker(
-                onEmojiSelected: _select,
-                onBackspacePressed: widget.onBackspacePressed,
-                config: widget.config,
+              child: LayoutBuilder(
+                builder: (context, constraints) => EmojiPicker(
+                  onEmojiSelected: _select,
+                  onBackspacePressed: widget.onBackspacePressed,
+                  config: _configFor(constraints.maxWidth),
+                ),
               ),
             ),
           ),
@@ -296,12 +390,14 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
 class _EmojiButton extends StatelessWidget {
   final String emoji;
   final String name;
+  final Client? client;
   final ValueChanged<Emoji> onSelect;
   final ValueChanged<String> onToggleFavorite;
 
   const _EmojiButton({
     required this.emoji,
     this.name = '',
+    this.client,
     required this.onSelect,
     required this.onToggleFavorite,
   });
@@ -319,7 +415,7 @@ class _EmojiButton extends StatelessWidget {
       onSecondaryTap: () => onToggleFavorite(emoji),
       child: SizedBox.square(
         dimension: SCommTextSize.height(context, 40, fontSize: 24),
-        child: Center(child: Text(emoji, style: const TextStyle(fontSize: 24))),
+        child: Center(child: SCommEmojiGlyph(emoji, size: 24, client: client)),
       ),
     ),
   );
@@ -333,6 +429,16 @@ class _EmojiRow extends StatelessWidget {
   final ValueChanged<String> onToggleFavorite;
   final String? hint;
 
+  /// Set to let the emojis be sorted by dragging them left or right. Gets
+  /// the index the emoji goes to once taken out of its old place.
+  final void Function(int from, int to)? onReorder;
+
+  /// Where custom emojis get their names from.
+  final Room? room;
+
+  /// How many rows of emojis there are, scrolling sideways together.
+  final int rows;
+
   const _EmojiRow({
     required this.label,
     this.hint,
@@ -340,13 +446,22 @@ class _EmojiRow extends StatelessWidget {
     required this.emojis,
     required this.onSelect,
     required this.onToggleFavorite,
+    this.onReorder,
+    this.room,
+    this.rows = 1,
   });
+
+  /// A custom emoji's shortcode, for its tooltip.
+  String _nameOf(String emoji) => SCommCustomEmoji.isCustom(emoji)
+      ? SCommCustomEmoji.nameOf(emoji, room) ?? ''
+      : '';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final rowHeight = SCommTextSize.height(context, 44, fontSize: 24);
     return SizedBox(
-      height: SCommTextSize.height(context, 44, fontSize: 24),
+      height: rowHeight * rows,
       child: Row(
         children: [
           Padding(
@@ -367,18 +482,50 @@ class _EmojiRow extends StatelessWidget {
                 ),
               ),
             )
-          else
+          else if (onReorder != null)
             Expanded(
-              child: ListView(
+              // A drag starts as soon as the emoji moves, so a tap still
+              // picks it and holding it still still removes it.
+              child: ReorderableListView(
                 scrollDirection: Axis.horizontal,
+                buildDefaultDragHandles: false,
+                onReorderItem: onReorder,
+                proxyDecorator: (child, _, _) =>
+                    Material(type: MaterialType.transparency, child: child),
                 children: [
-                  for (final e in emojis)
-                    _EmojiButton(
-                      emoji: e,
-                      onSelect: onSelect,
-                      onToggleFavorite: onToggleFavorite,
+                  for (final (i, e) in emojis.indexed)
+                    ReorderableDragStartListener(
+                      key: ValueKey(e),
+                      index: i,
+                      child: _EmojiButton(
+                        emoji: e,
+                        name: _nameOf(e),
+                        client: room?.client,
+                        onSelect: onSelect,
+                        onToggleFavorite: onToggleFavorite,
+                      ),
                     ),
                 ],
+              ),
+            )
+          else
+            Expanded(
+              child: _WheelScrollsSideways(
+                builder: (controller) => GridView.extent(
+                  controller: controller,
+                  scrollDirection: Axis.horizontal,
+                  maxCrossAxisExtent: rowHeight,
+                  children: [
+                    for (final e in emojis)
+                      _EmojiButton(
+                        emoji: e,
+                        name: _nameOf(e),
+                        client: room?.client,
+                        onSelect: onSelect,
+                        onToggleFavorite: onToggleFavorite,
+                      ),
+                  ],
+                ),
               ),
             ),
         ],
@@ -412,5 +559,45 @@ Config sCommEmojiConfig(BuildContext context) {
       backgroundColor: colors.surface,
       buttonIconColor: colors.onSurfaceVariant,
     ),
+  );
+}
+
+/// Lets a mouse wheel scroll [builder]'s sideways list, which on its own only
+/// a trackpad or a drag would.
+class _WheelScrollsSideways extends StatefulWidget {
+  final Widget Function(ScrollController controller) builder;
+
+  const _WheelScrollsSideways({required this.builder});
+
+  @override
+  State<_WheelScrollsSideways> createState() => _WheelScrollsSidewaysState();
+}
+
+class _WheelScrollsSidewaysState extends State<_WheelScrollsSideways> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerSignal: (event) {
+      if (event is! PointerScrollEvent || !_controller.hasClients) return;
+      final delta = event.scrollDelta.dy;
+      if (delta == 0) return;
+      GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+        final position = _controller.position;
+        _controller.jumpTo(
+          (position.pixels + delta).clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          ),
+        );
+      });
+    },
+    child: widget.builder(_controller),
   );
 }

@@ -5,8 +5,8 @@
 import 'dart:math';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/s_comm/emoji_names.dart';
+import 'package:fluffychat/s_comm/emoji_set.dart';
 import 'package:fluffychat/s_comm/keys/vim_macros.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -30,15 +30,30 @@ abstract final class SCommShortcodes {
   static Map<String, String>? _byKeyword;
   static Set<String>? _allEmoji;
 
-  /// Whether [text] is one emoji from the picker's set. Skin tones and the
-  /// emoji variation selector don't matter.
+  /// Whether [text] is one emoji: from the picker's set, where skin tones and
+  /// the emoji variation selector don't matter, or any other that Unicode
+  /// draws as an emoji, as newer ones the picker doesn't know yet.
   static bool isEmoji(String text) {
     final all = _allEmoji ??= {
-      for (final category in getDefaultEmojiLocale(const Locale('en')))
+      for (final category in sCommEmojiSet(const Locale('en')))
         for (final emoji in category.emoji) _plain(emoji.emoji),
     };
-    return all.contains(_plain(text));
+    return all.contains(_plain(text)) || _anyEmoji.hasMatch(text);
   }
+
+  /// One emoji: a flag, a keycap, or a picture drawn as an emoji (by itself,
+  /// or with the variation selector), with skin tones, tags and others
+  /// joined to it. A © or ™ is text unless it asks to be an emoji.
+  // The lint doesn't know Unicode's property classes, which Dart and the
+  // browsers do.
+  static final _anyEmoji = RegExp(
+    // ignore: valid_regexps
+    r'^(?:\p{Regional_Indicator}{2}|[#*0-9]\u{FE0F}?\u{20E3}|'
+    r'(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\u{FE0F})'
+    r'[\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{E0020}-\u{E007F}]*'
+    r'(?:\u{200D}\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}\u{FE0F}]*)*)$',
+    unicode: true,
+  );
 
   static String _plain(String emoji) => emoji.replaceAll(
     RegExp('[\u{1F3FB}-\u{1F3FF}\u{FE0F}]', unicode: true),
@@ -52,7 +67,7 @@ abstract final class SCommShortcodes {
     final known = emojiShortcodes[name] ?? _byName[name];
     if (known != null) return known;
     final byKeyword = _byKeyword ??= {
-      for (final category in getDefaultEmojiLocale(const Locale('en')).reversed)
+      for (final category in sCommEmojiSet(const Locale('en')).reversed)
         for (final emoji in category.emoji.reversed)
           for (final keyword in emoji.keywords)
             keyword.trim().toLowerCase().replaceAll(' ', '_'): emoji.emoji,

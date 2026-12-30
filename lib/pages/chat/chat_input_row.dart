@@ -3,11 +3,11 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/recording_input_row.dart';
 import 'package:fluffychat/pages/chat/recording_view_model.dart';
+import 'package:fluffychat/s_comm/emoji_set.dart';
 import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -423,8 +423,9 @@ class ChatInputRow extends StatelessWidget {
                             filled: false,
                           ),
                           onChanged: controller.onInputBarChanged,
+                          // s-comm: with the emojis the package leaves out.
                           suggestionEmojis:
-                              getDefaultEmojiLocale(
+                              sCommEmojiSet(
                                 AppSettings
                                         .emojiSuggestionLocale
                                         .value

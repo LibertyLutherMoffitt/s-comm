@@ -113,6 +113,11 @@ void main() {
         ('/rain 🍉 Summer!', 'Summer! 🍉', '🍉'),
         ('/rain :watermelon: Summer!', 'Summer! 🍉', '🍉'),
         ('/rain 👍🏽', '👍🏽', '👍🏽'),
+        // Newer than the picker's emoji, and flags.
+        ('/rain 🫩 tired', 'tired 🫩', '🫩'),
+        ('/rain 🇳🇴', '🇳🇴', '🇳🇴'),
+        ('/rain 🏳️‍🌈', '🏳️‍🌈', '🏳️‍🌈'),
+        ('/rain 🟣 hollow', 'hollow 🟣', '🟣'),
         ('/rain :pepe: hi', 'hi :pepe:', 'mxc://b/pepe'),
         ('/rain :frogs~pepe:', ':frogs~pepe:', 'mxc://b/pepe'),
         ('/rain', '💧', '💧'),
@@ -131,8 +136,16 @@ void main() {
       String drop(Object? drop) =>
           SCommEffect.dropOf(event('\$1', {SCommEffect.dropKey: drop}));
       expect(drop('🍓'), '🍓');
+      expect(drop('🫩'), '🫩');
       expect(drop('mxc://b/pepe'), 'mxc://b/pepe');
-      for (final bad in [null, 3, 'a long text', 'https://a.b/c', 'mxc:']) {
+      for (final bad in [
+        null,
+        3,
+        'a long text',
+        'https://a.b/c',
+        'mxc:',
+        '🍉🍉',
+      ]) {
         expect(drop(bad), '💧');
       }
     });
@@ -195,6 +208,22 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('🟣 rain is Hollow Purple, which plays to the end', (
+      tester,
+    ) async {
+      await show(tester, [
+        event('\$1', {SCommEffect.key: 'rain', SCommEffect.dropKey: '🟣'}),
+      ]);
+      expect(playing(), findsOneWidget);
+      // Through every part of it.
+      for (var i = 0; i < 70; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpAndSettle();
+      expect(playing(), findsNothing);
+    });
 
     testWidgets('rain without its picture is still rain', (tester) async {
       await show(tester, [
