@@ -70,7 +70,13 @@ stdenvNoCC.mkDerivation {
   # Under Wayland, building the screen list opened a portal session of its
   # own, so screen sharing asked the user to pick twice (on portals without
   # restore tokens, such as Jay's). See the patch for details.
-  patches = [ ./flutter_webrtc-wayland-single-portal.patch ];
+  #
+  # The second adds the sound of one app for screen sharing, which
+  # lib/s_comm/screen_share_sound.dart asks for (see that patch's header).
+  patches = [
+    ./flutter_webrtc-wayland-single-portal.patch
+    ./flutter_webrtc-app-audio.patch
+  ];
 
   # CMake skips the download when the zip path exists, and skips extracting
   # when third_party/libwebrtc exists.
