@@ -84,6 +84,8 @@ extension on FluffyChatTester {
 
     // Poll:
     await tapOn(Icons.add_circle_outline);
+    // s-comm: in our submenu.
+    await tapOn('S-Comm Extras');
     await tapOn('Start poll');
     // Index 0 is the chat input field behind the sheet:
     await enterText(TextField, 'Pizza or pasta?', index: 1);
