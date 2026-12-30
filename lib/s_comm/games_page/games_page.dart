@@ -118,8 +118,8 @@ class _GamesPageState extends State<GamesPage> {
                           const Padding(
                             padding: EdgeInsets.all(16),
                             child: Text(
-                              'No games going on. Start one from the + menu '
-                              'of a chat.',
+                              'No games going on. Start one from S-Comm '
+                              'Extras in the + menu of a chat.',
                               textAlign: TextAlign.center,
                             ),
                           ),

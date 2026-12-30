@@ -357,7 +357,7 @@ Translate is in the right-click menu since the third bug batch.
   cards have the name and a Play button. A board needs a public read-only endpoint
   on the site, like `/api/hnef/<id>/public/`.
 - **Played in the app:** the three Tic-Tac-Toe games, Acquire, Hnefatafl and Senet. Play
-  on a card opens the board over the chat, and "Start a game" in the composer's + menu makes a game and sends its
+  on a card opens the board over the chat, and "Start a game" in the composer's + menu (under S-Comm Extras) makes a game and sends its
   link. People on other apps, or with cards off, play the same game in the browser.
   - The site has no accounts for Tic-Tac-Toe. A seat is a secret kept on the device
     that took it (`game_seats.dart`), so a game can't move to another device.
@@ -411,7 +411,7 @@ Translate is in the right-click menu since the third bug batch.
     site, which would see your IP address.
   - Weights, modes, keywords and sources stay on the site.
 
-- "Share an article" in the composer's + menu lists your rhysfuller.com Feed, with a
+- "Share an article" in the composer's + menu (under S-Comm Extras) lists your rhysfuller.com Feed, with a
   search, and sends the article you pick (`lib/s_comm/feed_share/`). It uses the same
   sign-in as Acquire, so the web version doesn't have it.
 - The message is the title, linked to the site's own share page
@@ -441,16 +441,12 @@ Translate is in the right-click menu since the third bug batch.
     `/api/play/`, where the app's sign-in works.
   - Other apps show the usual coloured squares. In a Go Secure bubble it's sealed text
     without the card. Anyone could send a made-up result.
-- **Krillion** (`krillion_result.dart`, `krillion_card.dart`): a pasted krillion.io result is
-  drawn as a dive, with everyone in the chat as deep as they got, and their scores and emoji
-  under it. As above, the newest message about a game has everyone's.
-  - It's read from the text, so it works for results sent from any app, and nothing is
-    asked of krillion.io. It needs "Krillion #" with a number, and the score or depth.
-  - Points of the emoji, worked out from shared results: 🌟 100, 🏮 85, 🦑 60, 🐟 30, 🫧 10.
-    There should also be one for 15 and one for no answer, which we haven't seen. Add them
-    to `KrillionResult.worth`. Until then those are shown without points.
-  - The parser is lenient, as Krillion can change its text. Lines it doesn't
-    understand are shown on the card, and without a clear score the message stays as it is.
+
+### 6l. S-Comm Extras
+
+- The composer's + menu has location, polls, times, events, games and articles in a submenu,
+  "S-Comm Extras" (`lib/s_comm/extras_menu.dart`), so it stays short. It opens as a second
+  popup in the same place, as cascading menus don't fit on phones.
 
 ### 6h. Your games and the Home screen
 
@@ -486,7 +482,7 @@ Translate is in the right-click menu since the third bug batch.
 
 ### 6j. Events and reminders
 
-- **Events** (`lib/s_comm/events/`): "Create an event" in the composer's + menu sends an
+- **Events** (`lib/s_comm/events/`): "Create an event" in the composer's + menu (under S-Comm Extras) sends an
   ordinary message with what, when and where, and `top.ws42.scomm.event` for the card. On
   by default since 2026-12-30; Settings → s-comm → Messages turns it off.
   - People answer with a reaction, ✅, ❔ or ❌, so it works from every app. Matrix doesn't
@@ -521,7 +517,7 @@ Translate is in the right-click menu since the third bug batch.
   - **Copy LaTeX** is in the message's right-click menu, for the formula under the mouse or
     else all of them, and in the ⋮ menu of a selected message.
 - **Timestamps** (`timestamps.dart`): `<t:1798914600:R>` as on Discord, with its letters
-  (`t T d D f F R`), or "Insert a time" in the composer's + menu. Everyone sees it in their
+  (`t T d D f F R`), or "Insert a time" in the composer's + menu (under S-Comm Extras). Everyone sees it in their
   own time zone, and `R` ("in 3 hours") keeps up. On by default since 2026-12-30;
   Settings → s-comm → Messages turns it off.
   - The message's HTML has `<time datetime>` with the time in UTC inside, which is what other

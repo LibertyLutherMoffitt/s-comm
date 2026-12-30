@@ -8,9 +8,8 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/recording_input_row.dart';
 import 'package:fluffychat/pages/chat/recording_view_model.dart';
 import 'package:fluffychat/s_comm/emoji_set.dart';
-import 'package:fluffychat/s_comm/events/chat_event.dart';
+import 'package:fluffychat/s_comm/extras_menu.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
-import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/s_comm/wait_for_keys.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
@@ -18,7 +17,6 @@ import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/hover_builder.dart';
 import 'package:fluffychat/widgets/matrix.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -153,181 +151,107 @@ class ChatInputRow extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(),
                     clipBehavior: Clip.hardEdge,
-                    child: PopupMenuButton<AddPopupMenuActions>(
-                      useRootNavigator: true,
-                      icon: const Icon(Icons.add_circle_outline),
-                      iconColor: theme.colorScheme.onPrimaryContainer,
-                      onSelected: controller.onAddPopupMenuButtonSelected,
-                      itemBuilder: (BuildContext context) => [
-                        if (PlatformInfos.isMobile)
-                          PopupMenuItem(
-                            value: AddPopupMenuActions.location,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.onPrimaryContainer,
-                                foregroundColor:
-                                    theme.colorScheme.primaryContainer,
-                                child: const Icon(Icons.gps_fixed_outlined),
+                    // s-comm: Builder, to open our submenu in its place.
+                    child: Builder(
+                      builder: (buttonContext) =>
+                          PopupMenuButton<AddPopupMenuActions>(
+                            useRootNavigator: true,
+                            icon: const Icon(Icons.add_circle_outline),
+                            iconColor: theme.colorScheme.onPrimaryContainer,
+                            onSelected: (choice) =>
+                                choice == AddPopupMenuActions.extras
+                                ? SCommExtrasMenu.open(
+                                    buttonContext,
+                                    controller.onAddPopupMenuButtonSelected,
+                                  )
+                                : controller.onAddPopupMenuButtonSelected(
+                                    choice,
+                                  ),
+                            itemBuilder: (BuildContext context) => [
+                              // s-comm: location, polls and our own.
+                              SCommExtrasMenu.entry(context),
+                              PopupMenuDivider(),
+                              if (PlatformInfos.isMobile) ...[
+                                PopupMenuItem(
+                                  value: AddPopupMenuActions.videoCamera,
+                                  child: ListTile(
+                                    leading: CircleAvatar(
+                                      backgroundColor:
+                                          theme.colorScheme.onPrimaryContainer,
+                                      foregroundColor:
+                                          theme.colorScheme.primaryContainer,
+                                      child: const Icon(
+                                        Icons.videocam_outlined,
+                                      ),
+                                    ),
+                                    title: Text(L10n.of(context).recordAVideo),
+                                    contentPadding: const EdgeInsets.all(0),
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: AddPopupMenuActions.photoCamera,
+                                  child: ListTile(
+                                    leading: CircleAvatar(
+                                      backgroundColor:
+                                          theme.colorScheme.onPrimaryContainer,
+                                      foregroundColor:
+                                          theme.colorScheme.primaryContainer,
+                                      child: const Icon(
+                                        Icons.camera_alt_outlined,
+                                      ),
+                                    ),
+                                    title: Text(L10n.of(context).takeAPhoto),
+                                    contentPadding: const EdgeInsets.all(0),
+                                  ),
+                                ),
+                                PopupMenuDivider(),
+                              ],
+                              PopupMenuItem(
+                                value: AddPopupMenuActions.video,
+                                child: ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor:
+                                        theme.colorScheme.onPrimaryContainer,
+                                    foregroundColor:
+                                        theme.colorScheme.primaryContainer,
+                                    child: const Icon(Icons.movie_outlined),
+                                  ),
+                                  title: Text(L10n.of(context).sendVideo),
+                                  contentPadding: const EdgeInsets.all(0),
+                                ),
                               ),
-                              title: Text(L10n.of(context).shareLocation),
-                              contentPadding: const EdgeInsets.all(0),
-                            ),
-                          ),
-                        PopupMenuItem(
-                          value: AddPopupMenuActions.poll,
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  theme.colorScheme.onPrimaryContainer,
-                              foregroundColor:
-                                  theme.colorScheme.primaryContainer,
-                              child: const Icon(Icons.poll_outlined),
-                            ),
-                            title: Text(L10n.of(context).startPoll),
-                            contentPadding: const EdgeInsets.all(0),
-                          ),
-                        ),
-                        // s-comm: a time for everyone's own time zone.
-                        if (SCommSettings.timestamps.value)
-                          PopupMenuItem(
-                            value: AddPopupMenuActions.time,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.onPrimaryContainer,
-                                foregroundColor:
-                                    theme.colorScheme.primaryContainer,
-                                child: const Icon(Icons.schedule_outlined),
+                              PopupMenuItem(
+                                value: AddPopupMenuActions.image,
+                                child: ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor:
+                                        theme.colorScheme.onPrimaryContainer,
+                                    foregroundColor:
+                                        theme.colorScheme.primaryContainer,
+                                    child: const Icon(Icons.image_outlined),
+                                  ),
+                                  title: Text(L10n.of(context).sendImage),
+                                  contentPadding: const EdgeInsets.all(0),
+                                ),
                               ),
-                              title: const Text('Insert a time'),
-                              contentPadding: const EdgeInsets.all(0),
-                            ),
-                          ),
-                        // s-comm: plan something with the people here.
-                        if (sCommEventsOn)
-                          PopupMenuItem(
-                            value: AddPopupMenuActions.event,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.onPrimaryContainer,
-                                foregroundColor:
-                                    theme.colorScheme.primaryContainer,
-                                child: const Icon(Icons.event_outlined),
+                              PopupMenuItem(
+                                value: AddPopupMenuActions.file,
+                                child: ListTile(
+                                  leading: CircleAvatar(
+                                    backgroundColor:
+                                        theme.colorScheme.onPrimaryContainer,
+                                    foregroundColor:
+                                        theme.colorScheme.primaryContainer,
+                                    child: const Icon(
+                                      Icons.attachment_outlined,
+                                    ),
+                                  ),
+                                  title: Text(L10n.of(context).sendFile),
+                                  contentPadding: const EdgeInsets.all(0),
+                                ),
                               ),
-                              title: const Text('Create an event'),
-                              contentPadding: const EdgeInsets.all(0),
-                            ),
+                            ],
                           ),
-                        // s-comm: play a rhysfuller.com game in the chat.
-                        if (SCommSettings.gameCards.value)
-                          PopupMenuItem(
-                            value: AddPopupMenuActions.game,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.onPrimaryContainer,
-                                foregroundColor:
-                                    theme.colorScheme.primaryContainer,
-                                child: const Icon(Icons.casino_outlined),
-                              ),
-                              title: const Text('Start a game'),
-                              contentPadding: const EdgeInsets.all(0),
-                            ),
-                          ),
-                        // s-comm: send an article from your rhysfuller.com
-                        // feed. The web version can't sign in there.
-                        if (!kIsWeb)
-                          PopupMenuItem(
-                            value: AddPopupMenuActions.article,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.onPrimaryContainer,
-                                foregroundColor:
-                                    theme.colorScheme.primaryContainer,
-                                child: const Icon(Icons.article_outlined),
-                              ),
-                              title: const Text('Share an article'),
-                              contentPadding: const EdgeInsets.all(0),
-                            ),
-                          ),
-                        PopupMenuDivider(),
-                        if (PlatformInfos.isMobile) ...[
-                          PopupMenuItem(
-                            value: AddPopupMenuActions.videoCamera,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.onPrimaryContainer,
-                                foregroundColor:
-                                    theme.colorScheme.primaryContainer,
-                                child: const Icon(Icons.videocam_outlined),
-                              ),
-                              title: Text(L10n.of(context).recordAVideo),
-                              contentPadding: const EdgeInsets.all(0),
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: AddPopupMenuActions.photoCamera,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    theme.colorScheme.onPrimaryContainer,
-                                foregroundColor:
-                                    theme.colorScheme.primaryContainer,
-                                child: const Icon(Icons.camera_alt_outlined),
-                              ),
-                              title: Text(L10n.of(context).takeAPhoto),
-                              contentPadding: const EdgeInsets.all(0),
-                            ),
-                          ),
-                          PopupMenuDivider(),
-                        ],
-                        PopupMenuItem(
-                          value: AddPopupMenuActions.video,
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  theme.colorScheme.onPrimaryContainer,
-                              foregroundColor:
-                                  theme.colorScheme.primaryContainer,
-                              child: const Icon(Icons.movie_outlined),
-                            ),
-                            title: Text(L10n.of(context).sendVideo),
-                            contentPadding: const EdgeInsets.all(0),
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: AddPopupMenuActions.image,
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  theme.colorScheme.onPrimaryContainer,
-                              foregroundColor:
-                                  theme.colorScheme.primaryContainer,
-                              child: const Icon(Icons.image_outlined),
-                            ),
-                            title: Text(L10n.of(context).sendImage),
-                            contentPadding: const EdgeInsets.all(0),
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: AddPopupMenuActions.file,
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor:
-                                  theme.colorScheme.onPrimaryContainer,
-                              foregroundColor:
-                                  theme.colorScheme.primaryContainer,
-                              child: const Icon(Icons.attachment_outlined),
-                            ),
-                            title: Text(L10n.of(context).sendFile),
-                            contentPadding: const EdgeInsets.all(0),
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                   // s-comm: translate the draft.

@@ -125,7 +125,7 @@ class SCommSettingsPage extends StatelessWidget {
                     subtitle:
                         'Times like "in 3 hours" that keep up, and that '
                         'everyone sees in their own time zone. Insert one from '
-                        'the + menu, or type it like on Discord: '
+                        'S-Comm Extras in the + menu, or type it like on Discord: '
                         '<t:1798914600:R>.',
                   ),
                   SCommEventsSettings(),

@@ -1908,6 +1908,8 @@ class ChatController extends State<ChatPageWithRoom>
       case AddPopupMenuActions.article: // s-comm
         FeedShareSheet.open(context, room, threadRootEventId: activeThreadId);
         return;
+      case AddPopupMenuActions.extras: // s-comm: the menu opens itself
+        return;
       case AddPopupMenuActions.photoCamera:
         openCameraAction();
         return;
@@ -2155,6 +2157,7 @@ enum AddPopupMenuActions {
   article,
   event, // s-comm
   time, // s-comm
+  extras, // s-comm
   photoCamera,
   videoCamera,
   location,
