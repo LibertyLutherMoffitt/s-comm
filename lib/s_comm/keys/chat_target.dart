@@ -186,7 +186,7 @@ abstract class SCommChat {
     // Chosen now: a newer message may come in while the picker is open.
     final event = sentTarget(c);
     if (event == null) return;
-    final emoji = await pickEmoji(context);
+    final emoji = await pickEmoji(context, room: c.room);
     if (emoji != null) await react(c, emoji, on: event);
   }
 

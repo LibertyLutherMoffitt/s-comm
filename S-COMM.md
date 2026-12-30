@@ -91,6 +91,19 @@ linux/my_application.cc, as the pasteboard plugin only reads pictures there); ma
 space emoji packs everywhere ([6f](#6f-main-space-emoji)); and GIFs
 ([6g](#6g-gifs)).
 
+Fourth bug batch (items 18-23): at most five quick reactions, sorted by dragging
+them in the emoji picker's row (`SCommQuickReactions.max`); custom emojis in the
+emoji picker (`lib/s_comm/custom_emoji.dart`): a row of the room's packs, found by a
+search too, typed into a message as `:shortcode:`, and usable as reactions and quick
+reactions (their `mxc:` address, as a reaction with a sticker already was); Exit
+s-comm in the account and settings menu, which also quits the tray (desktop) or the
+app (Android); `/rain` with any emoji, also ones newer than the picker's, and 🟣 rain
+plays Gojo's Hollow Purple instead; spoilers written `|| like this ||`, and pinned
+messages and thread summaries that hide spoilers as the chat list does; the small
+call window can be dragged anywhere (`lib/s_comm/call_window.dart`); and "Show rooms
+in spaces like chats" with rows of their own height, as the space's list squeezed
+the chat list's item into its 40 pixel rows.
+
 Still open: auto-translating whole rooms, Muninn.
 
 **Settings:** everything s-comm adds is in Settings > s-comm
@@ -442,7 +455,9 @@ Translate is in the right-click menu since the third bug batch.
   - Settings → s-comm → Messages turns them off, and so does the system's switch for
     animations.
   - `/rain` takes any emoji, also a custom one, whose `mxc:` address then goes into
-    `top.ws42.scomm.effect_drop`.
+    `top.ws42.scomm.effect_drop`. A word that is no emoji rains 💧 and keeps the
+    word. Raining 🟣 plays Hollow Purple: Blue and Red meet and the purple mass
+    tears up through the chat (`_HollowPurple`, 6.5 seconds).
   - In a Go Secure bubble only the emoji is sent, sealed.
 
 ### 6g. Shared code (a test, off by default)

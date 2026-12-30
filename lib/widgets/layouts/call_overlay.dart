@@ -6,6 +6,7 @@
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/call/call_page.dart';
+import 'package:fluffychat/s_comm/call_window.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,7 +29,9 @@ class CallOverlay extends StatelessWidget {
             return Stack(
               children: [
                 child,
-                AnimatedPositioned(
+                // s-comm: the small window can be dragged around.
+                SCommCallPositioned(
+                  mini: !callFullScreen,
                   duration: FluffyThemes.animationDuration,
                   curve: FluffyThemes.animationCurve,
                   top: callFullScreen

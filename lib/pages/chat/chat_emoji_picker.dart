@@ -10,6 +10,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/sticker_picker_dialog.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
+import 'package:fluffychat/s_comm/custom_emoji.dart';
 import 'package:fluffychat/s_comm/gifs/gif_picker.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,7 +51,16 @@ class ChatEmojiPicker extends StatelessWidget {
                       child: TabBarView(
                         children: [
                           SCommEmojiPicker(
-                            onEmojiSelected: controller.onEmojiSelected,
+                            // s-comm: custom emojis, typed as :shortcode:.
+                            room: controller.room,
+                            onEmojiSelected: (category, emoji) {
+                              final typed = SCommCustomEmoji.forMessage(
+                                emoji,
+                                controller.room,
+                              );
+                              if (typed == null) return;
+                              controller.onEmojiSelected(category, typed);
+                            },
                             onBackspacePressed: controller.emojiPickerBackspace,
                             config: Config(
                               locale: Localizations.localeOf(context),

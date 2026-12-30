@@ -5,6 +5,7 @@
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/s_comm/copy_image.dart';
+import 'package:fluffychat/s_comm/custom_emoji.dart';
 import 'package:fluffychat/s_comm/formatting/maths.dart';
 import 'package:fluffychat/s_comm/gifs/gif_sending.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
@@ -194,7 +195,7 @@ Future<void> showMessageContextMenu(
     case _Action.react:
       controller.clearSelectedEvents();
       if (!context.mounted) return;
-      final emoji = await pickEmoji(context);
+      final emoji = await pickEmoji(context, room: event.room);
       if (emoji != null) await event.room.sendReaction(event.eventId, emoji);
     case _Action.copy:
       controller.copyEventsAction();
@@ -341,7 +342,7 @@ class _ReactionsMenuEntryState extends State<_ReactionsMenuEntry> {
                           },
                     icon: Opacity(
                       opacity: widget.alreadyReacted.contains(emoji) ? 0.33 : 1,
-                      child: Text(emoji, style: const TextStyle(fontSize: 20)),
+                      child: SCommEmojiGlyph(emoji),
                     ),
                   ),
               ],

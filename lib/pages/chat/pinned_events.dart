@@ -55,6 +55,7 @@ class PinnedEvents extends StatelessWidget {
                               event.calcLocalizedBody(
                                 MatrixLocals(l10n),
                                 hideReply: true,
+                                plaintextBody: true, // s-comm: no spoilers
                               ))
                           .trim()
                           .replaceAll('\n', ' '),
@@ -94,6 +95,7 @@ class PinnedEvents extends StatelessWidget {
                           event.calcLocalizedBody(
                             MatrixLocals(L10n.of(context)),
                             hideReply: true,
+                            plaintextBody: true, // s-comm: no spoilers
                           ))
                       .replaceAll('\n', ' '),
                 ),

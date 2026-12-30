@@ -17,6 +17,10 @@ List<String> quickReactionsOf(Event event) => event.room.client.quickReactions;
 extension SCommQuickReactions on Client {
   static const accountDataKey = 'top.ws42.scomm.quick_reactions';
 
+  /// How many quick reactions there can be. A longer list saved before this
+  /// limit stays as it is, but nothing more can be added to it.
+  static const max = 5;
+
   List<String> get quickReactions {
     final list = accountData[accountDataKey]?.content.tryGetList<String>(
       'reactions',
@@ -29,8 +33,9 @@ extension SCommQuickReactions on Client {
       setAccountData(userID!, accountDataKey, {'reactions': reactions});
 }
 
-/// Picks one emoji in a bottom sheet.
-Future<String?> pickEmoji(BuildContext context) =>
+/// Picks one emoji in a bottom sheet, or a custom one that [room] can use
+/// (its `mxc:` address).
+Future<String?> pickEmoji(BuildContext context, {Room? room}) =>
     showAdaptiveBottomSheet<String>(
       context: context,
       builder: (context) => Scaffold(
@@ -42,6 +47,7 @@ Future<String?> pickEmoji(BuildContext context) =>
         ),
         body: SCommEmojiPicker(
           autofocusSearch: true,
+          room: room,
           onEmojiSelected: (_, emoji) => Navigator.of(context).pop(emoji.emoji),
           config: sCommEmojiConfig(context),
         ),

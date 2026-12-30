@@ -2,8 +2,11 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:io';
+
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:tray_manager/tray_manager.dart';
@@ -75,6 +78,27 @@ abstract final class SCommTray {
     await windowManager.setPreventClose(false);
     if (_trayShown) await trayManager.destroy();
     await windowManager.destroy();
+  }
+
+  /// Whether this platform gets an Exit in the account and settings menu:
+  /// desktop, where s-comm stays in the tray, and Android, where it stays
+  /// in memory. A browser tab is closed by the browser.
+  static bool get canExit => _supported || PlatformInfos.isAndroid;
+
+  /// Quits s-comm altogether, the tray and anything left running included.
+  /// Android notifications still come, as they wake s-comm on their own.
+  static Future<void> exitApp() async {
+    if (_supported) {
+      try {
+        await _quitApp();
+        return;
+      } catch (e, s) {
+        Logs().w('s-comm: could not close the window', e, s);
+      }
+    } else if (PlatformInfos.isAndroid) {
+      await SystemNavigator.pop();
+    }
+    exit(0);
   }
 }
 

@@ -575,6 +575,12 @@ class _SpaceViewState extends State<SpaceView> {
                     ),
                     TreeSliver<SpaceRoomsChunk$2?>(
                       tree: tree,
+                      // s-comm: rooms drawn like chats are taller.
+                      treeRowExtentBuilder: (node, _) => sCommSpaceRowExtent(
+                        context,
+                        room.client,
+                        node.content as SpaceRoomsChunk$2?,
+                      ),
                       treeNodeBuilder: (context, node, _) {
                         final item = node.content as SpaceRoomsChunk$2?;
                         final spaceId = RoomId(

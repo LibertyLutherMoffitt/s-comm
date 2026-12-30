@@ -62,6 +62,16 @@ void main() {
       (r'$5/$6 each', r'$5/$6 each'),
       (r'cost $5 and $6', r'cost $5 and $6'),
       ('\$\$\$ money\nmore', '\$\$\$ money<br/>more'),
+      // Spoilers, also with spaces inside the bars.
+      ('||hidden||', '<span data-mx-spoiler="">hidden</span>'),
+      ('|| hidden ||', '<span data-mx-spoiler="">hidden</span>'),
+      (
+        'a || b c || and ||d ||',
+        'a <span data-mx-spoiler="">b c</span> and '
+            '<span data-mx-spoiler="">d</span>',
+      ),
+      ('`|| code ||`', '<code>|| code ||</code>'),
+      ('|| ||', '|| ||'),
     ]) {
       test(text.replaceAll('\n', '⏎'), () => expect(sCommMarkdown(text), html));
     }
