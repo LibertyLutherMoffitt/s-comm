@@ -51,6 +51,14 @@ gX = :download<Enter>
 =y = :react tada<Enter>
 ''';
 
+/// The number typed as [digits] before a vim command, at most [max]: nobody
+/// means millions, and the app would hang doing it that often.
+int parseVimCount(String digits, {int max = 999}) {
+  // Too many digits for an int is more than [max] too.
+  final count = int.tryParse(digits) ?? max;
+  return count > max ? max : count;
+}
+
 /// Splits `g<Enter>` into `g`, `<Enter>`. Special keys are normalised, so
 /// `<C-C>` and `<c-c>` are the same key.
 List<String> parseKeys(String keys) {

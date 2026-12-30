@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:fluffychat/s_comm/keys/vim_macros.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -795,7 +796,7 @@ abstract class SCommComposerVim {
       digits += k[i];
       i++;
     }
-    if (digits.isNotEmpty) out(int.parse(digits));
+    if (digits.isNotEmpty) out(parseVimCount(digits));
     return i;
   }
 
@@ -851,7 +852,7 @@ abstract class SCommComposerVim {
     // 1G is line 1, but G alone is the last one.
     var counted = false;
     void multiply(int n) {
-      count *= n;
+      count = min(count * n, 999);
       counted = true;
     }
 

@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/game_cards/site_account.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/message_bar.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
@@ -304,6 +305,7 @@ class MatrixState extends State<Matrix> {
           }
           // s-comm: whoever signs in next isn't necessarily the same person.
           Translators.account.signOut();
+          SiteAccount.signOut();
           FluffyChatApp.router.go('/');
         });
     onUiaRequest[name] ??= c.onUiaRequest.stream.listen(uiaRequestHandler);

@@ -3,9 +3,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:fluffychat/s_comm/link_previews.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:matrix/matrix.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   testWidgets('reads a picture\'s size', (tester) async {
@@ -53,6 +59,115 @@ void main() {
       '<title>Big&#x110000; &#9999999999;news&#33;</title>',
     );
     expect(page['title'], 'Big\ufffd \ufffdnews!');
+  });
+
+  test('reads the tags as a browser does', () {
+    for (final (html, title) in [
+      (
+        '<meta property="og:title" content="A -> B explained">',
+        'A -> B explained',
+      ),
+      ('<title>Caf&eacute; &mdash; menu</title>', 'Café — menu'),
+      (
+        '<!-- <meta property="og:title" content="old"> -->'
+            '<meta property="og:title" content="new">',
+        'new',
+      ),
+      (
+        '<script>var t = "<title>no</title>"</script><title>Real</title>',
+        'Real',
+      ),
+      // Written about, so escaped twice.
+      ('<title>The &amp;amp; entity</title>', 'The &amp; entity'),
+    ]) {
+      final page = SCommLinkPreviews.parseForTest(
+        Uri.parse('https://news.example/story'),
+        html,
+      );
+      expect(page['title'], title);
+    }
+  });
+
+  group('the picture of a page', () {
+    late HttpServer site;
+    late int pictureSize;
+    late int uploadStatus;
+    late List<int> uploaded;
+    late Room room;
+
+    setUp(() async {
+      HttpOverrides.global = null;
+      uploaded = [];
+      uploadStatus = 200;
+      site = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      site.listen((request) async {
+        final response = request.response;
+        if (request.uri.path == '/a.png') {
+          response.headers.contentType = ContentType('image', 'png');
+          response.add(Uint8List(pictureSize));
+        } else {
+          response.headers.contentType = ContentType.html;
+          response.write(
+            '<title>Page</title><meta property="og:image" content="/a.png">',
+          );
+        }
+        await response.close();
+      });
+      final client =
+          Client(
+              'previews',
+              database: await MatrixSdkDatabase.init(
+                'previews',
+                database: await databaseFactoryFfi.openDatabase(':memory:'),
+                sqfliteFactory: databaseFactoryFfi,
+              ),
+              httpClient: MockClient((request) async {
+                final upload = request.url.path.contains('upload');
+                if (upload) uploaded.add(request.bodyBytes.length);
+                return http.Response(
+                  '{"content_uri":"mxc://a.example/b","versions":["v1.11"]}',
+                  upload ? uploadStatus : 200,
+                  headers: {'content-type': 'application/json'},
+                );
+              }),
+            )
+            ..homeserver = Uri.parse('https://a.example')
+            ..accessToken = 'token';
+      room = Room(id: RoomId('!room:a.example'), client: client);
+    });
+
+    tearDown(() => site.close(force: true));
+
+    Future<Map<String, Object?>> preview() async =>
+        (await SCommLinkPreviews.previewsFor(
+          room,
+          'http://127.0.0.1:${site.port}/',
+        ))!.single;
+
+    test('is uploaded whole', () async {
+      pictureSize = 1024 * 1024;
+      final made = await preview();
+      expect(uploaded, [pictureSize]);
+      expect(made['og:image'], 'mxc://a.example/b');
+      expect(made['matrix:image:size'], pictureSize);
+    });
+
+    test('is left out when it is too big, not cut off', () async {
+      pictureSize = 5 * 1024 * 1024;
+      final made = await preview();
+      expect(uploaded, isEmpty);
+      expect(made['og:title'], 'Page');
+      expect(made.keys.where((k) => k.contains('image')), isEmpty);
+    });
+
+    test('is not claimed when it could not be uploaded', () async {
+      pictureSize = 1024;
+      uploadStatus = 500;
+      final made = await preview();
+      expect(uploaded, isNotEmpty);
+      expect(made['og:title'], 'Page');
+      expect(made.keys.where((k) => k.contains('image')), isEmpty);
+    });
   });
 
   test('falls back to the title tag and host', () {

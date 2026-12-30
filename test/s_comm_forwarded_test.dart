@@ -50,5 +50,21 @@ void main() {
     expect(forwarded.sender, '@alice:b');
     expect(forwarded.originServerTs, 1000);
     expect(forwarded.name, isNotEmpty);
+
+    // A time no DateTime can hold.
+    final broken = SCommForwarded.of(
+      event(
+        {
+          SCommForwarded.key: {
+            'sender': '@alice:b',
+            'origin_server_ts': 9000000000000000,
+          },
+        },
+        '@carol:b',
+        3000,
+      ),
+    )!;
+    expect(broken.sender, '@alice:b');
+    expect(broken.originServerTs, isNull);
   });
 }

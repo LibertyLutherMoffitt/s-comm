@@ -680,7 +680,7 @@ class _VimEngine {
     final key = _pending.join(_sep);
     final exact = bindings[key];
     final isPrefix = bindings.keys.any((k) => k.startsWith('$key$_sep'));
-    final count = int.tryParse(_count) ?? 1;
+    final count = _count.isEmpty ? 1 : parseVimCount(_count);
     if (exact != null && !isPrefix) {
       reset();
       exact(count);
