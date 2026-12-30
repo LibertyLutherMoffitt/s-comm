@@ -11,6 +11,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/call_error.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
+import 'package:fluffychat/s_comm/screen_share_quality.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -29,22 +30,6 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
-
-const _screenShare = lk.VideoParameters(
-  dimensions: lk.VideoDimensionsPresets.h1080_169,
-  encoding: lk.VideoEncoding(maxBitrate: 8000 * 1000, maxFramerate: 60),
-);
-
-const _screenShareFallbacks = [
-  lk.VideoParameters(
-    dimensions: lk.VideoDimensionsPresets.h540_169,
-    encoding: lk.VideoEncoding(maxBitrate: 625 * 1000, maxFramerate: 15),
-  ),
-  lk.VideoParameters(
-    dimensions: lk.VideoDimensionsPresets.h1080_169,
-    encoding: lk.VideoEncoding(maxBitrate: 5000 * 1000, maxFramerate: 30),
-  ),
-];
 
 class CallViewModelState {
   lk.Room? room;
@@ -353,15 +338,17 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         ),
         defaultScreenShareCaptureOptions: lk.ScreenShareCaptureOptions(
           useiOSBroadcastExtension: PlatformInfos.isIOS,
-          maxFrameRate: _screenShare.encoding!.maxFramerate.toDouble(),
-          params: _screenShare,
+          maxFrameRate: SCommScreenShareQuality.full.encoding!.maxFramerate
+              .toDouble(),
+          params: SCommScreenShareQuality.full,
         ),
-        // Screen share as 1080p60, with simulcast fallbacks of 1080p30 and
-        // 540p15 that the SFU switches viewers to when bandwidth or their
-        // tile size calls for it. LiveKit's default is 1080p15 alone.
+        // s-comm: screen share as 1080p60 at the bitrate from the settings,
+        // with simulcast fallbacks of 1080p30 and 540p15 that the SFU
+        // switches viewers to when bandwidth or their tile size calls for
+        // it. LiveKit's default is 1080p15 alone.
         defaultVideoPublishOptions: lk.VideoPublishOptions(
-          screenShareEncoding: _screenShare.encoding,
-          screenShareSimulcastLayers: _screenShareFallbacks,
+          screenShareEncoding: SCommScreenShareQuality.full.encoding,
+          screenShareSimulcastLayers: SCommScreenShareQuality.fallbacks,
         ),
         encryption: lk.E2EEOptions(keyProvider: baseKeyProvider),
       ),

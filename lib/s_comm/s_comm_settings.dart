@@ -112,6 +112,14 @@ abstract class SCommSettings {
   static const wordle = SCommSetting<bool>('$_p.daily_games.wordle', false);
   static const quotes = SCommSetting<bool>('$_p.daily_games.quotes', false);
 
+  // Calls
+  /// Screen shares' bitrate in Mbps (lib/s_comm/screen_share_quality.dart).
+  /// Not synced: it depends on each device's connection.
+  static const screenShareMbps = SCommSetting<int>(
+    '$_p.call.screen_share_mbps',
+    12,
+  );
+
   // Emoji
   static const recentEmojis = SCommSetting<List<String>>(
     '$_p.emoji.recent',

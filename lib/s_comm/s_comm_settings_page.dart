@@ -11,6 +11,7 @@ import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/look_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/screen_share_quality.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/s_comm/translation/translation_settings.dart';
 import 'package:fluffychat/s_comm/updater.dart';
@@ -138,6 +139,13 @@ class SCommSettingsPage extends StatelessWidget {
                   ),
                 ],
               ),
+              if (!PlatformInfos.isMobile)
+                const _Section(
+                  icon: Icons.call_outlined,
+                  title: 'Calls',
+                  subtitle: 'Screen share quality',
+                  children: [SCommScreenShareQualityTile()],
+                ),
               const _Section(
                 icon: Icons.translate,
                 title: 'Translation',
