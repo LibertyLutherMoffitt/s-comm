@@ -277,6 +277,7 @@ class MessageContent extends StatelessWidget {
               original: sCommOriginal ?? event,
               timeline: timeline,
               textColor: textColor,
+              linkColor: linkColor,
               child: withCards,
             );
         }

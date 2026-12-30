@@ -79,7 +79,7 @@ Future<void> showLocalNotification(
     sender: senderUser.calcDisplayname(),
     body:
         // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
-        LiveMessages.labelOf(event) ??
+        LiveMessages.previewOf(event) ??
         sCommPictureLabel(event) ??
         event.calcLocalizedBody(
           MatrixLocals(l10n),

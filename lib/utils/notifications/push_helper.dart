@@ -274,7 +274,7 @@ Future<void> _tryPushHelper(
   // s-comm: the user's notification hooks can change or hide the text.
   final originalBody =
       // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
-      LiveMessages.labelOf(event) ??
+      LiveMessages.previewOf(event) ??
       sCommPictureLabel(event) ??
       // Calculate the body
       (event.type == EventTypes.Encrypted

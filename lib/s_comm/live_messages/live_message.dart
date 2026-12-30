@@ -3,10 +3,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:collection/collection.dart';
+import 'package:fluffychat/s_comm/formatting/markdown.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/live_messages/live_sandbox.dart';
 import 'package:fluffychat/s_comm/notification_hooks/lua_sandbox.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as html_parser;
 import 'package:matrix/matrix.dart';
 
 /// What the code of a live message came to: its text, or what's wrong.
@@ -22,8 +25,6 @@ abstract class LiveMessages {
   /// In the content of messages sent as live ones, which takes
   /// [SCommSettings.sendLiveMessages]. The same text without it is only text.
   static const key = 'top.ws42.scomm.live';
-
-  static const label = '⚡ Live message';
 
   /// The code in a message's [text], or null if it isn't all code.
   static String? codeIn(String text) {
@@ -52,9 +53,58 @@ abstract class LiveMessages {
     return code == null || mistakeIn(code) != null ? null : code;
   }
 
-  /// What stands for a live message where its reactions and replies aren't
-  /// known, like in the chat list. Null for other messages.
-  static String? labelOf(Event event) => codeOf(event) == null ? null : label;
+  /// A live message in one line, for the chat list, replies and the like.
+  /// Null for other messages, and if the code doesn't work.
+  ///
+  /// [shown] is the message with its edits, and [original] without them.
+  /// Without the [timeline] it's what the chat last showed, or else what the
+  /// code comes to before anybody has reacted.
+  static String? previewOf(Event shown, {Event? original, Timeline? timeline}) {
+    final code = codeOf(shown);
+    if (code == null) return null;
+    final event = original ?? shown;
+    final id = event.relationshipType == RelationshipTypes.edit
+        ? event.relationshipEventId ?? event.eventId
+        : event.eventId;
+    final replyTo = timeline == null ? null : replyToOf(event, timeline);
+    final knowsAll =
+        replyTo != null ||
+        event.inReplyToEventId(includingFallback: false) == null;
+    final last = _results[id];
+    final LiveResult result;
+    if (timeline != null && knowsAll) {
+      result = resultFor(event, code, timeline, replyTo: replyTo);
+    } else if (last != null && last.code == code) {
+      result = last.result;
+    } else {
+      result = _cached(
+        'preview $id',
+        code,
+        {...contextOf(event, null), 'id': id},
+        roomContext(event.room),
+        seed: _seedOf(id),
+      );
+      // It may only miss the message it replies to, so don't show the code.
+      if (result.text == null && !knowsAll) return '…';
+    }
+    final text = result.text;
+    return text == null ? null : _inWords(text);
+  }
+
+  /// [text] without its formatting.
+  static String _inWords(String text) {
+    final body = html_parser
+        .parse(
+          sCommMarkdown(
+            text,
+          ).replaceAll('<br', '\n<br').replaceAll('</p>', '</p>\n'),
+        )
+        .body!;
+    for (final picture in body.querySelectorAll('img')) {
+      picture.replaceWith(dom.Text('🖼️'));
+    }
+    return body.text.trim();
+  }
 
   /// The content to send [text] with, or null if it's no live message.
   static Map<String, Object?>? contentFor(String text, {Event? inReplyTo}) {
@@ -124,24 +174,34 @@ abstract class LiveMessages {
     Timeline timeline, {
     Event? replyTo,
   }) {
-    final message = contextOf(event, timeline, replyTo: replyTo);
-    final room = roomContext(event.room);
-    final last = _results[event.eventId];
+    return _cached(
+      event.eventId,
+      code,
+      contextOf(event, timeline, replyTo: replyTo),
+      roomContext(event.room),
+      seed: _seedOf(event.eventId),
+    );
+  }
+
+  static LiveResult _cached(
+    String id,
+    String code,
+    Map<String, Object?> message,
+    Map<String, Object?> room, {
+    required int seed,
+  }) {
+    const equality = DeepCollectionEquality();
+    final last = _results[id];
     if (last != null &&
         last.code == code &&
-        const DeepCollectionEquality().equals(last.message, message) &&
-        const DeepCollectionEquality().equals(last.room, room)) {
+        equality.equals(last.message, message) &&
+        equality.equals(last.room, room)) {
       return last.result;
     }
-    final result = run(code, message, room: room, seed: _seedOf(event.eventId));
-    _results.remove(event.eventId);
+    final result = run(code, message, room: room, seed: seed);
+    _results.remove(id);
     _keepNewest(_results);
-    _results[event.eventId] = (
-      code: code,
-      message: message,
-      room: room,
-      result: result,
-    );
+    _results[id] = (code: code, message: message, room: room, result: result);
     return result;
   }
 
@@ -167,20 +227,20 @@ abstract class LiveMessages {
   /// [event] is needed, not the one with its edits, which has another ID.
   static Map<String, Object?> contextOf(
     Event event,
-    Timeline timeline, {
+    Timeline? timeline, {
     Event? replyTo,
   }) => {
     ..._describe(event, timeline),
     // It has none before the code gives it one.
     'content': null,
     'replies': _describeAll(
-      timeline.events.where(
+      (timeline?.events ?? const <Event>[]).where(
         (e) => e.inReplyToEventId(includingFallback: false) == event.eventId,
       ),
       timeline,
     ),
     'thread': _describeAll(
-      event.aggregatedEvents(timeline, RelationshipTypes.thread),
+      _related(event, timeline, RelationshipTypes.thread),
       timeline,
     ),
     'reply_to': replyTo == null
@@ -189,11 +249,13 @@ abstract class LiveMessages {
             replyTo,
             timeline,
             // One that isn't loaded stays as it was fetched.
-            deletedSince: timeline.events.any(
-              (e) =>
-                  e.type == EventTypes.Redaction &&
-                  e.redacts == replyTo.eventId,
-            ),
+            deletedSince:
+                timeline?.events.any(
+                  (e) =>
+                      e.type == EventTypes.Redaction &&
+                      e.redacts == replyTo.eventId,
+                ) ??
+                false,
           ),
   };
 
@@ -205,6 +267,7 @@ abstract class LiveMessages {
     'name': room.name,
     'topic': room.topic,
     'alias': room.canonicalAlias,
+    'avatar': room.getState(EventTypes.RoomAvatar)?.content['url'],
     'members':
         room.summary.mJoinedMemberCount ??
         room.getParticipants(const [Membership.join]).length,
@@ -232,15 +295,16 @@ abstract class LiveMessages {
     'reactions': const <Object?>[],
     'replies': const <Object?>[],
     'thread': const <Object?>[],
-    'reply_to': replyTo == null || timeline == null
-        ? null
-        : _describe(replyTo, timeline),
+    'reply_to': replyTo == null ? null : _describe(replyTo, timeline),
   };
 
   /// So a chat full of replies can't make the code slow.
   static const _maxItems = 500;
 
-  static List<Object?> _describeAll(Iterable<Event> events, Timeline timeline) {
+  static List<Object?> _describeAll(
+    Iterable<Event> events,
+    Timeline? timeline,
+  ) {
     const types = {
       EventTypes.Message,
       EventTypes.Sticker,
@@ -264,17 +328,16 @@ abstract class LiveMessages {
 
   static Map<String, Object?> _describe(
     Event event,
-    Timeline timeline, {
+    Timeline? timeline, {
     bool deletedSince = false,
   }) {
     final deleted = event.redacted || deletedSince;
-    final edits = event
-        .aggregatedEvents(timeline, RelationshipTypes.edit)
+    final edits = _related(event, timeline, RelationshipTypes.edit)
         .where(
           (e) => e.senderId == event.senderId && e.type == EventTypes.Message,
         )
         .length;
-    final shown = event.getDisplayEvent(timeline);
+    final shown = timeline == null ? event : event.getDisplayEvent(timeline);
     final secure = GoSecure.isSignal(event) || GoSecure.isSignal(shown);
     return {
       'id': event.eventId,
@@ -289,14 +352,27 @@ abstract class LiveMessages {
       'content': deleted || secure || event.type == EventTypes.Encrypted
           ? ''
           : shown.calcUnlocalizedBody(hideReply: true),
+      // Encrypted ones can't be drawn from their address alone.
+      'picture':
+          !deleted &&
+              const {
+                MessageTypes.Image,
+                MessageTypes.Sticker,
+              }.contains(shown.messageType) &&
+              !shown.isAttachmentEncrypted
+          ? shown.attachmentMxcUrl?.toString()
+          : null,
       'reactions': [
         for (final reaction in _byTime(
-          event.aggregatedEvents(timeline, RelationshipTypes.reaction),
+          _related(event, timeline, RelationshipTypes.reaction),
         ))
           ?_describeReaction(reaction),
       ],
     };
   }
+
+  static Set<Event> _related(Event event, Timeline? timeline, String type) =>
+      timeline == null ? const {} : event.aggregatedEvents(timeline, type);
 
   static Map<String, Object?>? _describeReaction(Event reaction) {
     final emoji = reaction.content
@@ -320,6 +396,7 @@ abstract class LiveMessages {
   static Map<String, Object?> _person(User user) => {
     'id': '${user.id}',
     'name': user.calcDisplayname(),
+    'avatar': user.avatarUrl?.toString(),
   };
 
   static int _seconds(Event event) =>

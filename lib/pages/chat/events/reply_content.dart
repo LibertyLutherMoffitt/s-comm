@@ -51,7 +51,12 @@ class ReplyContent extends StatelessWidget {
     final body =
         (thumbnail != null
                 ? sCommReplyThumbnailText(displayEvent)
-                : LiveMessages.labelOf(displayEvent) ?? // s-comm
+                : // s-comm: what its code comes to.
+                  LiveMessages.previewOf(
+                        displayEvent,
+                        original: replyEvent,
+                        timeline: timeline,
+                      ) ??
                       sCommPollPreview(displayEvent) ??
                       displayEvent.calcLocalizedBody(
                         MatrixLocals(L10n.of(context)),

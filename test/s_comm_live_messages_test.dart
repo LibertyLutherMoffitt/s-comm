@@ -400,39 +400,63 @@ void main() {
     });
   });
 
-  test('previews of a chat name it instead of showing the code', () {
-    expect(LiveMessages.labelOf(live(r'$6', _nice)), LiveMessages.label);
+  test('previews of a chat show the result', () {
+    Event changed(String id, String of, String code) => event(id, {
+      'body': '* x',
+      'm.new_content': {
+        'msgtype': 'm.text',
+        'body': _tagged(code),
+        LiveMessages.key: true,
+      },
+      'm.relates_to': {'rel_type': 'm.replace', 'event_id': of},
+    });
+    final message = live(r'$6', _nice);
+    expect(LiveMessages.previewOf(message), 'come on, somebody react!');
+    final chat = timeline([
+      message,
+      for (var i = 0; i < 4; i++) reaction('\$w$i', r'$6', '👍', '@u$i:b'),
+    ]);
     expect(
-      LiveMessages.labelOf(event(r'$7', {'body': _tagged(_nice)})),
+      LiveMessages.previewOf(message, original: message, timeline: chat),
+      'nice, lots of reactions!',
+    );
+    // As the chat last showed it.
+    expect(LiveMessages.previewOf(message), 'nice, lots of reactions!');
+    expect(
+      LiveMessages.previewOf(changed(r'$7', r'$6', 'return "**new** [a](b)"')),
+      'new a',
+    );
+    // Without the message it replies to.
+    const parent = 'return message.reply_to.content';
+    expect(LiveMessages.previewOf(live(r'$8', parent, replyTo: r'$no')), '…');
+    expect(LiveMessages.previewOf(live(r'$9', parent)), isNull);
+    expect(
+      LiveMessages.previewOf(event(r'$9b', {'body': _tagged(_nice)})),
       isNull,
       reason: 'not sent as a live message',
     );
-    expect(LiveMessages.labelOf(live(r'$8', 'os.exit()')), isNull);
-    expect(
-      LiveMessages.labelOf(
-        event(r'$9', {
-          'body': '* x',
-          'm.new_content': {
-            'msgtype': 'm.text',
-            'body': _tagged(_nice),
-            LiveMessages.key: true,
-          },
-          'm.relates_to': {'rel_type': 'm.replace', 'event_id': r'$1'},
-        }),
-      ),
-      LiveMessages.label,
-    );
+    expect(LiveMessages.previewOf(live(r'$9c', 'os.exit()')), isNull);
   });
 
-  test('its text has formatting but no links or pictures', () {
-    final html = LiveText.htmlOf(
-      '**a** [b](https://x.example/secret) ![c](mxc://b/c) \$x^2\$',
+  test('its text can have formatting, links and pictures', () {
+    final html = liveMessageHtml(
+      '**a** [b](https://x.example/) ![200x900](mxc://b/c) \$x^2\$ <b>raw</b>',
+      room,
     );
-    expect(html, startsWith('<strong>a</strong> b '));
+    expect(html, contains('<strong>a</strong>'));
     expect(html, contains('data-mx-maths'));
-    expect(html, isNot(contains('<a')));
-    expect(html, isNot(contains('<img')));
-    expect(html, isNot(contains('href')));
+    expect(html, contains('<a href="https://x.example/">b</a>'));
+    expect(html, contains('src="mxc://b/c"'));
+    expect(html, contains('width="200" height="400"'));
+    expect(html, isNot(contains('<b>')));
+  });
+
+  test('the code gets the addresses of pictures', () {
+    final chat = timeline([
+      event(r'$pic', {'msgtype': 'm.image', 'url': 'mxc://b/pic'}),
+      live(r'$see', 'return message.reply_to.picture', replyTo: r'$pic'),
+    ]);
+    expect(resultIn(chat, r'$see').text, 'mxc://b/pic');
   });
 
   group('In the chat', () {
@@ -456,7 +480,9 @@ void main() {
           ),
         );
 
-    testWidgets('it changes with reactions and shows its code', (tester) async {
+    testWidgets('it changes with reactions and looks like any other', (
+      tester,
+    ) async {
       final message = live(r'$10', _nice);
       final chat = timeline([message]);
       await show(tester, message, chat);
@@ -473,9 +499,7 @@ void main() {
         find.textContaining('nice, lots of', findRichText: true),
         findsOneWidget,
       );
-      await tester.tap(find.text('live'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('#message.reactions > 3'), findsOneWidget);
+      expect(find.textContaining('live'), findsNothing);
     });
 
     testWidgets('an edited one still knows its reactions', (tester) async {
@@ -513,7 +537,6 @@ void main() {
           find.textContaining(_tagged(code), findRichText: true),
           findsOneWidget,
         );
-        expect(find.text('live'), findsNothing);
       }
     });
   });

@@ -82,9 +82,6 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
   SCommCard? _card;
   String? _mistake;
 
-  /// [_html] is what a live message's code came to.
-  bool _live = false;
-
   @override
   void initState() {
     super.initState();
@@ -134,7 +131,6 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
   bool _renderLive() {
     _card = null;
     final text = widget.text.text.trim();
-    _live = false;
     if (!SCommSettings.composerPreview.value ||
         !text.startsWith(LiveMessages.start)) {
       return false;
@@ -181,11 +177,7 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
     );
     final shown = result.text;
     if (shown != null) {
-      _live = true;
-      _html = LiveText.htmlOf(
-        shown,
-        latex: widget.room.client.enableLatexMarkdown,
-      );
+      _html = liveMessageHtml(shown, widget.room);
     }
     _mistake = result.error == null ? null : 'Not live: ${result.error}';
     return true;
@@ -262,7 +254,6 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
                                   ),
                                   // Not sent yet, so there's nothing to open.
                                   onOpen: (_) {},
-                                  sCommLinks: !_live,
                                 ),
                         ),
                       if (mistake != null)

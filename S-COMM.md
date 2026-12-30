@@ -513,7 +513,7 @@ Translate is in the right-click menu since the third bug batch.
     `top.ws42.scomm.effect_drop`.
   - In a Go Secure bubble only the emoji is sent, sealed.
 
-### 6h. Live messages
+### 6k. Live messages
 
 Messages written as Lua code, whose text changes with what happens around them, in
 `lib/s_comm/live_messages/`:
@@ -539,14 +539,19 @@ end
   live messages (`live_settings.dart`).
 - **Sending** is off until you turn on "Send live messages" there. It adds
   `top.ws42.scomm.live` to the message, and without that the code never runs, so nobody
-  sends one by accident. Every s-comm shows live messages, with a "live" mark that opens
-  the code. The message field's preview shows the result, or what's wrong.
-- **Other apps** show the code. Notifications, replies, pins and the chat list say
-  "Live message", as they don't have the reactions.
+  sends one by accident. Every s-comm runs live messages by itself. The message field's
+  preview shows the result, or what's wrong.
+- **Nothing says that a message is live** (decided 2026-12-30): it looks like any other.
+  Notifications, replies, pins and the chat list show the result too, worked out from what
+  they know: what the chat last showed, or else as if nobody had reacted yet.
+- **Other apps** show the code.
 - **Other people's code runs without asking**, unlike notification hooks, so it has the
   hooks' sandbox with less time (50,000 steps), no clock, and no way to know who is
-  looking. Its text has no links or pictures: the code could put what people wrote into
-  an address. It isn't told what Go Secure messages say, and none can be sent in a bubble.
+  looking. It isn't told what Go Secure messages say, and none can be sent in a bubble.
+- **Links and pictures** work like in any message (decided 2026-12-30). The code can put
+  what people wrote into a link, whose site gets it when somebody opens it. Pictures are
+  only `mxc:` ones, but they load by themselves, so the homeserver in a made-up address
+  can be sent something that way too.
 - **The same for everyone**, as far as possible: random numbers follow from the message's
   ID, and numbers are written the same on the web. Only what each app has loaded counts,
   so someone reading far back can see another result.

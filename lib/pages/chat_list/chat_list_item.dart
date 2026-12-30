@@ -331,7 +331,7 @@ class ChatListItem extends StatelessWidget {
                                 if (picture != null) body = picture.text;
                                 if (lastEvent != null) {
                                   body =
-                                      LiveMessages.labelOf(lastEvent) ??
+                                      LiveMessages.previewOf(lastEvent) ??
                                       sCommPollPreview(lastEvent) ??
                                       body;
                                 }

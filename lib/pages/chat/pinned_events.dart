@@ -52,7 +52,7 @@ class PinnedEvents extends StatelessWidget {
                           ? l10n.you
                           : event.senderFromMemoryOrFallback.calcDisplayname(),
                       // s-comm: a poll's question, no live message's code
-                      (LiveMessages.labelOf(event) ??
+                      (LiveMessages.previewOf(event) ??
                               sCommPollPreview(event) ??
                               event.calcLocalizedBody(
                                 MatrixLocals(l10n),
@@ -92,7 +92,7 @@ class PinnedEvents extends StatelessWidget {
                   event.senderId == event.room.client.userID
                       ? L10n.of(context).you
                       : event.senderFromMemoryOrFallback.calcDisplayname(),
-                  (LiveMessages.labelOf(event) ??
+                  (LiveMessages.previewOf(event) ??
                           sCommPollPreview(event) ??
                           event.calcLocalizedBody(
                             MatrixLocals(L10n.of(context)),

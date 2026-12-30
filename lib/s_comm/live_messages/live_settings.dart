@@ -55,7 +55,7 @@ else
 end
 </s-comm code>
 
-The whole message has to be between those two tags. Set message.content, or return the text. Markdown and $LaTeX$ work in it, links and pictures don't. If the code is wrong or fails, the message is shown as you wrote it.
+The whole message has to be between those two tags. Set message.content, or return the text. Markdown, $LaTeX$, links and :emoji: work in it, and pictures that are on Matrix: ![200x100](mxc://...). If the code is wrong or fails, the message is shown as you wrote it.
 
 It runs again when somebody reacts or replies, and when the message it replies to or the room changes.
 
@@ -68,7 +68,8 @@ message
 
 Every message has
   .content     its text ("" if deleted or secure)
-  .sender.id, .sender.name
+  .sender.id, .sender.name, .sender.avatar
+  .picture     its address, or nil (also if encrypted)
   .time        in seconds since 1970
   .type        such as "m.text" or "m.image"
   .reactions
@@ -82,6 +83,7 @@ Every reaction has
 
 room
   .name, .topic, .alias ("" if it has none), .id
+  .avatar      address of its picture, or nil
   .members     how many people are in it
   .encrypted, .public
   .pinned      list of the IDs of pinned messages
