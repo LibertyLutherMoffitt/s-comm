@@ -28,7 +28,7 @@ Text after the card is shown under it.
 |---|---|
 | `<card color icon>` | The card. `color` is `#rrggbb`, for the edge and accents. `icon` is an emoji. Both are optional. |
 | `<title>`, `<subtitle>` | One line each, at the top. The title is also the message's preview and notification. |
-| `<text>` | Text with Markdown and LaTeX, as in a message. Text outside any tag works too. |
+| `<text>` | Text with Markdown and LaTeX, as in a message, and timestamps (`<t:1798914600:R>`) if the reader has them on. Text outside any tag works too. |
 | `<footer>` | The same, small. |
 | `<field name="…">value</field>` | A name with a value beside it. |
 | `<image src="mxc://…" alt="…"/>` | A picture uploaded to a Matrix homeserver, not encrypted. |

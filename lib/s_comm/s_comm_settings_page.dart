@@ -59,7 +59,7 @@ class SCommSettingsPage extends StatelessWidget {
                 title: 'Messages',
                 subtitle:
                     'Link previews, effects, formatting, sending files, GIFs, '
-                    'emoji, cards, events and reminders, spell checking',
+                    'emoji, cards, timestamps, events and reminders, spell checking',
                 children: [
                   SCommSwitchListTile(
                     setting: SCommSettings.sendLinkPreviews,
@@ -116,6 +116,15 @@ class SCommSettingsPage extends StatelessWidget {
                         'in Settings > Emotes stays off.',
                   ),
                   SCommCardsSettings(),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.timestamps,
+                    title: 'Timestamps',
+                    subtitle:
+                        'Times like "in 3 hours" that keep up, and that '
+                        'everyone sees in their own time zone. Insert one from '
+                        'the + menu, or type it like on Discord: '
+                        '<t:1798914600:R>.',
+                  ),
                   SCommEventsSettings(),
                   SCommSpellSettings(),
                 ],

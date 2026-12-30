@@ -74,6 +74,7 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.quotes,
     SCommSettings.gamesPage,
     SCommSettings.cards,
+    SCommSettings.timestamps,
     SCommSettings.events,
     SCommSettings.vimMode,
     SCommSettings.vimMacros,

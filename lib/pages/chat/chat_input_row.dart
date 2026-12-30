@@ -188,6 +188,22 @@ class ChatInputRow extends StatelessWidget {
                             contentPadding: const EdgeInsets.all(0),
                           ),
                         ),
+                        // s-comm: a time for everyone's own time zone.
+                        if (SCommSettings.timestamps.value)
+                          PopupMenuItem(
+                            value: AddPopupMenuActions.time,
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    theme.colorScheme.onPrimaryContainer,
+                                foregroundColor:
+                                    theme.colorScheme.primaryContainer,
+                                child: const Icon(Icons.schedule_outlined),
+                              ),
+                              title: const Text('Insert a time'),
+                              contentPadding: const EdgeInsets.all(0),
+                            ),
+                          ),
                         // s-comm: plan something with the people here.
                         if (sCommEventsOn)
                           PopupMenuItem(

@@ -56,7 +56,7 @@ class SCommComposerPreview extends StatefulWidget {
 
   static final _formatting = RegExp(
     '<(?:strong|em|del|code|pre|h[1-6]|ul|ol|blockquote|table|hr|'
-    'span|div|sup|sub|u)[ >/]',
+    'span|div|sup|sub|u|time)[ >/]',
   );
 
   @override

@@ -488,6 +488,13 @@ Translate is in the right-click menu since the third bug batch.
   valid LaTeX is shown as code. `\( \)` and `\[ \]` work too, as chatbots write them.
   - **Copy LaTeX** is in the message's right-click menu, for the formula under the mouse or
     else all of them, and in the ⋮ menu of a selected message.
+- **Timestamps** (`timestamps.dart`): `<t:1798914600:R>` as on Discord, with its letters
+  (`t T d D f F R`), or "Insert a time" in the composer's + menu. Everyone sees it in their
+  own time zone, and `R` ("in 3 hours") keeps up. Off until it's turned on in Settings →
+  s-comm → Messages.
+  - The message's HTML has `<time datetime>` with the time in UTC inside, which is what other
+    apps show. The plain text keeps what was typed, so it can be edited, and that's what
+    Element's notifications show. Typed in another app, s-comm still draws it.
 - **Preview** (`composer_preview.dart`): above the message field while the message has
   formatting, with what's wrong with a formula. Settings → s-comm → Messages turns it off.
 - **Code** (`languages.dart`, `language_words.dart`): blocks are coloured by the `highlight`

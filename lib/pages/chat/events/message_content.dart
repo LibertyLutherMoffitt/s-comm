@@ -15,6 +15,7 @@ import 'package:fluffychat/s_comm/cards/card_view.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_result_card.dart';
 import 'package:fluffychat/s_comm/events/event_card.dart';
 import 'package:fluffychat/s_comm/formatting/markdown.dart';
+import 'package:fluffychat/s_comm/formatting/timestamps.dart';
 import 'package:fluffychat/s_comm/game_cards/game_card.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/message.dart';
@@ -203,6 +204,8 @@ class MessageContent extends StatelessWidget {
                 ? event.formattedText
                 // s-comm: with its line breaks.
                 : sCommPlainHtml(event.calcUnlocalizedBody(hideReply: true));
+            // s-comm: times that somebody typed in another app.
+            html = SCommTimestamps.mark(html);
             if (event.messageType == MessageTypes.Emote) {
               html = '* $html';
             }

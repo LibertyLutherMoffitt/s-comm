@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/cards/card.dart';
+import 'package:fluffychat/s_comm/formatting/timestamps.dart';
 import 'package:fluffychat/utils/file_description.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/spoiler_extension.dart';
@@ -62,10 +63,13 @@ String sCommReplyThumbnailText(Event event) => event.fileDescription ?? '';
   return (thumbnail: thumbnail, text: sCommPictureLabel(event) ?? '');
 }
 
-/// The chat list's preview of a poll, its question, or of a card, its title.
-/// Null for other events.
+/// The chat list's preview of a poll, its question, of a card, its title, or of a
+/// message with timestamps. Null for other events.
 String? sCommPollPreview(Event event) {
-  if (sCommCardPreview(event) case final card?) return card;
+  if (sCommCardPreview(event) ?? SCommTimestamps.previewOf(event)
+      case final text?) {
+    return text;
+  }
   if (event.type != PollEventContent.startType || event.redacted) return null;
   try {
     final question =
@@ -77,10 +81,13 @@ String? sCommPollPreview(Event event) {
 }
 
 /// A picture message in words, for notifications and the chat list: its
-/// caption, or "Picture" (or "Sticker", "Video"). A card's title too. Null for
-/// other messages.
+/// caption, or "Picture" (or "Sticker", "Video"). A card's title too, and
+/// a message with timestamps. Null for other messages.
 String? sCommPictureLabel(Event event) {
-  if (sCommCardPreview(event) case final card?) return card;
+  if (sCommCardPreview(event) ?? SCommTimestamps.previewOf(event)
+      case final text?) {
+    return text;
+  }
   final hasPicture = switch (event.messageType) {
     MessageTypes.Image || MessageTypes.Sticker => true,
     MessageTypes.Video => true,

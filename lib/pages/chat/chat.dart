@@ -27,6 +27,7 @@ import 'package:fluffychat/s_comm/events/event_sheet.dart';
 import 'package:fluffychat/s_comm/feed/feed_actions.dart';
 import 'package:fluffychat/s_comm/feed_share/feed_share_sheet.dart';
 import 'package:fluffychat/s_comm/formatting/list_enter.dart';
+import 'package:fluffychat/s_comm/formatting/timestamps.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
@@ -1898,6 +1899,9 @@ class ChatController extends State<ChatPageWithRoom>
       case AddPopupMenuActions.game: // s-comm
         StartGameSheet.start(context, room, threadRootEventId: activeThreadId);
         return;
+      case AddPopupMenuActions.time: // s-comm
+        SCommTimestamps.insert(context, sendController);
+        return;
       case AddPopupMenuActions.event: // s-comm
         EventSheet.create(context, room, threadRootEventId: activeThreadId);
         return;
@@ -2150,6 +2154,7 @@ enum AddPopupMenuActions {
   game,
   article,
   event, // s-comm
+  time, // s-comm
   photoCamera,
   videoCamera,
   location,

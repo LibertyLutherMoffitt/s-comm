@@ -85,6 +85,7 @@ void main() {
       ('Go Secure and encryption', 'Go Secure animations'),
       ('Translation', 'Translation server'),
       ('Messages', 'Cards'),
+      ('Messages', 'Timestamps'),
       ('Messages', 'Events and reminders'),
       ('rhysfuller.com', 'Game cards'),
       ('rhysfuller.com', 'Games'),

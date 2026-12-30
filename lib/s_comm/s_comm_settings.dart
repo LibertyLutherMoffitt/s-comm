@@ -122,6 +122,9 @@ abstract class SCommSettings {
   /// Messages that start with `<card>` (lib/s_comm/cards/).
   static const cards = SCommSetting<bool>('$_p.chat.cards', false);
 
+  /// Times in the reader's own time zone (lib/s_comm/formatting/timestamps.dart).
+  static const timestamps = SCommSetting<bool>('$_p.chat.timestamps', false);
+
   /// Events in chats, and reminders (lib/s_comm/events/).
   static const events = SCommSetting<bool>('$_p.events.enabled', false);
 

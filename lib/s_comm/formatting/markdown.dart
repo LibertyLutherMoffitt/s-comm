@@ -4,6 +4,7 @@
 
 import 'dart:convert';
 
+import 'package:fluffychat/s_comm/formatting/timestamps.dart';
 // The SDK's own Markdown isn't exported.
 // ignore: implementation_imports
 import 'package:matrix/src/utils/markdown.dart' as sdk;
@@ -41,18 +42,20 @@ String sCommMarkdown(
   String? Function(String)? getMention,
   bool convertLinebreaks = true,
   bool enableLatex = true,
-}) => sdk
-    .markdown(
-      _prepare(text.replaceAll('<', _lessThan), maths: enableLatex),
-      getEmotePacks: getEmotePacks,
-      getMention: getMention,
-      convertLinebreaks: convertLinebreaks,
-      enableLatex: enableLatex,
-    )
-    .replaceAll('<br /><br/>', '<br/>')
-    .replaceAll(_lessThan, '&lt;')
-    .replaceAll(_blank, '')
-    .replaceAll(_dollar, r'$');
+}) => SCommTimestamps.mark(
+  sdk
+      .markdown(
+        _prepare(text.replaceAll('<', _lessThan), maths: enableLatex),
+        getEmotePacks: getEmotePacks,
+        getMention: getMention,
+        convertLinebreaks: convertLinebreaks,
+        enableLatex: enableLatex,
+      )
+      .replaceAll('<br /><br/>', '<br/>')
+      .replaceAll(_lessThan, '&lt;')
+      .replaceAll(_blank, '')
+      .replaceAll(_dollar, r'$'),
+);
 
 String _prepare(String text, {required bool maths}) {
   final lines = text.split('\n');
