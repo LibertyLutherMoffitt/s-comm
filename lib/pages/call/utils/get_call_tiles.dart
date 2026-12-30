@@ -43,7 +43,10 @@ extension GetCallTiles on lk.Room {
         continue;
       }
       final user = room.unsafeGetUserFromMemoryOrFallback(UserId(matrixId));
-      final audio = participant?.audioTrackPublications.firstOrNull;
+      // s-comm: the microphone, not the sound of a screen share.
+      final audio = participant?.audioTrackPublications.firstWhereOrNull(
+        (pub) => pub.source != lk.TrackSource.screenShareAudio,
+      );
       if (participant == null ||
           !participant.videoTrackPublications.any(
             (pub) => !pub.isScreenShare,

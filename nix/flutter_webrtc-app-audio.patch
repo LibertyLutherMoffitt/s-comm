@@ -1,0 +1,732 @@
+s-comm: the sound of one app, for screen sharing with sound on Linux.
+
+Adds two method calls to flutter_webrtc's channel, which
+lib/s_comm/screen_share_sound.dart uses:
+- sCommAudioApps: the apps with a playback stream now, other than s-comm.
+- sCommAppAudio {app}: a local stream with one audio track that carries only
+  that app's sound (linux/s_comm_app_audio.cc), stopped when the track or
+  stream is disposed.
+Only that app is recorded, through libpulse (PipeWire too), so a call's own
+sound isn't sent back to the others. Without this patch the calls are
+missing, and s-comm shares the screen without sound.
+
+--- a/linux/CMakeLists.txt
++++ b/linux/CMakeLists.txt
+@@ -30,6 +30,7 @@
+   "../common/cpp/src/flutter_common.cc"
+   "loopback_capturer_factory.cc"
+   "pulse_loopback_capturer.cc"
++  "s_comm_app_audio.cc"
+   "flutter_webrtc_plugin.cc"
+   "flutter/core_implementations.cc"
+   "flutter/standard_codec.cc"
+--- a/common/cpp/src/flutter_webrtc.cc
++++ b/common/cpp/src/flutter_webrtc.cc
+@@ -3,6 +3,13 @@
+ 
+ #include "flutter_webrtc/flutter_web_r_t_c_plugin.h"
+ 
++#if defined(__linux__) && defined(HAVE_LIBPULSE)
++#include <map>
++#include <memory>
++
++#include "s_comm_app_audio.h"
++#endif
++
+ namespace flutter_webrtc_plugin {
+ 
+ static EventChannelProxy* eventChannelProxy = nullptr;
+@@ -24,6 +31,101 @@
+ void FlutterWebRTC::HandleMethodCall(
+     const MethodCallProxy& method_call,
+     std::unique_ptr<MethodResultProxy> result) {
++#if defined(__linux__) && defined(HAVE_LIBPULSE)
++  // s-comm: the sound of one app, for screen sharing with sound
++  // (linux/s_comm_app_audio.h).
++  {
++    // By the ID of the track they feed. Never destroyed, so that a share
++    // still running when s-comm quits isn't torn down after libwebrtc.
++    static auto& s_comm_app_audio =
++        *new std::map<std::string, std::unique_ptr<SCommAppAudioCapture>>();
++    const std::string& name = method_call.method_name();
++    if (name == "sCommAudioApps") {
++      EncodableList apps;
++      for (const auto& app : SCommListAudioApps()) {
++        EncodableMap entry;
++        entry[EncodableValue("id")] = EncodableValue(app.id);
++        entry[EncodableValue("name")] = EncodableValue(app.name);
++        entry[EncodableValue("icon")] = EncodableValue(app.icon);
++        apps.push_back(EncodableValue(entry));
++      }
++      result->Success(EncodableValue(apps));
++      return;
++    }
++    if (name == "sCommAppAudio") {
++      if (!method_call.arguments()) {
++        result->Error("Bad Arguments", "Null arguments received");
++        return;
++      }
++      const EncodableMap params =
++          GetValue<EncodableMap>(*method_call.arguments());
++      const std::string app = findString(params, "app");
++      if (app.empty()) {
++        result->Error("Bad Arguments", "No app");
++        return;
++      }
++      // What an app plays is no microphone: leave it as it is.
++      RTCAudioOptions options;
++      options.echo_cancellation = false;
++      options.auto_gain_control = false;
++      options.noise_suppression = false;
++      const std::string label = "s_comm_app_audio_" + GenerateUUID();
++      scoped_refptr<RTCAudioSource> source = factory_->CreateAudioSource(
++          label.c_str(), RTCAudioSource::SourceType::kCustom, options);
++      std::unique_ptr<SCommAppAudioCapture> capture =
++          SCommAppAudioCapture::Start(app, source);
++      if (!capture) {
++        result->Error("SCommAppAudioFailed",
++                      "The sound server could not be reached");
++        return;
++      }
++      const std::string stream_id = GenerateUUID();
++      scoped_refptr<RTCMediaStream> stream =
++          factory_->CreateStream(stream_id.c_str());
++      const std::string track_id = GenerateUUID();
++      scoped_refptr<RTCAudioTrack> track =
++          factory_->CreateAudioTrack(source, track_id.c_str());
++      stream->AddTrack(track);
++      local_tracks_[track_id] = track;
++      local_streams_[stream_id] = stream;
++      s_comm_app_audio[track_id] = std::move(capture);
++
++      EncodableMap info;
++      info[EncodableValue("id")] = EncodableValue(track_id);
++      info[EncodableValue("label")] = EncodableValue(track_id);
++      info[EncodableValue("kind")] =
++          EncodableValue(track->kind().std_string());
++      info[EncodableValue("enabled")] = EncodableValue(track->enabled());
++      EncodableList audio_tracks;
++      audio_tracks.push_back(EncodableValue(info));
++      EncodableMap response;
++      response[EncodableValue("streamId")] = EncodableValue(stream_id);
++      response[EncodableValue("audioTracks")] = EncodableValue(audio_tracks);
++      response[EncodableValue("videoTracks")] =
++          EncodableValue(EncodableList());
++      result->Success(EncodableValue(response));
++      return;
++    }
++    // Stop recording once the track or its stream goes; the usual handling
++    // below then removes them.
++    if ((name == "trackDispose" || name == "streamDispose") &&
++        !s_comm_app_audio.empty() && method_call.arguments()) {
++      const EncodableMap params =
++          GetValue<EncodableMap>(*method_call.arguments());
++      if (name == "trackDispose") {
++        s_comm_app_audio.erase(findString(params, "trackId"));
++      } else {
++        scoped_refptr<RTCMediaStream> stream =
++            MediaStreamForId(findString(params, "streamId"));
++        if (stream) {
++          for (auto track : stream->audio_tracks().std_vector()) {
++            s_comm_app_audio.erase(track->id().std_string());
++          }
++        }
++      }
++    }
++  }
++#endif
+   if (method_call.method_name().compare("initialize") == 0) {
+     const EncodableMap params =
+         GetValue<EncodableMap>(*method_call.arguments());
+--- a/linux/s_comm_app_audio.h
++++ b/linux/s_comm_app_audio.h
+@@ -0,0 +1,107 @@
++// s-comm: the sound of one app, for screen sharing with sound on Linux.
++//
++// Records only what one app plays, not everything the speakers play, so the
++// call's own sound (the others' voices) isn't sent back to them. Works
++// through libpulse, which PipeWire also speaks: each of the app's playback
++// streams (sink inputs) is recorded on its own from its sink's monitor, and
++// the streams are mixed into one track. Streams the app opens later are
++// picked up as they come.
++//
++// Built only with libpulse (HAVE_LIBPULSE, see CMakeLists.txt).
++
++#ifndef S_COMM_APP_AUDIO_H_
++#define S_COMM_APP_AUDIO_H_
++
++#if defined(__linux__) && defined(HAVE_LIBPULSE)
++
++#include <atomic>
++#include <cstdint>
++#include <deque>
++#include <map>
++#include <memory>
++#include <mutex>
++#include <string>
++#include <thread>
++#include <vector>
++
++#include "rtc_audio_source.h"
++
++struct pa_context;
++struct pa_sink_input_info;
++struct pa_stream;
++struct pa_threaded_mainloop;
++
++namespace flutter_webrtc_plugin {
++
++using namespace libwebrtc;
++
++struct SCommAudioApp {
++  // What a capture is asked for: the program's file name, or the app's name
++  // when the stream doesn't say.
++  std::string id;
++  std::string name;
++  std::string icon;
++};
++
++// The apps that have a playback stream now, other than s-comm itself.
++// Empty when none, or when the sound server can't be reached in time.
++std::vector<SCommAudioApp> SCommListAudioApps();
++
++class SCommAppAudioCapture {
++ public:
++  // Starts recording the app with this id into `source`. nullptr when the
++  // sound server can't be reached.
++  static std::unique_ptr<SCommAppAudioCapture> Start(
++      const std::string& app_id,
++      scoped_refptr<RTCAudioSource> source);
++  ~SCommAppAudioCapture();
++
++  SCommAppAudioCapture(const SCommAppAudioCapture&) = delete;
++  SCommAppAudioCapture& operator=(const SCommAppAudioCapture&) = delete;
++
++ private:
++  struct Input {
++    SCommAppAudioCapture* owner = nullptr;
++    uint32_t index = 0;
++    uint32_t sink = 0;
++    pa_stream* stream = nullptr;
++    std::deque<int16_t> samples;  // Guarded by mutex_.
++    bool primed = false;           // Guarded by mutex_.
++  };
++
++  SCommAppAudioCapture(const std::string& app_id,
++                       scoped_refptr<RTCAudioSource> source);
++
++  // On the sound server's thread.
++  void Consider(const pa_sink_input_info* info);
++  void Attach(uint32_t index, uint32_t sink, const std::string& monitor);
++  void Detach(uint32_t index);
++  void ReadInput(Input* input);
++  static void OnSubscription(pa_context* context, int type, uint32_t index,
++                             void* data);
++  static void OnSinkInput(pa_context* context, const pa_sink_input_info* info,
++                          int eol, void* data);
++  static void OnRead(pa_stream* stream, size_t bytes, void* data);
++
++  // Sends one 10 ms frame every 10 ms, mixed from what the inputs recorded.
++  void Clock();
++
++  const std::string app_id_;
++  scoped_refptr<RTCAudioSource> source_;
++  pa_threaded_mainloop* loop_ = nullptr;
++  pa_context* context_ = nullptr;
++  // Created and removed on the sound server's thread; their samples are
++  // also read by the clock, under mutex_.
++  std::map<uint32_t, std::unique_ptr<Input>> inputs_;
++  std::mutex mutex_;
++  std::atomic<bool> running_{false};
++  // Set on the sound server's thread's lock once stopping, so that no
++  // stream is added after that.
++  bool stopping_ = false;
++  std::thread clock_;
++};
++
++}  // namespace flutter_webrtc_plugin
++
++#endif  // __linux__ && HAVE_LIBPULSE
++#endif  // S_COMM_APP_AUDIO_H_
+--- a/linux/s_comm_app_audio.cc
++++ b/linux/s_comm_app_audio.cc
+@@ -0,0 +1,479 @@
++// s-comm: the sound of one app, for screen sharing with sound on Linux.
++// See s_comm_app_audio.h.
++
++#if defined(__linux__) && defined(HAVE_LIBPULSE)
++
++#include "s_comm_app_audio.h"
++
++#include <pulse/context.h>
++#include <pulse/introspect.h>
++#include <pulse/proplist.h>
++#include <pulse/stream.h>
++#include <pulse/subscribe.h>
++#include <pulse/thread-mainloop.h>
++#include <unistd.h>
++
++#include <algorithm>
++#include <chrono>
++#include <cstdlib>
++#include <cstring>
++#include <iostream>
++
++namespace flutter_webrtc_plugin {
++
++namespace {
++
++constexpr int kSampleRate = 48000;
++constexpr size_t kChannels = 2;
++constexpr size_t kFramesPer10ms = kSampleRate / 100;
++constexpr size_t kSamplesPer10ms = kFramesPer10ms * kChannels;
++// An input starts to be heard once 20 ms are recorded, so that small
++// differences in timing don't cut it up.
++constexpr size_t kPrimeSamples = 2 * kSamplesPer10ms;
++// Anything older than 200 ms is dropped.
++constexpr size_t kMaxSamples = 20 * kSamplesPer10ms;
++
++constexpr auto kConnectTimeout = std::chrono::seconds(3);
++
++std::string Property(const pa_proplist* properties, const char* key) {
++  const char* value = properties ? pa_proplist_gets(properties, key) : nullptr;
++  return value ? value : "";
++}
++
++bool IsOwnStream(const pa_sink_input_info* info) {
++  const std::string pid =
++      Property(info->proplist, PA_PROP_APPLICATION_PROCESS_ID);
++  return !pid.empty() && std::atol(pid.c_str()) == (long)getpid();
++}
++
++// What an app is recognised by: its program, or its name.
++std::string AppId(const pa_sink_input_info* info) {
++  std::string id =
++      Property(info->proplist, PA_PROP_APPLICATION_PROCESS_BINARY);
++  if (id.empty()) {
++    id = Property(info->proplist, PA_PROP_APPLICATION_NAME);
++  }
++  return id;
++}
++
++// A threaded main loop with a context connected to the sound server, or
++// nothing if that doesn't happen in time.
++bool Connect(const char* name,
++             pa_threaded_mainloop** loop_out,
++             pa_context** context_out) {
++  pa_threaded_mainloop* loop = pa_threaded_mainloop_new();
++  if (!loop) {
++    return false;
++  }
++  pa_context* context =
++      pa_context_new(pa_threaded_mainloop_get_api(loop), name);
++  if (!context) {
++    pa_threaded_mainloop_free(loop);
++    return false;
++  }
++  if (pa_context_connect(context, nullptr, PA_CONTEXT_NOFLAGS, nullptr) < 0 ||
++      pa_threaded_mainloop_start(loop) < 0) {
++    pa_context_unref(context);
++    pa_threaded_mainloop_free(loop);
++    return false;
++  }
++  const auto deadline = std::chrono::steady_clock::now() + kConnectTimeout;
++  pa_threaded_mainloop_lock(loop);
++  bool ready = false;
++  while (true) {
++    const pa_context_state_t state = pa_context_get_state(context);
++    if (state == PA_CONTEXT_READY) {
++      ready = true;
++      break;
++    }
++    if (state == PA_CONTEXT_FAILED || state == PA_CONTEXT_TERMINATED ||
++        std::chrono::steady_clock::now() >= deadline) {
++      break;
++    }
++    pa_threaded_mainloop_unlock(loop);
++    std::this_thread::sleep_for(std::chrono::milliseconds(5));
++    pa_threaded_mainloop_lock(loop);
++  }
++  if (!ready) {
++    pa_context_disconnect(context);
++    pa_context_unref(context);
++    pa_threaded_mainloop_unlock(loop);
++    pa_threaded_mainloop_stop(loop);
++    pa_threaded_mainloop_free(loop);
++    return false;
++  }
++  pa_threaded_mainloop_unlock(loop);
++  *loop_out = loop;
++  *context_out = context;
++  return true;
++}
++
++void Disconnect(pa_threaded_mainloop* loop, pa_context* context) {
++  pa_threaded_mainloop_lock(loop);
++  pa_context_set_subscribe_callback(context, nullptr, nullptr);
++  pa_context_disconnect(context);
++  pa_context_unref(context);
++  pa_threaded_mainloop_unlock(loop);
++  pa_threaded_mainloop_stop(loop);
++  pa_threaded_mainloop_free(loop);
++}
++
++struct AppList {
++  std::vector<SCommAudioApp> apps;
++  bool done = false;
++};
++
++struct SinkRequest {
++  SCommAppAudioCapture* capture;
++  uint32_t index;
++  uint32_t sink;
++};
++
++}  // namespace
++
++std::vector<SCommAudioApp> SCommListAudioApps() {
++  pa_threaded_mainloop* loop = nullptr;
++  pa_context* context = nullptr;
++  if (!Connect("s-comm", &loop, &context)) {
++    return {};
++  }
++  AppList list;
++  pa_threaded_mainloop_lock(loop);
++  pa_operation* operation = pa_context_get_sink_input_info_list(
++      context,
++      [](pa_context*, const pa_sink_input_info* info, int eol, void* data) {
++        auto* list = static_cast<AppList*>(data);
++        if (eol != 0 || !info) {
++          list->done = true;
++          return;
++        }
++        if (IsOwnStream(info)) {
++          return;
++        }
++        const std::string id = AppId(info);
++        if (id.empty()) {
++          return;
++        }
++        for (const auto& app : list->apps) {
++          if (app.id == id) {
++            return;
++          }
++        }
++        SCommAudioApp app;
++        app.id = id;
++        app.name = Property(info->proplist, PA_PROP_APPLICATION_NAME);
++        if (app.name.empty()) {
++          app.name = id;
++        }
++        app.icon = Property(info->proplist, PA_PROP_APPLICATION_ICON_NAME);
++        list->apps.push_back(app);
++      },
++      &list);
++  if (operation) {
++    pa_operation_unref(operation);
++    const auto deadline = std::chrono::steady_clock::now() + kConnectTimeout;
++    while (!list.done && std::chrono::steady_clock::now() < deadline) {
++      pa_threaded_mainloop_unlock(loop);
++      std::this_thread::sleep_for(std::chrono::milliseconds(5));
++      pa_threaded_mainloop_lock(loop);
++    }
++  }
++  const bool done = list.done;
++  pa_threaded_mainloop_unlock(loop);
++  // Stopping the loop ends any callback still to come before `list` goes.
++  Disconnect(loop, context);
++  if (!done) {
++    return {};
++  }
++  return list.apps;
++}
++
++std::unique_ptr<SCommAppAudioCapture> SCommAppAudioCapture::Start(
++    const std::string& app_id,
++    scoped_refptr<RTCAudioSource> source) {
++  std::unique_ptr<SCommAppAudioCapture> capture(
++      new SCommAppAudioCapture(app_id, source));
++  if (!Connect("s-comm", &capture->loop_, &capture->context_)) {
++    return nullptr;
++  }
++  pa_threaded_mainloop_lock(capture->loop_);
++  pa_context_set_subscribe_callback(
++      capture->context_,
++      [](pa_context* context, pa_subscription_event_type_t type,
++         uint32_t index, void* data) {
++        OnSubscription(context, (int)type, index, data);
++      },
++      capture.get());
++  pa_operation* operation = pa_context_subscribe(
++      capture->context_, PA_SUBSCRIPTION_MASK_SINK_INPUT, nullptr, nullptr);
++  if (operation) {
++    pa_operation_unref(operation);
++  }
++  operation = pa_context_get_sink_input_info_list(
++      capture->context_, OnSinkInput, capture.get());
++  if (operation) {
++    pa_operation_unref(operation);
++  }
++  pa_threaded_mainloop_unlock(capture->loop_);
++  capture->running_ = true;
++  capture->clock_ = std::thread(&SCommAppAudioCapture::Clock, capture.get());
++  return capture;
++}
++
++SCommAppAudioCapture::SCommAppAudioCapture(
++    const std::string& app_id,
++    scoped_refptr<RTCAudioSource> source)
++    : app_id_(app_id), source_(source) {}
++
++SCommAppAudioCapture::~SCommAppAudioCapture() {
++  running_ = false;
++  if (clock_.joinable()) {
++    clock_.join();
++  }
++  if (!loop_) {
++    return;
++  }
++  pa_threaded_mainloop_lock(loop_);
++  stopping_ = true;
++  for (auto& entry : inputs_) {
++    pa_stream* stream = entry.second->stream;
++    pa_stream_set_read_callback(stream, nullptr, nullptr);
++    pa_stream_disconnect(stream);
++    pa_stream_unref(stream);
++  }
++  {
++    std::lock_guard<std::mutex> lock(mutex_);
++    inputs_.clear();
++  }
++  pa_threaded_mainloop_unlock(loop_);
++  Disconnect(loop_, context_);
++  source_ = nullptr;
++}
++
++void SCommAppAudioCapture::OnSubscription(pa_context* context,
++                                          int type,
++                                          uint32_t index,
++                                          void* data) {
++  auto* self = static_cast<SCommAppAudioCapture*>(data);
++  if ((type & PA_SUBSCRIPTION_EVENT_FACILITY_MASK) !=
++      PA_SUBSCRIPTION_EVENT_SINK_INPUT) {
++    return;
++  }
++  if ((type & PA_SUBSCRIPTION_EVENT_TYPE_MASK) ==
++      PA_SUBSCRIPTION_EVENT_REMOVE) {
++    self->Detach(index);
++    return;
++  }
++  // A new stream, or one that changed (another sink, another name).
++  pa_operation* operation =
++      pa_context_get_sink_input_info(context, index, OnSinkInput, self);
++  if (operation) {
++    pa_operation_unref(operation);
++  }
++}
++
++void SCommAppAudioCapture::OnSinkInput(pa_context*,
++                                       const pa_sink_input_info* info,
++                                       int eol,
++                                       void* data) {
++  if (eol != 0 || !info) {
++    return;
++  }
++  static_cast<SCommAppAudioCapture*>(data)->Consider(info);
++}
++
++void SCommAppAudioCapture::Consider(const pa_sink_input_info* info) {
++  if (stopping_) {
++    return;
++  }
++  const bool wanted = !IsOwnStream(info) && AppId(info) == app_id_;
++  auto it = inputs_.find(info->index);
++  if (it != inputs_.end()) {
++    if (wanted && it->second->sink == info->sink) {
++      return;
++    }
++    Detach(info->index);
++  }
++  if (!wanted) {
++    return;
++  }
++  // Recorded from the monitor of the sink it plays on.
++  auto* request = new SinkRequest{this, info->index, info->sink};
++  pa_operation* operation = pa_context_get_sink_info_by_index(
++      context_, info->sink,
++      [](pa_context*, const pa_sink_info* sink, int eol, void* data) {
++        auto* request = static_cast<SinkRequest*>(data);
++        if (eol != 0) {
++          delete request;
++          return;
++        }
++        if (sink && sink->monitor_source_name) {
++          request->capture->Attach(request->index, request->sink,
++                                   sink->monitor_source_name);
++        }
++      },
++      request);
++  if (operation) {
++    pa_operation_unref(operation);
++  } else {
++    delete request;
++  }
++}
++
++void SCommAppAudioCapture::Attach(uint32_t index,
++                                  uint32_t sink,
++                                  const std::string& monitor) {
++  if (stopping_ || inputs_.count(index)) {
++    return;
++  }
++  const pa_sample_spec spec = {PA_SAMPLE_S16LE, kSampleRate,
++                               static_cast<uint8_t>(kChannels)};
++  pa_stream* stream =
++      pa_stream_new(context_, "Screen share sound", &spec, nullptr);
++  if (!stream) {
++    return;
++  }
++  if (pa_stream_set_monitor_stream(stream, index) < 0) {
++    pa_stream_unref(stream);
++    return;
++  }
++  auto input = std::make_unique<Input>();
++  input->owner = this;
++  input->index = index;
++  input->sink = sink;
++  input->stream = stream;
++  pa_stream_set_read_callback(stream, OnRead, input.get());
++  pa_buffer_attr attr;
++  attr.maxlength = static_cast<uint32_t>(-1);
++  attr.tlength = static_cast<uint32_t>(-1);
++  attr.prebuf = static_cast<uint32_t>(-1);
++  attr.minreq = static_cast<uint32_t>(-1);
++  attr.fragsize = static_cast<uint32_t>(kSamplesPer10ms * sizeof(int16_t));
++  if (pa_stream_connect_record(
++          stream, monitor.c_str(), &attr,
++          static_cast<pa_stream_flags_t>(PA_STREAM_ADJUST_LATENCY |
++                                         PA_STREAM_DONT_MOVE)) < 0) {
++    pa_stream_set_read_callback(stream, nullptr, nullptr);
++    pa_stream_unref(stream);
++    return;
++  }
++  std::lock_guard<std::mutex> lock(mutex_);
++  inputs_[index] = std::move(input);
++}
++
++void SCommAppAudioCapture::Detach(uint32_t index) {
++  auto it = inputs_.find(index);
++  if (it == inputs_.end()) {
++    return;
++  }
++  pa_stream* stream = it->second->stream;
++  pa_stream_set_read_callback(stream, nullptr, nullptr);
++  pa_stream_disconnect(stream);
++  pa_stream_unref(stream);
++  std::lock_guard<std::mutex> lock(mutex_);
++  inputs_.erase(it);
++}
++
++void SCommAppAudioCapture::OnRead(pa_stream*, size_t, void* data) {
++  auto* input = static_cast<Input*>(data);
++  input->owner->ReadInput(input);
++}
++
++void SCommAppAudioCapture::ReadInput(Input* input) {
++  while (pa_stream_readable_size(input->stream) > 0) {
++    const void* data = nullptr;
++    size_t bytes = 0;
++    if (pa_stream_peek(input->stream, &data, &bytes) < 0) {
++      return;
++    }
++    if (bytes == 0) {
++      return;
++    }
++    const size_t count = bytes / sizeof(int16_t);
++    {
++      std::lock_guard<std::mutex> lock(mutex_);
++      auto& samples = input->samples;
++      if (data) {
++        const auto* values = static_cast<const int16_t*>(data);
++        samples.insert(samples.end(), values, values + count);
++      } else {
++        // A hole in the recording.
++        samples.insert(samples.end(), count, 0);
++      }
++      if (samples.size() > kMaxSamples) {
++        samples.erase(samples.begin(),
++                      samples.begin() + (samples.size() - kMaxSamples));
++      }
++    }
++    pa_stream_drop(input->stream);
++  }
++}
++
++void SCommAppAudioCapture::Clock() {
++  std::vector<int32_t> mix(kSamplesPer10ms);
++  std::vector<int16_t> frame(kSamplesPer10ms);
++  auto next = std::chrono::steady_clock::now();
++  // S_COMM_APP_AUDIO_DEBUG=1 prints, each second, how many of the app's
++  // streams are recorded and the loudest sample.
++  const bool debug = std::getenv("S_COMM_APP_AUDIO_DEBUG") != nullptr;
++  int debug_frames = 0;
++  int32_t debug_peak = 0;
++  size_t debug_inputs = 0;
++  while (running_) {
++    next += std::chrono::milliseconds(10);
++    std::this_thread::sleep_until(next);
++    const auto now = std::chrono::steady_clock::now();
++    if (now - next > std::chrono::milliseconds(100)) {
++      next = now;  // Fell far behind: start counting again.
++    }
++    std::fill(mix.begin(), mix.end(), 0);
++    {
++      std::lock_guard<std::mutex> lock(mutex_);
++      for (auto& entry : inputs_) {
++        Input& input = *entry.second;
++        auto& samples = input.samples;
++        if (!input.primed && samples.size() >= kPrimeSamples) {
++          input.primed = true;
++        }
++        if (!input.primed) {
++          continue;
++        }
++        const size_t take = std::min(samples.size(), kSamplesPer10ms);
++        for (size_t i = 0; i < take; i++) {
++          mix[i] += samples[i];
++        }
++        samples.erase(samples.begin(), samples.begin() + take);
++        if (take < kSamplesPer10ms) {
++          input.primed = false;  // Ran dry: wait for 20 ms again.
++        }
++      }
++    }
++    for (size_t i = 0; i < kSamplesPer10ms; i++) {
++      frame[i] = static_cast<int16_t>(
++          std::max<int32_t>(INT16_MIN, std::min<int32_t>(INT16_MAX, mix[i])));
++    }
++    if (debug) {
++      for (size_t i = 0; i < kSamplesPer10ms; i++) {
++        debug_peak = std::max<int32_t>(debug_peak, std::abs(mix[i]));
++      }
++      {
++        std::lock_guard<std::mutex> lock(mutex_);
++        debug_inputs = inputs_.size();
++      }
++      if (++debug_frames == 100) {
++        std::cerr << "[s-comm app sound] " << app_id_ << ": " << debug_inputs
++                  << " stream(s), peak " << debug_peak << "\n";
++        debug_frames = 0;
++        debug_peak = 0;
++      }
++    }
++    if (source_) {
++      source_->CaptureFrame(frame.data(), 16, kSampleRate, kChannels,
++                            kFramesPer10ms);
++    }
++  }
++}
++
++}  // namespace flutter_webrtc_plugin
++
++#endif  // __linux__ && HAVE_LIBPULSE

@@ -101,29 +101,38 @@ Future<void> showCallVolumeDialog(
     return StatefulBuilder(
       builder: (context, setState) => AlertDialog(
         title: Text('Volume for ${user.calcDisplayname()}'),
-        content: Row(
-          children: [
-            const Icon(Icons.volume_down_outlined),
-            Expanded(
-              child: Slider(
-                value: volume.clamp(0.0, SCommCallVolume.max),
-                max: SCommCallVolume.max,
-                divisions: (SCommCallVolume.max * 20).round(),
-                label: '${(volume * 100).round()} %',
-                onChanged: (v) {
-                  setState(() => volume = v);
-                  SCommCallVolume.set(user.id, v, audio);
-                },
+        // A fixed size: in a dialog, the slider would otherwise take all of
+        // the window's height on desktop.
+        content: SizedBox(
+          width: 400,
+          height: 48,
+          child: Row(
+            spacing: 8,
+            children: [
+              const Icon(Icons.volume_down_outlined),
+              Expanded(
+                child: Slider(
+                  value: volume.clamp(0.0, SCommCallVolume.max),
+                  max: SCommCallVolume.max,
+                  label: '${(volume * 100).round()} %',
+                  onChanged: (v) {
+                    // Steps of 5 %, without a tick mark for each.
+                    v = (v * 20).round() / 20;
+                    setState(() => volume = v);
+                    SCommCallVolume.set(user.id, v, audio);
+                  },
+                ),
               ),
-            ),
-            SizedBox(
-              width: 56,
-              child: Text(
-                '${(volume * 100).round()} %',
-                textAlign: TextAlign.end,
+              const Icon(Icons.volume_up_outlined),
+              SizedBox(
+                width: 56,
+                child: Text(
+                  '${(volume * 100).round()} %',
+                  textAlign: TextAlign.end,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -131,7 +140,7 @@ Future<void> showCallVolumeDialog(
               setState(() => volume = 1.0);
               SCommCallVolume.set(user.id, 1.0, audio);
             },
-            child: const Text('100 %'),
+            child: const Text('Reset to 100 %'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),

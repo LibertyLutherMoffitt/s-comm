@@ -16,6 +16,7 @@ import 'package:fluffychat/pages/call/utils/get_call_tiles.dart';
 import 'package:fluffychat/s_comm/call_error.dart';
 import 'package:fluffychat/s_comm/call_extras.dart';
 import 'package:fluffychat/s_comm/message_bar.dart';
+import 'package:fluffychat/s_comm/screen_share_sound.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -472,8 +473,11 @@ class CallPage extends StatelessWidget {
                         style: userIsScreensharing
                             ? iconButtonStyleActive
                             : iconButtonStyle,
-                        onPressed: () => localParticipant.setScreenShareEnabled(
-                          !userIsScreensharing,
+                        // s-comm: on Linux, asks whose sound to share too.
+                        onPressed: () => SCommScreenShareSound.toggle(
+                          context,
+                          localParticipant,
+                          userIsScreensharing,
                         ),
                         icon: Icon(
                           userIsScreensharing

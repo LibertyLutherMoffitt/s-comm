@@ -1,6 +1,6 @@
---- a/common/cpp/src/flutter_screen_capture.cc	2026-12-17 19:32:24.585705150 -0500
-+++ b/common/cpp/src/flutter_screen_capture.cc	2026-12-17 19:32:24.598631148 -0500
-@@ -4,7 +4,10 @@
+--- a/common/cpp/src/flutter_screen_capture.cc
++++ b/common/cpp/src/flutter_screen_capture.cc
+@@ -4,7 +4,21 @@
  #include "task_runner.h"
  
  #include <chrono>
@@ -8,14 +8,145 @@
 +#include <cstring>
  #include <stdexcept>
 +#include <string>
++
++#ifdef __linux__
++#include <elf.h>
++#include <fcntl.h>
++#include <link.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <unistd.h>
++
++#include <cstdint>
++#endif
  
  #ifdef _WIN32
  #ifndef NOMINMAX
-@@ -17,6 +20,50 @@
+@@ -17,6 +31,185 @@
  
  namespace {
  
 +#ifdef __linux__
++bool RunningUnderWayland() {
++  const char* session = std::getenv("XDG_SESSION_TYPE");
++  const char* wayland = std::getenv("WAYLAND_DISPLAY");
++  return session && std::strncmp(session, "wayland", 7) == 0 && wayland &&
++         *wayland;
++}
++
++// The address of a symbol of libwebrtc.so that it does not export, from its
++// symbol table. nullptr if it can't be found.
++void* LookUpWebRtcSymbol(const char* wanted, unsigned char type) {
++  struct Library {
++    std::string path;
++    ElfW(Addr) base = 0;
++  } library;
++  dl_iterate_phdr(
++      [](dl_phdr_info* info, size_t, void* data) {
++        auto* found = static_cast<Library*>(data);
++        const char* name = info->dlpi_name;
++        const char* slash = name ? std::strrchr(name, '/') : nullptr;
++        if (slash && std::strcmp(slash, "/libwebrtc.so") == 0) {
++          found->path = name;
++          found->base = info->dlpi_addr;
++          return 1;
++        }
++        return 0;
++      },
++      &library);
++  if (library.path.empty()) {
++    return nullptr;
++  }
++  int fd = open(library.path.c_str(), O_RDONLY | O_CLOEXEC);
++  if (fd < 0) {
++    return nullptr;
++  }
++  struct stat st;
++  if (fstat(fd, &st) != 0 || st.st_size < (off_t)sizeof(ElfW(Ehdr))) {
++    close(fd);
++    return nullptr;
++  }
++  const size_t size = (size_t)st.st_size;
++  void* map = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
++  close(fd);
++  if (map == MAP_FAILED) {
++    return nullptr;
++  }
++  const auto* bytes = static_cast<const uint8_t*>(map);
++  const auto* ehdr = reinterpret_cast<const ElfW(Ehdr)*>(bytes);
++  const size_t wanted_size = std::strlen(wanted) + 1;
++  void* result = nullptr;
++  if (std::memcmp(ehdr->e_ident, ELFMAG, SELFMAG) == 0 &&
++      ehdr->e_shentsize == sizeof(ElfW(Shdr)) && ehdr->e_shoff < size &&
++      ehdr->e_shnum <= (size - ehdr->e_shoff) / sizeof(ElfW(Shdr))) {
++    const auto* sections =
++        reinterpret_cast<const ElfW(Shdr)*>(bytes + ehdr->e_shoff);
++    for (int i = 0; i < ehdr->e_shnum && !result; i++) {
++      const ElfW(Shdr)& symtab = sections[i];
++      if (symtab.sh_type != SHT_SYMTAB || symtab.sh_link >= ehdr->e_shnum ||
++          symtab.sh_entsize != sizeof(ElfW(Sym)) || symtab.sh_offset > size ||
++          symtab.sh_size > size - symtab.sh_offset) {
++        continue;
++      }
++      const ElfW(Shdr)& strtab = sections[symtab.sh_link];
++      if (strtab.sh_offset > size || strtab.sh_size > size - strtab.sh_offset) {
++        continue;
++      }
++      const auto* symbols =
++          reinterpret_cast<const ElfW(Sym)*>(bytes + symtab.sh_offset);
++      const char* names =
++          reinterpret_cast<const char*>(bytes + strtab.sh_offset);
++      const size_t count = symtab.sh_size / sizeof(ElfW(Sym));
++      for (size_t j = 0; j < count; j++) {
++        const ElfW(Sym)& symbol = symbols[j];
++        if (ELF64_ST_TYPE(symbol.st_info) != type || symbol.st_value == 0 ||
++            symbol.st_name >= strtab.sh_size ||
++            wanted_size > strtab.sh_size - symbol.st_name) {
++          continue;
++        }
++        if (std::memcmp(names + symbol.st_name, wanted, wanted_size) == 0) {
++          result = reinterpret_cast<void*>(library.base + symbol.st_value);
++          break;
++        }
++      }
++    }
++  }
++  munmap(map, size);
++  return result;
++}
++
++// libwebrtc decides whether it can capture the screen through PipeWire
++// (webrtc::BaseCapturerPipeWire::IsSupported()) the first time it creates a
++// screen capturer, keeps the answer in a static, and from then on picks
++// PipeWire for screens by that answer alone.
++struct PipeWireCheck {
++  // Whether PipeWire capture works: 1 yes, 0 no, -1 unknown.
++  int supported = -1;
++  // libwebrtc's kept answer, once it is settled.
++  bool* cached = nullptr;
++};
++
++const PipeWireCheck& CheckPipeWire() {
++  static const PipeWireCheck check = [] {
++    PipeWireCheck result;
++    auto is_supported = reinterpret_cast<bool (*)()>(LookUpWebRtcSymbol(
++        "_ZN6webrtc20BaseCapturerPipeWire11IsSupportedEv", STT_FUNC));
++    if (!is_supported) {
++      return result;
++    }
++    // Settled here, with the real environment.
++    result.supported = is_supported() ? 1 : 0;
++    result.cached = static_cast<bool*>(LookUpWebRtcSymbol(
++        "_ZZN6webrtc20BaseCapturerPipeWire11IsSupportedEvE9supported",
++        STT_OBJECT));
++    if (result.cached && *result.cached != (result.supported == 1)) {
++      result.cached = nullptr;  // Not the static it should be.
++    }
++    return result;
++  }();
++  return check;
++}
++
 +// libwebrtc's screen media list starts a capturer as soon as it is created,
 +// to enumerate sources. Under Wayland that capturer is the PipeWire one, so
 +// creating the list opens an xdg-desktop-portal ScreenCast session and the
@@ -29,6 +160,11 @@
 +// while the screen list is created, report "x11" and let it enumerate through
 +// Xwayland. Only done when an X display is there to enumerate, since
 +// libwebrtc does not survive an X11 capturer that fails to start.
++//
++// With libwebrtc's PipeWire answer kept (see CheckPipeWire), XDG_SESSION_TYPE
++// alone no longer steers it: while the list is created, the kept answer is
++// also set to no, and back to yes after. Without the symbols to do that,
++// nothing is faked: the user then picks twice, but capture works.
 +class ScopedNoWaylandScreenList {
 + public:
 +  explicit ScopedNoWaylandScreenList(DesktopType type) {
@@ -37,15 +173,24 @@
 +    }
 +    const char* session = std::getenv("XDG_SESSION_TYPE");
 +    const char* display = std::getenv("DISPLAY");
-+    if (!session || std::strncmp(session, "wayland", 7) != 0 || !display ||
-+        !*display) {
++    if (!RunningUnderWayland() || !display || !*display) {
++      return;
++    }
++    const PipeWireCheck& check = CheckPipeWire();
++    if (check.supported != 1 || !check.cached) {
 +      return;
 +    }
 +    saved_ = session;
-+    active_ = setenv("XDG_SESSION_TYPE", "x11", 1) == 0;
++    if (setenv("XDG_SESSION_TYPE", "x11", 1) != 0) {
++      return;
++    }
++    cached_ = check.cached;
++    *cached_ = false;
++    active_ = true;
 +  }
 +  ~ScopedNoWaylandScreenList() {
 +    if (active_) {
++      *cached_ = true;
 +      setenv("XDG_SESSION_TYPE", saved_.c_str(), 1);
 +    }
 +  }
@@ -55,6 +200,7 @@
 +
 + private:
 +  std::string saved_;
++  bool* cached_ = nullptr;
 +  bool active_ = false;
 +};
 +#endif
@@ -62,11 +208,18 @@
  // Waits, for a bounded time, until `capturer` holds the only reference left,
  // so that the capturer is destroyed on the calling thread when this returns
  // rather than on whichever thread happens to let go of it last. Callers move
-@@ -262,6 +309,9 @@
+@@ -262,6 +455,16 @@
      if (it != medialist_.end()) {
        source_list = (*it).second;
      } else {
 +#ifdef __linux__
++      // Without PipeWire, libwebrtc has no screen capturer under Wayland,
++      // and a list without one crashes. Leave screens out, so that
++      // getDisplayMedia fails with an error instead.
++      if (desktop_type == DesktopType::kScreen && RunningUnderWayland() &&
++          CheckPipeWire().supported == 0) {
++        continue;
++      }
 +      ScopedNoWaylandScreenList no_wayland(desktop_type);
 +#endif
        source_list = base_->desktop_device_->GetDesktopMediaList(desktop_type);

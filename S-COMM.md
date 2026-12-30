@@ -265,6 +265,17 @@ Translate is in the right-click menu since the third bug batch.
 
   lk-jwt-service runs as a Synapse application service, and Synapse forwards token
   requests at `/rtc/livekit/*` to it.
+- **Screen sharing on Linux (Nix build):** two patches to flutter_webrtc in `nix/`.
+  - `flutter_webrtc-wayland-single-portal.patch`: one portal picker under Wayland
+    instead of two. It also has to settle libwebrtc's kept answer to "does PipeWire
+    work?" first: making the screen list while faking X11 once poisoned that answer
+    and crashed every share under Jay with Xwayland (fixed 2026-12-30).
+  - `flutter_webrtc-app-audio.patch`: screen share with the sound of one app. Before
+    the portal, s-comm asks which app's sound to send (the last pick comes first),
+    and records only that app's playback streams through libpulse, so the call's own
+    sound isn't echoed back. `S_COMM_APP_AUDIO_DEBUG=1` prints its level each second.
+    Other builds share without sound. The portal doesn't say which app owns the
+    window you picked, so the app is asked for.
 
 ### 6b. Notification hooks (custom transforms)
 
