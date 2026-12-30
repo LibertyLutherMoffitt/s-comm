@@ -3,9 +3,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/config/themes.dart';
+import 'package:fluffychat/s_comm/cards/card_view.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
 import 'package:fluffychat/s_comm/desktop_tray.dart';
+import 'package:fluffychat/s_comm/events/events_page.dart';
 import 'package:fluffychat/s_comm/feed/feed_entry.dart';
+import 'package:fluffychat/s_comm/games_page/home_widgets.dart';
 import 'package:fluffychat/s_comm/go_secure/settings.dart';
 import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
@@ -56,7 +59,7 @@ class SCommSettingsPage extends StatelessWidget {
                 title: 'Messages',
                 subtitle:
                     'Link previews, effects, formatting, sending files, GIFs, '
-                    'emoji, spell checking',
+                    'emoji, cards, timestamps, events and reminders, spell checking',
                 children: [
                   SCommSwitchListTile(
                     setting: SCommSettings.sendLinkPreviews,
@@ -112,6 +115,17 @@ class SCommSettingsPage extends StatelessWidget {
                         'with #general, for every chat. A pack you turn off '
                         'in Settings > Emotes stays off.',
                   ),
+                  SCommCardsSettings(),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.timestamps,
+                    title: 'Timestamps',
+                    subtitle:
+                        'Times like "in 3 hours" that keep up, and that '
+                        'everyone sees in their own time zone. Insert one from '
+                        'the + menu, or type it like on Discord: '
+                        '<t:1798914600:R>.',
+                  ),
+                  SCommEventsSettings(),
                   SCommSpellSettings(),
                 ],
               ),
@@ -188,8 +202,8 @@ class SCommSettingsPage extends StatelessWidget {
                 // The Feed and the daily games need a sign-in, which the web
                 // version doesn't have.
                 subtitle: kIsWeb
-                    ? 'Game cards'
-                    : 'Game cards, Feed, Wordle and Quotes',
+                    ? 'Game cards, your games'
+                    : 'Game cards, Feed, Wordle, Quotes and your games',
                 children: [
                   SCommSwitchListTile(
                     setting: SCommSettings.gameCards,
@@ -202,6 +216,7 @@ class SCommSettingsPage extends StatelessWidget {
                   ),
                   SCommFeedSettings(),
                   SCommDailySettings(),
+                  SCommGamesPageSettings(),
                 ],
               ),
               const _Section(

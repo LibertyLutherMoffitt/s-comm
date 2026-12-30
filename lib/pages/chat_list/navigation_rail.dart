@@ -9,7 +9,9 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/navi_rail_item.dart';
 import 'package:fluffychat/pages/chat_list/start_chat_fab.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
+import 'package:fluffychat/s_comm/events/events_page.dart';
 import 'package:fluffychat/s_comm/feed/feed_entry.dart';
+import 'package:fluffychat/s_comm/games_page/games_page.dart';
 import 'package:fluffychat/s_comm/nix_updates.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
@@ -98,6 +100,8 @@ class SpacesNavigationRail extends StatelessWidget {
                               chats,
                               const SCommFeedRailItem(),
                               const SCommDailyRailItems(),
+                              const SCommGamesRailItem(),
+                              const SCommEventsRailItem(),
                             ],
                           );
                         }

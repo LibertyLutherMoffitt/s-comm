@@ -7,7 +7,11 @@ import 'package:async/async.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
+import 'package:fluffychat/s_comm/events/chat_event.dart';
+import 'package:fluffychat/s_comm/events/events_page.dart';
 import 'package:fluffychat/s_comm/feed/feed_entry.dart';
+import 'package:fluffychat/s_comm/games_page/games_page.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:go_router/go_router.dart';
@@ -89,6 +93,29 @@ class ClientChooserButton extends StatelessWidget {
               ],
             ),
           ),
+      // s-comm: all your games, and events, if they're on.
+      if (SCommSettings.gamesPage.value)
+        const PopupMenuItem(
+          value: SettingsAction.games,
+          child: Row(
+            children: [
+              Icon(Icons.casino_outlined),
+              SizedBox(width: 18),
+              Flexible(child: Text('Games')),
+            ],
+          ),
+        ),
+      if (sCommEventsOn)
+        const PopupMenuItem(
+          value: SettingsAction.events,
+          child: Row(
+            children: [
+              Icon(Icons.event_outlined),
+              SizedBox(width: 18),
+              Flexible(child: Text('Events')),
+            ],
+          ),
+        ),
       PopupMenuItem(
         value: SettingsAction.archive,
         child: Row(
@@ -261,6 +288,12 @@ class ClientChooserButton extends StatelessWidget {
         case SettingsAction.quotes: // s-comm
           context.go(DailyGame.quotes.route);
           break;
+        case SettingsAction.games: // s-comm
+          context.go(GamesPage.route);
+          break;
+        case SettingsAction.events: // s-comm
+          context.go(EventsPage.route);
+          break;
         case SettingsAction.setStatus:
           controller.setStatus();
           break;
@@ -280,4 +313,6 @@ enum SettingsAction {
   feed, // s-comm
   wordle, // s-comm
   quotes, // s-comm
+  games, // s-comm
+  events, // s-comm
 }

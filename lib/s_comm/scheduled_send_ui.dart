@@ -25,7 +25,8 @@ DateTime nextTimeAt(int hour, DateTime now) {
       : DateTime(now.year, now.month, now.day + 1, hour);
 }
 
-String _when(BuildContext context, DateTime time) {
+/// Like "tomorrow, 8:00".
+String sCommWhen(BuildContext context, DateTime time) {
   final now = DateTime.now();
   final clock = time.localizedTimeOfDay(context);
   if (time.sameDay(now)) return 'today, $clock';
@@ -39,7 +40,7 @@ String _when(BuildContext context, DateTime time) {
   return '${date.format(time)}, $clock';
 }
 
-String _capitalized(String text) =>
+String sCommCapitalized(String text) =>
     text.replaceRange(0, 1, text[0].toUpperCase());
 
 /// Asks when to send [text] to [room] and schedules it. Returns whether it
@@ -81,7 +82,22 @@ Future<bool> scheduleMessage(
   return true;
 }
 
-Future<DateTime?> _pickSendTime(BuildContext context) async {
+Future<DateTime?> _pickSendTime(BuildContext context) => sCommPickTime(
+  context,
+  title: 'Send later',
+  subtitle: PlatformInfos.isAndroid
+      ? 'This phone sends it, even with s-comm closed. It has to '
+            'be on and online.'
+      : 'This device sends it, so s-comm has to be open. If it '
+            "isn't, the message goes out when you next open it.",
+);
+
+/// Asks for a time from now on: a few likely ones, or any other.
+Future<DateTime?> sCommPickTime(
+  BuildContext context, {
+  required String title,
+  required String subtitle,
+}) async {
   final now = DateTime.now();
   final times = [nextTimeAt(8, now), nextTimeAt(18, now)]..sort();
   final picked = await showAdaptiveBottomSheet<(DateTime?,)>(
@@ -90,16 +106,7 @@ Future<DateTime?> _pickSendTime(BuildContext context) async {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ListTile(
-            title: const Text('Send later'),
-            subtitle: Text(
-              PlatformInfos.isAndroid
-                  ? 'This phone sends it, even with s-comm closed. It has to '
-                        'be on and online.'
-                  : 'This device sends it, so s-comm has to be open. If it '
-                        "isn't, the message goes out when you next open it.",
-            ),
-          ),
+          ListTile(title: Text(title), subtitle: Text(subtitle)),
           ListTile(
             leading: const Icon(Icons.hourglass_bottom_outlined),
             title: const Text('In 1 hour'),
@@ -110,7 +117,7 @@ Future<DateTime?> _pickSendTime(BuildContext context) async {
           for (final time in times)
             ListTile(
               leading: const Icon(Icons.schedule_outlined),
-              title: Text(_capitalized(_when(context, time))),
+              title: Text(sCommCapitalized(sCommWhen(context, time))),
               onTap: () => Navigator.of(context).pop((time,)),
             ),
           ListTile(
@@ -123,7 +130,7 @@ Future<DateTime?> _pickSendTime(BuildContext context) async {
     ),
   );
   if (picked == null || !context.mounted) return null;
-  final time = picked.$1 ?? await _pickDateAndTime(context);
+  final time = picked.$1 ?? await sCommPickDateAndTime(context);
   if (time == null || !context.mounted) return null;
   if (!time.isAfter(DateTime.now())) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -134,18 +141,27 @@ Future<DateTime?> _pickSendTime(BuildContext context) async {
   return time;
 }
 
-Future<DateTime?> _pickDateAndTime(BuildContext context) async {
+/// Asks for any date, up to a year or so away, and time, starting at
+/// [initial].
+Future<DateTime?> sCommPickDateAndTime(
+  BuildContext context, {
+  DateTime? initial,
+}) async {
   final now = DateTime.now();
+  final last = DateTime(now.year + 1, now.month, now.day);
+  if (initial == null || initial.isBefore(now) || initial.isAfter(last)) {
+    initial = now.add(const Duration(hours: 1));
+  }
   final date = await showDatePicker(
     context: context,
-    initialDate: now,
+    initialDate: initial,
     firstDate: now,
-    lastDate: DateTime(now.year + 1, now.month, now.day),
+    lastDate: last,
   );
   if (date == null || !context.mounted) return null;
   final time = await showTimePicker(
     context: context,
-    initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
+    initialTime: TimeOfDay.fromDateTime(initial),
   );
   if (time == null) return null;
   return DateTime(date.year, date.month, date.day, time.hour, time.minute);
@@ -182,9 +198,9 @@ class ScheduledMessagesBar extends StatelessWidget {
             refused
                 ? "A scheduled message couldn't be sent"
                 : messages.length == 1
-                ? 'Scheduled: ${_when(context, messages.first.sendAt)}'
+                ? 'Scheduled: ${sCommWhen(context, messages.first.sendAt)}'
                 : '${messages.length} scheduled messages, the first '
-                      '${_when(context, messages.first.sendAt)}',
+                      '${sCommWhen(context, messages.first.sendAt)}',
           ),
           trailing: const Icon(Icons.chevron_right_outlined),
           onTap: () => showAdaptiveBottomSheet<void>(
@@ -325,8 +341,10 @@ class _ScheduledMessagesSheet extends StatelessWidget {
                           ? 'Sending…'
                           : message.attempts > 0
                           ? 'Not sent yet, trying again '
-                                '${_when(context, message.due)}'
-                          : _capitalized(_when(context, message.sendAt)),
+                                '${sCommWhen(context, message.due)}'
+                          : sCommCapitalized(
+                              sCommWhen(context, message.sendAt),
+                            ),
                     ),
               trailing: PopupMenuButton<_Action>(
                 useRootNavigator: true,

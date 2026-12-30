@@ -14,6 +14,7 @@ import 'package:fluffychat/pages/chat/chat_app_bar_title.dart';
 import 'package:fluffychat/pages/chat/chat_event_list.dart';
 import 'package:fluffychat/pages/chat/pinned_events.dart';
 import 'package:fluffychat/pages/chat/reply_display.dart';
+import 'package:fluffychat/s_comm/events/reminder_ui.dart';
 import 'package:fluffychat/s_comm/formatting/composer_preview.dart';
 import 'package:fluffychat/s_comm/formatting/maths.dart';
 import 'package:fluffychat/s_comm/game_cards/game_bar.dart';
@@ -181,6 +182,28 @@ class ChatView extends StatelessWidget {
                           }
                         },
                         itemBuilder: (context) => [
+                          // s-comm: a reminder about the message.
+                          if (sCommCanRemind(controller.selectedEvents.single))
+                            PopupMenuItem(
+                              onTap: () {
+                                final event = controller.selectedEvents.single;
+                                controller.clearSelectedEvents();
+                                sCommRemindOfMessage(
+                                  controller.context,
+                                  event,
+                                  controller.timeline!,
+                                );
+                              },
+                              value: null,
+                              child: const Row(
+                                mainAxisSize: .min,
+                                children: [
+                                  Icon(Icons.notification_add_outlined),
+                                  SizedBox(width: 12),
+                                  Flexible(child: Text('Remind me')),
+                                ],
+                              ),
+                            ),
                           // s-comm: the LaTeX of the message's formulas.
                           if (SCommMaths.sourceIn(
                                 controller.selectedEvents.single,

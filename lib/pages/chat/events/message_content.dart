@@ -11,8 +11,11 @@ import 'package:fluffychat/pages/chat/events/poll.dart';
 import 'package:fluffychat/pages/chat/events/video_player.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
 import 'package:fluffychat/s_comm/big_emoji.dart';
+import 'package:fluffychat/s_comm/cards/card_view.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_result_card.dart';
+import 'package:fluffychat/s_comm/events/event_card.dart';
 import 'package:fluffychat/s_comm/formatting/markdown.dart';
+import 'package:fluffychat/s_comm/formatting/timestamps.dart';
 import 'package:fluffychat/s_comm/game_cards/game_card.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/message.dart';
@@ -65,6 +68,10 @@ class MessageContent extends StatelessWidget {
     // s-comm: how people did in Wordle or Quotes.
     final sCommResult = DailyResultCard.cardFor(event, timeline);
     if (sCommResult != null) return sCommResult;
+    // s-comm: something to do together, and a message that describes a card.
+    final sCommCard =
+        ChatEventCard.cardFor(event, timeline) ?? SCommCardView.cardFor(event);
+    if (sCommCard != null) return sCommCard;
     const fontSize = AppConfig.messageFontSize;
     final buttonTextColor = textColor;
     switch (event.type) {
@@ -197,6 +204,8 @@ class MessageContent extends StatelessWidget {
                 ? event.formattedText
                 // s-comm: with its line breaks.
                 : sCommPlainHtml(event.calcUnlocalizedBody(hideReply: true));
+            // s-comm: times that somebody typed in another app.
+            html = SCommTimestamps.mark(html);
             if (event.messageType == MessageTypes.Emote) {
               html = '* $html';
             }

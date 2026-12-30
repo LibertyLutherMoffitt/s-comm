@@ -8,6 +8,8 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/chat/events/html_message.dart';
+import 'package:fluffychat/s_comm/cards/card.dart';
+import 'package:fluffychat/s_comm/cards/card_view.dart';
 import 'package:fluffychat/s_comm/formatting/markdown.dart';
 import 'package:fluffychat/s_comm/formatting/maths.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
@@ -33,6 +35,9 @@ class SCommComposerPreview extends StatefulWidget {
   static String? htmlOf(Room room, String text) {
     // Nobody writes that much, and it would make typing slow.
     if (text.trim().isEmpty || text.length > 8000) return null;
+    if (SCommSettings.cards.value) {
+      if (SCommCard.parse(text) case final card?) return card.html;
+    }
     if (text.startsWith('/')) {
       final sent =
           SCommEffect.parse(text, room)?.text ??
@@ -51,7 +56,7 @@ class SCommComposerPreview extends StatefulWidget {
 
   static final _formatting = RegExp(
     '<(?:strong|em|del|code|pre|h[1-6]|ul|ol|blockquote|table|hr|'
-    'span|div|sup|sub|u)[ >/]',
+    'span|div|sup|sub|u|time)[ >/]',
   );
 
   @override
@@ -61,6 +66,7 @@ class SCommComposerPreview extends StatefulWidget {
 class _SCommComposerPreviewState extends State<SCommComposerPreview> {
   Timer? _timer;
   String? _html;
+  SCommCard? _card;
   String? _mistake;
 
   @override
@@ -107,6 +113,9 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
         ? SCommComposerPreview.htmlOf(widget.room, widget.text.text)
         : null;
     _html = html;
+    _card = html != null && SCommSettings.cards.value
+        ? SCommCard.parse(widget.text.text)
+        : null;
     _mistake = html == null
         ? null
         : SCommMaths.sourcesIn(
@@ -119,6 +128,7 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
     final theme = Theme.of(context);
     final html = _html;
     final mistake = _mistake;
+    final card = _card;
     return AnimatedSize(
       duration: FluffyThemes.animationDuration,
       curve: FluffyThemes.animationCurve,
@@ -146,20 +156,26 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
                     children: [
                       Semantics(
                         label: 'Preview',
-                        child: HtmlMessage(
-                          html: html,
-                          room: widget.room,
-                          textColor: theme.colorScheme.onSurface,
-                          fontSize: AppConfig.messageFontSize,
-                          linkStyle: TextStyle(
-                            fontFamily: SCommLook.exactFont,
-                            color: theme.colorScheme.primary,
-                            fontSize: AppConfig.messageFontSize,
-                            decoration: TextDecoration.underline,
-                          ),
-                          // Not sent yet, so there's nothing to open.
-                          onOpen: (_) {},
-                        ),
+                        child: card != null
+                            ? SCommCardView(
+                                card,
+                                room: widget.room,
+                                preview: true,
+                              )
+                            : HtmlMessage(
+                                html: html,
+                                room: widget.room,
+                                textColor: theme.colorScheme.onSurface,
+                                fontSize: AppConfig.messageFontSize,
+                                linkStyle: TextStyle(
+                                  fontFamily: SCommLook.exactFont,
+                                  color: theme.colorScheme.primary,
+                                  fontSize: AppConfig.messageFontSize,
+                                  decoration: TextDecoration.underline,
+                                ),
+                                // Not sent yet, so there's nothing to open.
+                                onOpen: (_) {},
+                              ),
                       ),
                       if (mistake != null)
                         Text(

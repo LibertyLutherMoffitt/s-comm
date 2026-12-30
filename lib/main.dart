@@ -11,6 +11,9 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/browser_back.dart';
 import 'package:fluffychat/s_comm/desktop_tray.dart';
+import 'package:fluffychat/s_comm/events/known_events.dart';
+import 'package:fluffychat/s_comm/events/reminders.dart';
+import 'package:fluffychat/s_comm/games_page/home_widgets.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
@@ -114,6 +117,10 @@ void main(List<String> args) => runZonedGuarded(() async {
     BackgroundPush.clientOnly(clients);
     // s-comm: an alarm for a scheduled message starts the app this way too.
     SCommScheduledSend.start(clients);
+    // s-comm: so do the widgets on the Home screen. A push can bring news
+    // about events.
+    SCommHomeWidgets.start(clients, app: false);
+    KnownEvents.start(clients);
     // To start the flutter engine afterwards we add an custom observer.
     WidgetsBinding.instance.addObserver(AppStarter(clients, store));
     Logs().i(
@@ -167,6 +174,10 @@ Future<void> startGui(List<Client> clients, SharedPreferences store) async {
   await firstClient?.accountDataLoading;
 
   SCommScheduledSend.start(clients); // s-comm: messages to send later
+  // s-comm: reminders, events in chats and Android's Home screen widgets.
+  SCommReminders.start();
+  KnownEvents.start(clients);
+  SCommHomeWidgets.start(clients, app: true);
 
   runApp(
     FluffyChatApp(

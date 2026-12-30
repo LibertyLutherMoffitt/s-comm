@@ -37,6 +37,10 @@ abstract class GameSeats {
     return {};
   }
 
+  /// The games with a seat, the newest first.
+  static List<GameLink> get games =>
+      _all().keys.map(GameLink.named).nonNulls.toList().reversed.toList();
+
   static GameSeat? of(GameLink link) => switch (_all()[_name(link)]) {
     [final String secret, final int index] => GameSeat(secret, index),
     _ => null,
