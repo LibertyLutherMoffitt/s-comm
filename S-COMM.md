@@ -435,6 +435,8 @@ Translate is in the right-click menu since the third bug batch.
 - **Home screen widgets** (Android, `home_widgets.dart`, `SCommHomeWidgets.kt`): a list of
   your games, with today's Wordle and Quotes if those are on, and a small one with how many
   games wait for you.
+  - They have the wallpaper's colours on Android 12 and later, and purple before that, and
+    follow the phone's light or dark mode.
   - The manifest has them disabled, so they aren't in Android's list of widgets until the
     switch is on. The switch isn't synced.
   - Android runs a job about every half hour while there is a widget and the phone is
