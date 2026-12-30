@@ -502,7 +502,7 @@ class _EffectPainter extends CustomPainter {
         Paint()
           ..shader = RadialGradient(
             colors: [
-              _fire[0].withValues(alpha: 0.8 * fade),
+              _fire.first.withValues(alpha: 0.8 * fade),
               _fire[2].withValues(alpha: 0.5 * fade),
               _fire[3].withValues(alpha: 0),
             ],

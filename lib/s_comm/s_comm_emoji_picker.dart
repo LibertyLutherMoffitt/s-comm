@@ -218,8 +218,15 @@ class _SCommEmojiPickerState extends State<SCommEmojiPicker> {
   @override
   Widget build(BuildContext context) {
     final favorites = _quickReactions;
-    final recent = SCommSettings.recentEmojis.value;
     final custom = SCommCustomEmoji.of(widget.room);
+    // Custom ones only where they can be used: one from another room's
+    // packs couldn't be typed here.
+    final recent = [
+      for (final emoji in SCommSettings.recentEmojis.value)
+        if (!SCommCustomEmoji.isCustom(emoji) ||
+            custom.any((c) => c.mxc == emoji))
+          emoji,
+    ];
     final client = widget.room?.client;
     final results = _results;
     // On a phone held sideways these rows would leave no room for the emojis.
@@ -423,15 +430,10 @@ class _EmojiRow extends StatelessWidget {
     this.rows = 1,
   });
 
-  Widget _button(String emoji) => _EmojiButton(
-    emoji: emoji,
-    name: SCommCustomEmoji.isCustom(emoji)
-        ? SCommCustomEmoji.nameOf(emoji, room) ?? ''
-        : '',
-    client: room?.client,
-    onSelect: onSelect,
-    onToggleFavorite: onToggleFavorite,
-  );
+  /// A custom emoji's shortcode, for its tooltip.
+  String _nameOf(String emoji) => SCommCustomEmoji.isCustom(emoji)
+      ? SCommCustomEmoji.nameOf(emoji, room) ?? ''
+      : '';
 
   @override
   Widget build(BuildContext context) {
@@ -474,7 +476,13 @@ class _EmojiRow extends StatelessWidget {
                     ReorderableDragStartListener(
                       key: ValueKey(e),
                       index: i,
-                      child: _button(e),
+                      child: _EmojiButton(
+                        emoji: e,
+                        name: _nameOf(e),
+                        client: room?.client,
+                        onSelect: onSelect,
+                        onToggleFavorite: onToggleFavorite,
+                      ),
                     ),
                 ],
               ),
@@ -486,7 +494,16 @@ class _EmojiRow extends StatelessWidget {
                   controller: controller,
                   scrollDirection: Axis.horizontal,
                   maxCrossAxisExtent: rowHeight,
-                  children: [for (final e in emojis) _button(e)],
+                  children: [
+                    for (final e in emojis)
+                      _EmojiButton(
+                        emoji: e,
+                        name: _nameOf(e),
+                        client: room?.client,
+                        onSelect: onSelect,
+                        onToggleFavorite: onToggleFavorite,
+                      ),
+                  ],
                 ),
               ),
             ),
