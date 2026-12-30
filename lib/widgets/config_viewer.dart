@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:go_router/go_router.dart';
@@ -104,6 +105,14 @@ class _ConfigViewerState extends State<ConfigViewer> {
                 ),
               ),
             ),
+          ),
+          // s-comm: a test that isn't ready for the settings.
+          const SCommSwitchListTile(
+            setting: SCommSettings.sharedCode,
+            title: 'Shared code (test)',
+            subtitle:
+                'Adds a file to the menu of encrypted chats that everyone in '
+                'the chat can edit at once.',
           ),
           const SizedBox(height: 8),
           Expanded(

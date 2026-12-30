@@ -21,9 +21,11 @@ import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
+import 'package:fluffychat/s_comm/daily_games/daily_result.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/feed/feed_actions.dart';
 import 'package:fluffychat/s_comm/feed_share/feed_share_sheet.dart';
+import 'package:fluffychat/s_comm/formatting/list_enter.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
@@ -444,6 +446,10 @@ class ChatController extends State<ChatPageWithRoom>
       if (item is FeedShareItem) {
         sendOrExplain(context, () => item.article.send(room));
       }
+      // s-comm: a result in Wordle or Quotes.
+      if (item is DailyResultShareItem) {
+        sendOrExplain(context, () => item.result.send(room));
+      }
       if (item is ContentShareItem) {
         room.sendEvent(item.value.copy());
       }
@@ -508,30 +514,11 @@ class ChatController extends State<ChatPageWithRoom>
       }
       return KeyEventResult.handled;
     } else if (evt.logicalKey.keyLabel == 'Enter' && evt is KeyDownEvent) {
-      final currentLineNum =
-          sendController.text
-              .substring(0, sendController.selection.baseOffset)
-              .split('\n')
-              .length -
-          1;
-      final currentLine = sendController.text.split('\n')[currentLineNum];
-
-      for (final pattern in [
-        '- [ ] ',
-        '- [x] ',
-        '* [ ] ',
-        '* [x] ',
-        '- ',
-        '* ',
-        '+ ',
-      ]) {
-        if (currentLine.startsWith(pattern)) {
-          if (currentLine == pattern) {
-            return KeyEventResult.ignored;
-          }
-          sendController.text += '\n$pattern';
-          return KeyEventResult.handled;
-        }
+      // s-comm: at the cursor, not at the end of the text.
+      final next = sCommNextListItem(sendController.value);
+      if (next != null) {
+        sendController.value = next;
+        return KeyEventResult.handled;
       }
 
       return KeyEventResult.ignored;

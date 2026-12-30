@@ -41,7 +41,6 @@ of them changes version, the build stops with a message naming the file:
 | Dependency | File | What to add |
 |---|---|---|
 | git dependencies (`flutter_callkit_incoming`) | `package.nix`, `gitHashes` | hash from the mismatch error |
-| `flutter_vodozemac` | `flutter_vodozemac.nix` | `cargoHash` from the mismatch error |
 | `flutter_webrtc` | `flutter_webrtc.nix` | libwebrtc version and hashes (see the file) |
 | `livekit_ffi` | `livekit_ffi.nix` | prebuilt library hashes (see the file) |
 | `native_imaging` | `package.nix`, `nativeImaging` | hash from the mismatch error |

@@ -830,6 +830,17 @@ void main() {
       expect(overheard.content.toString(), isNot(contains('secretly')));
     });
 
+    test('so is a message with an effect, without the effect', () async {
+      await say(alice, 'Go secure ${bob.id}');
+      await say(alice, '/confetti the *secret*');
+      final received = await bob.last(roomId);
+      expect(bob.goSecure.open(received)?.text, 'the *secret* 🎉');
+      final overheard = await carol.last(roomId);
+      expect(GoSecure.isSignal(overheard), isTrue);
+      expect(overheard.content.toString(), isNot(contains('secret*')));
+      expect(overheard.content.toString(), isNot(contains('confetti')));
+    });
+
     for (final me in [true, false]) {
       test('are held back once the bubble was ended by '
           '${me ? 'the sender' : 'somebody else'}', () async {

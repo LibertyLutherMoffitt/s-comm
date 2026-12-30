@@ -3165,5 +3165,24 @@
     "@translationMethodServer": {
         "type": "String",
         "placeholders": {}
+    },
+    "keyringUnavailableTitle": "s-comm can't reach your keyring",
+    "@keyringUnavailableTitle": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "keyringUnavailableBody": "Your messages on this computer are encrypted, and the key is in the system's keyring (such as GNOME Keyring, KWallet or KeePassXC). Nothing is lost. Start or unlock the keyring, then try again.",
+    "@keyringUnavailableBody": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "keyringUnavailableStartOver": "If the key is gone for good, delete this file and start s-comm again. You then have to sign in again: {path}",
+    "@keyringUnavailableStartOver": {
+        "type": "String",
+        "placeholders": {
+            "path": {
+                "type": "String"
+            }
+        }
     }
 }

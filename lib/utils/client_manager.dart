@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:fluffychat/s_comm/refresh_lock.dart';
 import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/utils/custom_http_client.dart';
@@ -157,6 +158,7 @@ abstract class ClientManager {
     );
     // s-comm: listen for Go Secure keys, which are delivered only once.
     GoSecure.of(client);
+    SCommEffect.register(client); // s-comm
     return client;
   }
 

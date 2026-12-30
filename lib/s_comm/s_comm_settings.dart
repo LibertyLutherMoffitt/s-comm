@@ -92,6 +92,16 @@ abstract class SCommSettings {
   // Chat
   static const gameCards = SCommSetting<bool>('$_p.chat.game_cards', true);
 
+  /// Confetti and the like over the chat (SCommEffects).
+  static const messageEffects = SCommSetting<bool>('$_p.chat.effects', true);
+
+  /// How a message with formatting will look, above the message field.
+  static const composerPreview = SCommSetting<bool>('$_p.chat.preview', true);
+
+  /// The shared file in a chat's menu, a test (lib/s_comm/code_editor/).
+  /// Switched on under About > Advanced configurations.
+  static const sharedCode = SCommSetting<bool>('$_p.code.enabled', false);
+
   // Feed (lib/s_comm/feed/)
   static const feed = SCommSetting<bool>('$_p.feed.enabled', false);
 

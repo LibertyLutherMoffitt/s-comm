@@ -44,6 +44,13 @@ void main() {
     expect(c.text, 'abc');
   });
 
+  test('a huge count neither fails nor fills the memory', () {
+    run('|ab', 'x${'9' * 30}p');
+    expect(c.text, 'b${'a' * 999}');
+    run('|ab', 'x99999999p');
+    expect(c.text, 'b${'a' * 999}');
+  });
+
   test('word motions', () {
     run('|one two.three  four', '');
     SCommComposerVim.feed('0');

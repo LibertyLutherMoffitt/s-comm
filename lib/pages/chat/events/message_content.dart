@@ -11,6 +11,8 @@ import 'package:fluffychat/pages/chat/events/poll.dart';
 import 'package:fluffychat/pages/chat/events/video_player.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
 import 'package:fluffychat/s_comm/big_emoji.dart';
+import 'package:fluffychat/s_comm/daily_games/daily_result_card.dart';
+import 'package:fluffychat/s_comm/formatting/markdown.dart';
 import 'package:fluffychat/s_comm/game_cards/game_card.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/message.dart';
@@ -60,6 +62,9 @@ class MessageContent extends StatelessWidget {
     // s-comm: a theme someone sent, with a button to use it.
     final sCommTheme = SCommSharedTheme.cardFor(event, textColor);
     if (sCommTheme != null) return sCommTheme;
+    // s-comm: how people did in Wordle or Quotes.
+    final sCommResult = DailyResultCard.cardFor(event, timeline);
+    if (sCommResult != null) return sCommResult;
     const fontSize = AppConfig.messageFontSize;
     final buttonTextColor = textColor;
     switch (event.type) {
@@ -190,10 +195,8 @@ class MessageContent extends StatelessWidget {
             }
             var html = AppSettings.renderHtml.value && event.isRichMessage
                 ? event.formattedText
-                : event
-                      .calcUnlocalizedBody(hideReply: true)
-                      .replaceAll('<', '&lt;')
-                      .replaceAll('>', '&gt;');
+                // s-comm: with its line breaks.
+                : sCommPlainHtml(event.calcUnlocalizedBody(hideReply: true));
             if (event.messageType == MessageTypes.Emote) {
               html = '* $html';
             }

@@ -47,6 +47,6 @@ class SCommFittedText extends StatelessWidget {
 /// Something in the middle of a text. Flutter already makes all of it as large
 /// as the text around it, so text inside it must not grow once more.
 class SCommWidgetSpan extends WidgetSpan {
-  SCommWidgetSpan({required Widget child, super.alignment})
+  SCommWidgetSpan({required Widget child, super.alignment, super.baseline})
     : super(child: MediaQuery.withNoTextScaling(child: child));
 }

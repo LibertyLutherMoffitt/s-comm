@@ -72,6 +72,13 @@ add_executable(${BINARY_NAME}
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
 
+# s-comm: load libgcc_s before everything else. libflutter_linux_gtk.so exports
+# some of the C++ unwinder's functions (_Unwind_*), which otherwise replace
+# libgcc's in the whole app. Then no C++ exception can be caught: an error from
+# the keyring, which flutter_secure_storage handles, aborted the app at startup.
+target_link_options(${BINARY_NAME} PRIVATE
+  "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)

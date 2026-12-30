@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/keyring_guard.dart';
 import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -74,6 +75,8 @@ Future<String?> getDatabaseCipher() async {
     Logs().w('Database encryption is not supported on this platform', e);
     _sendNoEncryptionWarning(e);
   } catch (e, s) {
+    // s-comm: without the key, the database would be deleted as unreadable.
+    if (await SCommKeyringGuard.tryAgain(e)) return getDatabaseCipher();
     FlutterSecureStorage(
       iOptions: iosOptions,
     ).delete(key: _passwordStorageKey, iOptions: iosOptions).catchError((_) {});

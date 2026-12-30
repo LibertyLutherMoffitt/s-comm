@@ -54,7 +54,8 @@ class SCommSettingsPage extends StatelessWidget {
                 icon: Icons.forum_outlined,
                 title: 'Messages',
                 subtitle:
-                    'Link previews, sending files, GIFs, emoji, spell checking',
+                    'Link previews, effects, formatting, sending files, GIFs, '
+                    'emoji, spell checking',
                 children: [
                   SCommSwitchListTile(
                     setting: SCommSettings.sendLinkPreviews,
@@ -63,6 +64,21 @@ class SCommSettingsPage extends StatelessWidget {
                         'When you send a link, s-comm adds its title, '
                         'description and picture to the message, so others '
                         'see a preview without their app visiting the site.',
+                  ),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.messageEffects,
+                    title: 'Message effects',
+                    subtitle:
+                        'Confetti, snow, explosions and raining emoji over '
+                        'the chat. Send them with /confetti, /snow, '
+                        '/explosion and /rain.',
+                  ),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.composerPreview,
+                    title: 'Preview formatting',
+                    subtitle:
+                        'Shows how a message with formulas, code or other '
+                        'formatting will look while you write it.',
                   ),
                   SCommSwitchListTile(
                     setting: SCommSettings.fileSendingText,

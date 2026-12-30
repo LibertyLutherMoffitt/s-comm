@@ -223,7 +223,7 @@ back to the next):
    - It answers 401 and says where to sign in. The app opens the browser once per device
      (OAuth code with PKCE) and then renews its access by itself. The server gets no text
      before that. Settings → s-comm has a sign-out, and logging out of the last Matrix
-     account signs out here too.
+     account signs out here too (and of the games and the Feed).
    - None by default on the web: the site has to allow the web app's `auth.html` address
      first.
 
@@ -394,6 +394,66 @@ Translate is in the right-click menu since the third bug batch.
   When an answer gets lost, s-comm asks how the round stands before you can guess again.
 - Wordle's Hint button is the site's solver, filled in with your guesses: it lists the
   words that still fit, and tapping one types it.
+- **Results in a chat** (`daily_result.dart`): "Compare in a chat" on a finished round
+  sends how you did. The newest message about a round shows a card with everyone's, the
+  best first. It has Wordle's colours but no letters, and for Quotes the number of tries
+  but not the names.
+  - It only knows the results sent to that chat, among the messages loaded. The site has
+    everyone's (`/api/wordle/results/`, `/api/quotes/results/`), but not under
+    `/api/play/`, where the app's sign-in works.
+  - Other apps show the usual coloured squares. In a Go Secure bubble it's sealed text
+    without the card. Anyone could send a made-up result.
+
+### 6f. Formatting and message effects
+
+- **Markdown** (`lib/s_comm/formatting/markdown.dart`): typed text goes through
+  `sCommMarkdown`, the SDK's Markdown with its mistakes fixed (`<` and blank lines in code,
+  double line breaks, formulas over several lines, prices taken for formulas). Messages
+  without formatting keep their line breaks. Enter in a list starts the next item at the
+  cursor.
+- **LaTeX** (`maths.dart`): `$x^2$` in a line, and `$$...$$` on lines of its own. Sent as
+  `data-mx-maths`, as the Matrix spec says, with the source as code for apps that can't
+  draw it. Drawn by `flutter_math_fork`, without a browser or the network. What isn't
+  valid LaTeX is shown as code. `\( \)` and `\[ \]` work too, as chatbots write them.
+  - **Copy LaTeX** is in the message's right-click menu, for the formula under the mouse or
+    else all of them, and in the ⋮ menu of a selected message.
+- **Preview** (`composer_preview.dart`): above the message field while the message has
+  formatting, with what's wrong with a formula. Settings → s-comm → Messages turns it off.
+- **Code** (`languages.dart`, `language_words.dart`): blocks are coloured by the `highlight`
+  package, and our own languages (Domain, cRust, Weave) by a small tokenizer, as that
+  package's grammars can't look at what's around a word. The words are copied from the
+  languages' repositories, so new builtins have to be added here. Every block has a button
+  that copies it.
+- **Effects** (`lib/s_comm/message_effects.dart`): `/confetti`, `/snow`,
+  `/explosion` and `/rain :emoji:`, with or without a message. They send an ordinary message with the emoji in it and
+  `top.ws42.scomm.effect`. An effect plays once, over the open chat, for messages that
+  just came in or were unread when you opened it (up to two days old).
+  - Settings → s-comm → Messages turns them off, and so does the system's switch for
+    animations.
+  - `/rain` takes any emoji, also a custom one, whose `mxc:` address then goes into
+    `top.ws42.scomm.effect_drop`.
+  - In a Go Secure bubble only the emoji is sent, sealed.
+
+### 6g. Shared code (a test, off by default)
+
+One file per encrypted chat that everyone in it can edit at once, in
+`lib/s_comm/code_editor/`. Switch it on under About > Advanced configurations >
+Shared code (test); it's then in the chat's menu. It's the first step
+towards code rooms: chats for working on a project together.
+
+- **Merging:** `SharedText` on [crdt_lf](https://pub.dev/packages/crdt_lf). Undo only
+  takes back your own edits.
+- **Sending:** `CodeConnection` has a LiveKit room of its own beside a call's, by
+  asking lk-jwt-service's `/get_token` for another slot. On Android it keeps LiveKit
+  from touching the phone's sound, which belongs to the call.
+- **Encryption:** every device has its own AES-GCM key, sent to the others' devices
+  as an encrypted to-device message, and a new one once somebody leaves the room. The
+  server sees who has the file open and how much they send.
+- **Not there yet:** saving (the file is gone once everyone has closed s-comm), more
+  than one file, languages other than Dart for the colours, and people on other
+  homeservers, whose LiveKit is another one.
+- **For VS Code:** its side of the link, with tests, is in commit `dabafbd`
+  (`extensions/vscode/`, `editor_link.dart`), taken out until something uses it.
 
 ### 6f. Main space emoji
 
@@ -637,6 +697,13 @@ go back to a lower version. `scripts/next-release.sh unstable` picks the number;
 - **For Claude sessions:** when your PR is a notable change that hasn't been tested on
   an Android phone, add the label `unstable` to it and say so in the PR and to the
   user. Don't add it to small fixes, or to changes someone tested on Android.
+
+**Previews of a pull request: done** (`.github/workflows/preview.yaml`). A PR with the
+label `preview` gets builds for every platform before it's merged, as the pre-release
+`preview-pr-<number>`. They are an app of their own, "s-comm test", which installs
+beside s-comm and has its own login. The tag isn't a version, so no app updates to
+one. Each push replaces the builds, and closing the PR deletes them. For Claude
+sessions: add the label when the user asks for builds of a branch.
 
 **In-app updates: done** (`lib/s_comm/updater.dart`). Release builds on Android,
 Windows and Linux (outside Nix) check GitHub at start and every 6 hours, download a

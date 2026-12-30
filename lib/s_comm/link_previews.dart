@@ -7,14 +7,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:fluffychat/s_comm/formatting/markdown.dart';
+import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:flutter/foundation.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
-// The same Markdown as the SDK's own sendTextEvent, which can't take extra
-// content.
-// ignore: implementation_imports
-import 'package:matrix/src/utils/markdown.dart';
 
 /// Link previews made by the sender, like Discord's, without giving away
 /// what people read: the sender's s-comm reads the page (title,
@@ -190,11 +189,17 @@ abstract class SCommLinkPreviews {
     if (imageUrl != null) {
       // The picture gets its own time limit, so a big or slow one leaves a
       // preview without a picture instead of no preview at all.
-      await _addImage(room, preview, page, imageUrl).timeout(
-        const Duration(seconds: 6),
-        onTimeout: () =>
-            Logs().w('s-comm: link preview picture too slow: $imageUrl'),
-      );
+      try {
+        preview.addAll(
+          await _picture(
+            room,
+            page,
+            imageUrl,
+          ).timeout(const Duration(seconds: 6)),
+        );
+      } catch (e) {
+        Logs().w('s-comm: no link preview picture: $imageUrl', e);
+      }
     }
     if (page.title == null &&
         page.description == null &&
@@ -204,68 +209,74 @@ abstract class SCommLinkPreviews {
     return preview;
   }
 
-  static Future<void> _addImage(
+  /// The part of a preview about its picture, once that is uploaded. Empty
+  /// if there is no picture to show.
+  static Future<Map<String, Object?>> _picture(
     Room room,
-    Map<String, Object?> preview,
     _Page page,
     Uri imageUrl,
   ) async {
     final client = room.client;
-    {
-      final image = await _download(
-        imageUrl,
-        maxBytes: 3 * 1024 * 1024,
-      ).catchError((_) => null);
-      final type = image?.headers['content-type']?.split(';').first.trim();
-      final bytes = image?.bodyBytes;
-      if (bytes != null && type != null && type.startsWith('image/')) {
-        preview['og:image:type'] = type;
-        preview['matrix:image:size'] = bytes.length;
-        // The picture's own size (pages often don't say), so other
-        // clients can show it in its own shape.
-        final size = await sCommPictureSize(bytes);
-        final width = size?.$1 ?? page.imageWidth;
-        final height = size?.$2 ?? page.imageHeight;
-        if (width != null) preview['og:image:width'] = width;
-        if (height != null) preview['og:image:height'] = height;
-        if (room.encrypted) {
-          final encrypted = await encryptFile(bytes);
-          final mxc = await client.uploadContent(
-            encrypted.data,
-            filename: 'preview',
-            contentType: 'application/octet-stream',
-          );
-          preview['beeper:image:encryption'] = {
-            'url': mxc.toString(),
-            'key': {
-              'kty': 'oct',
-              'alg': 'A256CTR',
-              'ext': true,
-              'k': encrypted.k,
-              'key_ops': ['encrypt', 'decrypt'],
-            },
-            'iv': encrypted.iv,
-            'hashes': {'sha256': encrypted.sha256},
-            'v': 'v2',
-          };
-        } else {
-          final mxc = await client.uploadContent(
-            bytes,
-            filename: 'preview',
-            contentType: type,
-          );
-          preview['og:image'] = mxc.toString();
-        }
-      }
+    final image = await _download(
+      imageUrl,
+      maxBytes: 3 * 1024 * 1024,
+      whole: true,
+    );
+    final type = image?.headers['content-type']?.split(';').first.trim();
+    final bytes = image?.bodyBytes;
+    if (bytes == null || type == null || !type.startsWith('image/')) {
+      return const {};
     }
+    // The picture's own size (pages often don't say), so other clients can
+    // show it in its own shape.
+    final size = await sCommPictureSize(bytes);
+    final about = {
+      'og:image:type': type,
+      'matrix:image:size': bytes.length,
+      'og:image:width': ?(size?.$1 ?? page.imageWidth),
+      'og:image:height': ?(size?.$2 ?? page.imageHeight),
+    };
+    if (!room.encrypted) {
+      final mxc = await client.uploadContent(
+        bytes,
+        filename: 'preview',
+        contentType: type,
+      );
+      return {...about, 'og:image': mxc.toString()};
+    }
+    final encrypted = await encryptFile(bytes);
+    final mxc = await client.uploadContent(
+      encrypted.data,
+      filename: 'preview',
+      contentType: 'application/octet-stream',
+    );
+    return {
+      ...about,
+      'beeper:image:encryption': {
+        'url': mxc.toString(),
+        'key': {
+          'kty': 'oct',
+          'alg': 'A256CTR',
+          'ext': true,
+          'k': encrypted.k,
+          'key_ops': ['encrypt', 'decrypt'],
+        },
+        'iv': encrypted.iv,
+        'hashes': {'sha256': encrypted.sha256},
+        'v': 'v2',
+      },
+    };
   }
 
   static const _userAgent =
       'Mozilla/5.0 (compatible; s-comm link preview; +https://github.com/LibertyLutherMoffitt/s-comm)';
 
+  /// Downloads [uri]. Of something bigger than [maxBytes] only the start,
+  /// which is enough of a page, or nothing if it has to be [whole].
   static Future<http.Response?> _download(
     Uri uri, {
     required int maxBytes,
+    bool whole = false,
   }) async {
     final client = http.Client();
     try {
@@ -281,7 +292,10 @@ abstract class SCommLinkPreviews {
         const Duration(seconds: 8),
       )) {
         bytes.add(chunk);
-        if (bytes.length > maxBytes) break;
+        if (bytes.length > maxBytes) {
+          if (whole) return null;
+          break;
+        }
       }
       return http.Response.bytes(
         bytes.takeBytes(),
@@ -328,15 +342,8 @@ abstract class SCommLinkPreviews {
       return _Page(url: uri.toString(), image: uri);
     }
     if (!type.contains('html')) return null;
-    return _parse(uri, utf8.decode(response.bodyBytes, allowMalformed: true));
-  }
-
-  /// What [_readPage] makes of [uri], for tests.
-  @visibleForTesting
-  static Future<Map<String, Object?>?> readPageForTest(Uri uri) async {
-    final p = await _readPage(uri);
-    if (p == null) return null;
-    return {'title': p.title, 'image': p.image?.toString()};
+    // Off the main thread: a big page takes a while.
+    return compute(_parseBytes, (uri, response.bodyBytes));
   }
 
   /// A page's title, description, site and picture, for tests.
@@ -352,25 +359,23 @@ abstract class SCommLinkPreviews {
     };
   }
 
+  static _Page _parseBytes((Uri, Uint8List) page) =>
+      _parse(page.$1, utf8.decode(page.$2, allowMalformed: true));
+
   static _Page _parse(Uri uri, String html) {
+    final document = html_parser.parse(html);
     final meta = <String, String>{};
-    for (final tag in RegExp(
-      r'<meta\b[^>]*>',
-      caseSensitive: false,
-    ).allMatches(html)) {
-      final attrs = _attributes(tag[0]!);
+    for (final tag in document.getElementsByTagName('meta')) {
+      final attrs = tag.attributes;
       final name = (attrs['property'] ?? attrs['name'])?.toLowerCase();
       final content = attrs['content'];
       if (name == null || content == null) continue;
-      meta.putIfAbsent(name, () => _unescape(content).trim());
+      meta.putIfAbsent(name, content.trim);
     }
     final title =
         meta['og:title'] ??
         meta['twitter:title'] ??
-        RegExp(
-          r'<title[^>]*>([^<]*)</title>',
-          caseSensitive: false,
-        ).firstMatch(html)?.group(1)?.let(_unescape).trim();
+        document.querySelector('title')?.text.trim();
     return _Page(
       url: meta['og:url'] ?? uri.toString(),
       title: _short(title, 300),
@@ -415,7 +420,7 @@ abstract class SCommLinkPreviews {
 
   static Uri? _uri(Uri page, Object? link) {
     if (link is! String || link.isEmpty) return null;
-    final resolved = page.resolve(_unescape(link));
+    final resolved = page.resolve(link);
     return resolved.isScheme('https') || resolved.isScheme('http')
         ? resolved
         : null;
@@ -425,13 +430,6 @@ abstract class SCommLinkPreviews {
     if (text == null || text.isEmpty) return null;
     return text.length <= max ? text : '${text.substring(0, max - 1)}…';
   }
-
-  static Map<String, String> _attributes(String tag) => {
-    for (final m in RegExp(
-      r'''([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))''',
-    ).allMatches(tag))
-      m[1]!.toLowerCase(): m[2] ?? m[3] ?? m[4] ?? '',
-  };
 
   static String _unescape(String s) => s
       .replaceAllMapped(RegExp(r'&#(x?)([0-9a-fA-F]+);'), (m) {
@@ -449,19 +447,22 @@ abstract class SCommLinkPreviews {
       .replaceAll('&amp;', '&');
 
   /// Sends [text] as `Room.sendTextEvent` would (mentions, Markdown,
-  /// replies, threads), with [previews] in it.
+  /// replies, threads), with [previews] and an [effect] ([SCommEffect.parse])
+  /// in it, and with [sCommMarkdown].
   static Future<EventId?> sendText(
     Room room,
     String text, {
-    required List<Map<String, Object?>> previews,
+    List<Map<String, Object?>> previews = const [],
+    String msgtype = MessageTypes.Text,
+    Map<String, Object?> effect = const {},
+    String? txid,
     Event? inReplyTo,
+    EventId? editEventId,
     EventId? threadRootEventId,
     EventId? threadLastEventId,
+    bool displayPendingEvent = true,
   }) {
-    final content = <String, dynamic>{
-      'msgtype': MessageTypes.Text,
-      'body': text,
-    };
+    final content = <String, dynamic>{'msgtype': msgtype, 'body': text};
 
     // Mentions, as in the SDK's sendTextEvent.
     var mentions =
@@ -494,7 +495,7 @@ abstract class SCommLinkPreviews {
       };
     }
 
-    final html = markdown(
+    final html = sCommMarkdown(
       text,
       getEmotePacks: () => room.getImagePacksFlat(ImagePackUsage.emoticon),
       getMention: room.getMention,
@@ -505,12 +506,16 @@ abstract class SCommLinkPreviews {
       content['format'] = 'org.matrix.custom.html';
       content['formatted_body'] = html;
     }
-    content[key] = previews;
+    if (previews.isNotEmpty) content[key] = previews;
+    content.addAll(effect);
     return room.sendEvent(
       content,
+      txid: txid,
       inReplyTo: inReplyTo,
+      editEventId: editEventId,
       threadRootEventId: threadRootEventId,
       threadLastEventId: threadLastEventId,
+      displayPendingEvent: displayPendingEvent,
     );
   }
 
@@ -547,10 +552,6 @@ class _Page {
     this.imageWidth,
     this.imageHeight,
   });
-}
-
-extension<T> on T {
-  R let<R>(R Function(T) f) => f(this);
 }
 
 /// A picture's width and height, read without decoding the whole picture.

@@ -10,6 +10,7 @@ import 'package:fluffychat/s_comm/go_secure/cipher.dart';
 import 'package:fluffychat/s_comm/go_secure/phrases.dart';
 import 'package:fluffychat/s_comm/go_secure/session.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
+import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart';
 // The SDK's own Markdown, as used for every other message, isn't exported.
@@ -347,14 +348,26 @@ class GoSecure {
     } else {
       session = _sessionForText(room.id, threadRootEventId);
     }
-    if (session == null && linkPreviews.isNotEmpty) {
+    final effect = parseCommands ? SCommEffect.parse(text, room) : null;
+    if (effect != null) {
+      // In a bubble it's only the emoji: what it does would be in the clear.
+      text = effect.text;
+      parseCommands = false;
+    }
+    final me = parseCommands ? RegExp(r'^/me\s+(?=\S)').firstMatch(text) : null;
+    if (session == null &&
+        (!parseCommands || me != null || !text.startsWith('/'))) {
       return SCommLinkPreviews.sendText(
         room,
-        text,
+        me == null ? text : text.substring(me.end),
         previews: linkPreviews,
+        msgtype: me == null ? MessageTypes.Text : MessageTypes.Emote,
+        effect: editEventId == null ? effect?.content ?? const {} : const {},
         inReplyTo: inReplyTo,
+        editEventId: editEventId,
         threadRootEventId: threadRootEventId,
         threadLastEventId: threadLastEventId,
+        displayPendingEvent: displayPendingEvent,
       );
     }
     if (session == null) {

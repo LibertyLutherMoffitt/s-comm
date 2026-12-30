@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026-Present s-comm contributors
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Test builds of a pull request with the label `preview`, for every platform,
+# as the pre-release preview-pr-<number>. They are an app of their own, "s-comm
+# test", and never an update for s-comm. Made again on every push, and deleted
+# when the pull request is closed.
+name: Preview
+
+on:
+  pull_request:
+    types: [ labeled, synchronize, closed ]
+
+# Runs with nothing to do get a group of their own, so they don't stop a build.
+concurrency:
+  group: >-
+    preview-${{ github.event.number }}-${{
+    (github.event.action == 'closed'
+    || github.event.action == 'labeled' && github.event.label.name == 'preview'
+    || github.event.action == 'synchronize'
+    && contains(github.event.pull_request.labels.*.name, 'preview'))
+    && 'build' || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Not for forks, which get neither the signing key nor a release.
+  build:
+    if: >-
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'labeled'
+      && github.event.label.name == 'preview'
+      || github.event.action == 'synchronize'
+      && contains(github.event.pull_request.labels.*.name, 'preview'))
+    uses: ./.github/workflows/build.yaml
+    with:
+      ref: ${{ github.event.pull_request.head.sha }}
+      tag: ''
+      preview: pr-${{ github.event.number }}
+    secrets: inherit
+
+  publish:
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: ./scripts/publish-preview.sh
+
+  remove:
+    if: >-
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: preview-pr-${{ github.event.number }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release delete "$TAG" --yes --cleanup-tag
+          fi
