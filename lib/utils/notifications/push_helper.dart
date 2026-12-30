@@ -15,6 +15,7 @@ import 'package:fluffychat/s_comm/branding.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/late_decryption.dart';
+import 'package:fluffychat/s_comm/live_messages/live_message.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/push_awake.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
@@ -273,6 +274,7 @@ Future<void> _tryPushHelper(
   // s-comm: the user's notification hooks can change or hide the text.
   final originalBody =
       // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
+      LiveMessages.previewOf(event) ??
       sCommPictureLabel(event) ??
       // Calculate the body
       (event.type == EventTypes.Encrypted

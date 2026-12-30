@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/chat_app_bar_list_tile.dart';
+import 'package:fluffychat/s_comm/live_messages/live_message.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_modal_action_popup.dart';
@@ -50,8 +51,9 @@ class PinnedEvents extends StatelessWidget {
                       event.senderId == event.room.client.userID
                           ? l10n.you
                           : event.senderFromMemoryOrFallback.calcDisplayname(),
-                      // s-comm: a poll's question
-                      (sCommPollPreview(event) ??
+                      // s-comm: a poll's question, no live message's code
+                      (LiveMessages.previewOf(event) ??
+                              sCommPollPreview(event) ??
                               event.calcLocalizedBody(
                                 MatrixLocals(l10n),
                                 hideReply: true,
@@ -90,7 +92,8 @@ class PinnedEvents extends StatelessWidget {
                   event.senderId == event.room.client.userID
                       ? L10n.of(context).you
                       : event.senderFromMemoryOrFallback.calcDisplayname(),
-                  (sCommPollPreview(event) ??
+                  (LiveMessages.previewOf(event) ??
+                          sCommPollPreview(event) ??
                           event.calcLocalizedBody(
                             MatrixLocals(L10n.of(context)),
                             hideReply: true,

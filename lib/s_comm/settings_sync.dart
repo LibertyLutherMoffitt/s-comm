@@ -68,6 +68,7 @@ final Map<String, Object> sCommSyncedSettings = {
     SCommSettings.gameCards,
     SCommSettings.messageEffects,
     SCommSettings.composerPreview,
+    SCommSettings.sendLiveMessages,
     SCommSettings.feed,
     SCommSettings.feedPictures,
     SCommSettings.wordle,

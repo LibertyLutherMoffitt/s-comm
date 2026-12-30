@@ -598,6 +598,7 @@ class Message extends StatelessWidget {
                                               timeline: timeline,
                                               selected: selected,
                                               bigEmojis: bigEmojis,
+                                              sCommOriginal: event,
                                               // s-comm: forwards say so.
                                             ).sCommForwarded(textColor),
                                             // s-comm: translation, if any.

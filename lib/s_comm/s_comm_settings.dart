@@ -98,6 +98,13 @@ abstract class SCommSettings {
   /// How a message with formatting will look, above the message field.
   static const composerPreview = SCommSetting<bool>('$_p.chat.preview', true);
 
+  /// Whether code you write in `<s-comm code>` is sent as a live message
+  /// (lib/s_comm/live_messages/). They are shown either way.
+  static const sendLiveMessages = SCommSetting<bool>(
+    '$_p.chat.send_live_messages',
+    false,
+  );
+
   /// The shared file in a chat's menu, a test (lib/s_comm/code_editor/).
   /// Switched on under About > Advanced configurations.
   static const sharedCode = SCommSetting<bool>('$_p.code.enabled', false);

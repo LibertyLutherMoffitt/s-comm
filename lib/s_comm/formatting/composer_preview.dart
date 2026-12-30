@@ -12,6 +12,9 @@ import 'package:fluffychat/s_comm/cards/card.dart';
 import 'package:fluffychat/s_comm/cards/card_view.dart';
 import 'package:fluffychat/s_comm/formatting/markdown.dart';
 import 'package:fluffychat/s_comm/formatting/maths.dart';
+import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
+import 'package:fluffychat/s_comm/live_messages/live_message.dart';
+import 'package:fluffychat/s_comm/live_messages/live_message_view.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -25,10 +28,20 @@ class SCommComposerPreview extends StatefulWidget {
   final Room room;
   final TextEditingController text;
 
+  /// What a live message will know when it's sent.
+  final String? thread;
+  final Event? replyTo;
+  final Event? editing;
+  final Timeline? timeline;
+
   const SCommComposerPreview({
     super.key,
     required this.room,
     required this.text,
+    this.thread,
+    this.replyTo,
+    this.editing,
+    this.timeline,
   });
 
   /// What [text] will look like, or null if that's how it already looks.
@@ -83,7 +96,13 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
       old.text.removeListener(_onChanged);
       widget.text.addListener(_onChanged);
     }
-    if (old.text != widget.text || old.room.id != widget.room.id) _render();
+    if (old.text != widget.text ||
+        old.room.id != widget.room.id ||
+        old.thread != widget.thread ||
+        old.replyTo?.eventId != widget.replyTo?.eventId ||
+        old.editing?.eventId != widget.editing?.eventId) {
+      _render();
+    }
   }
 
   @override
@@ -107,7 +126,65 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
     });
   }
 
+  /// A live message's text, or why it won't be one. False if it isn't meant
+  /// to be one.
+  bool _renderLive() {
+    _card = null;
+    final text = widget.text.text.trim();
+    if (!SCommSettings.composerPreview.value ||
+        !text.startsWith(LiveMessages.start)) {
+      return false;
+    }
+    final code = LiveMessages.codeIn(text);
+    _html = '';
+    if (!SCommSettings.sendLiveMessages.value) {
+      // Nothing to say about it until it's a whole one.
+      if (code == null) return false;
+      _mistake =
+          'Sent as ordinary text. Turn on "Send live messages" in '
+          'Settings > s-comm > Messages to run it.';
+      return true;
+    }
+    if (code == null) {
+      _mistake = 'Not live yet: it has to end with ${LiveMessages.end}';
+      return true;
+    }
+    final timeline = widget.timeline;
+    final editing = widget.editing;
+    if (goSecureKeepsDraft(
+      widget.room,
+      thread: widget.thread,
+      editEvent: editing,
+      timeline: timeline,
+    )) {
+      _mistake = 'Go Secure messages are sent as ordinary text.';
+      return true;
+    }
+    final result = LiveMessages.run(
+      code,
+      editing != null && timeline != null
+          ? LiveMessages.contextOf(
+              editing,
+              timeline,
+              replyTo: LiveMessages.replyToOf(editing, timeline),
+            )
+          : LiveMessages.draftContext(
+              widget.room,
+              replyTo: widget.replyTo,
+              timeline: timeline,
+            ),
+      room: LiveMessages.roomContext(widget.room),
+    );
+    final shown = result.text;
+    if (shown != null) {
+      _html = liveMessageHtml(shown, widget.room);
+    }
+    _mistake = result.error == null ? null : 'Not live: ${result.error}';
+    return true;
+  }
+
   void _render() {
+    if (_renderLive()) return;
     final html =
         SCommSettings.composerPreview.value && AppSettings.renderHtml.value
         ? SCommComposerPreview.htmlOf(widget.room, widget.text.text)
@@ -118,9 +195,10 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
         : null;
     _mistake = html == null
         ? null
-        : SCommMaths.sourcesIn(
-            html,
-          ).where((tex) => !SCommMaths.isValid(tex)).firstOrNull;
+        : SCommMaths.sourcesIn(html)
+              .where((tex) => !SCommMaths.isValid(tex))
+              .map((tex) => 'Not valid LaTeX: $tex')
+              .firstOrNull;
   }
 
   @override
@@ -154,32 +232,33 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Semantics(
-                        label: 'Preview',
-                        child: card != null
-                            ? SCommCardView(
-                                card,
-                                room: widget.room,
-                                preview: true,
-                              )
-                            : HtmlMessage(
-                                html: html,
-                                room: widget.room,
-                                textColor: theme.colorScheme.onSurface,
-                                fontSize: AppConfig.messageFontSize,
-                                linkStyle: TextStyle(
-                                  fontFamily: SCommLook.exactFont,
-                                  color: theme.colorScheme.primary,
+                      if (html.isNotEmpty)
+                        Semantics(
+                          label: 'Preview',
+                          child: card != null
+                              ? SCommCardView(
+                                  card,
+                                  room: widget.room,
+                                  preview: true,
+                                )
+                              : HtmlMessage(
+                                  html: html,
+                                  room: widget.room,
+                                  textColor: theme.colorScheme.onSurface,
                                   fontSize: AppConfig.messageFontSize,
-                                  decoration: TextDecoration.underline,
+                                  linkStyle: TextStyle(
+                                    fontFamily: SCommLook.exactFont,
+                                    color: theme.colorScheme.primary,
+                                    fontSize: AppConfig.messageFontSize,
+                                    decoration: TextDecoration.underline,
+                                  ),
+                                  // Not sent yet, so there's nothing to open.
+                                  onOpen: (_) {},
                                 ),
-                                // Not sent yet, so there's nothing to open.
-                                onOpen: (_) {},
-                              ),
-                      ),
+                        ),
                       if (mistake != null)
                         Text(
-                          'Not valid LaTeX: $mistake',
+                          mistake,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(

@@ -21,6 +21,7 @@ import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/message.dart';
 import 'package:fluffychat/s_comm/link_preview_cards.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
+import 'package:fluffychat/s_comm/live_messages/live_message_view.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/shared_theme.dart';
 import 'package:fluffychat/s_comm/text_direction.dart';
@@ -48,6 +49,9 @@ class MessageContent extends StatelessWidget {
   final bool selected;
   final Set<String> bigEmojis;
 
+  /// s-comm: the message without its edits, if [event] is one of them.
+  final Event? sCommOriginal;
+
   const MessageContent(
     this.event, {
     this.onInfoTab,
@@ -58,6 +62,7 @@ class MessageContent extends StatelessWidget {
     required this.borderRadius,
     required this.selected,
     required this.bigEmojis,
+    this.sCommOriginal,
   });
 
   @override
@@ -258,13 +263,22 @@ class MessageContent extends StatelessWidget {
                     ],
                   );
             // s-comm: rhysfuller.com game links get a card with the board.
-            return SCommGameCards(
+            final withCards = SCommGameCards(
               text: event.calcUnlocalizedBody(
                 hideReply: true,
                 plaintextBody: true,
               ),
               room: event.room,
               child: message,
+            );
+            // s-comm: code that makes the message's text.
+            return LiveMessageView(
+              event: event,
+              original: sCommOriginal ?? event,
+              timeline: timeline,
+              textColor: textColor,
+              linkColor: linkColor,
+              child: withCards,
             );
         }
       case PollEventContent.startType:
