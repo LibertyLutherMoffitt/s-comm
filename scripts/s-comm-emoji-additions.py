@@ -70,6 +70,9 @@ def dart(text):
     return "'" + text.replace('\\', '\\\\').replace("'", "\\'").replace('$', '\\$') + "'"
 
 
+# The written file's own header, which REUSE would otherwise read as this
+# script's.
+# REUSE-IgnoreStart
 out = [
     '// SPDX-FileCopyrightText: 2026-Present s-comm contributors',
     '//',
@@ -86,6 +89,7 @@ out = [
     '/// the first) and the emoji itself.',
     'const sCommEmojiAdditions = <(Category, String?, Emoji)>[',
 ]
+# REUSE-IgnoreEnd
 for cat, after, emoji, name, tone in additions:
     skin = ', hasSkinTone: true' if tone else ''
     after_text = 'null' if after is None else dart(after)
