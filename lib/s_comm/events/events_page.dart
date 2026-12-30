@@ -6,6 +6,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/events/known_events.dart';
+import 'package:fluffychat/s_comm/events/reminder_ui.dart';
 import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/rail_item.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -37,7 +38,7 @@ class EventsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final clients = Matrix.of(context).widget.clients;
-    Room? roomOf(String clientName, String roomId) => clients
+    Room? roomOf(String? clientName, String roomId) => clients
         .where((client) => client.clientName == clientName)
         .firstOrNull
         ?.getRoomById(RoomId(roomId));
@@ -51,7 +52,12 @@ class EventsPage extends StatelessWidget {
               ? CloseButton(onPressed: () => context.go('/rooms'))
               : BackButton(onPressed: () => context.go('/rooms')),
         ),
-        title: const Text('Events'),
+        title: const Text('Events and reminders'),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => sCommNewReminder(context),
+        icon: const Icon(Icons.notification_add_outlined),
+        label: const Text('New reminder'),
       ),
       body: SafeArea(
         child: ListenableBuilder(
@@ -67,6 +73,8 @@ class EventsPage extends StatelessWidget {
             ];
             final reminders = SCommReminders.all;
             return ListView(
+              // Room for the button.
+              padding: const EdgeInsets.only(bottom: 88),
               children: [
                 const _Heading('Coming up'),
                 if (events.isEmpty)
@@ -95,8 +103,8 @@ class EventsPage extends StatelessWidget {
                 const _Heading('Reminders on this device'),
                 if (reminders.isEmpty)
                   const _Nothing(
-                    'None set. "Remind me" is in the menu of every message, '
-                    'and on events.',
+                    'None set. Write one with the button here, or pick '
+                    '"Remind me" on an event or in the menu of any message.',
                   ),
                 for (final reminder in reminders)
                   ListTile(
@@ -107,20 +115,26 @@ class EventsPage extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     subtitle: Text(
-                      '${sCommCapitalized(sCommWhen(context, reminder.at))} · '
-                      '${nameOf(roomOf(reminder.clientName, reminder.roomId))}',
+                      [
+                        sCommCapitalized(sCommWhen(context, reminder.at)),
+                        if (reminder.roomId case final roomId?)
+                          nameOf(roomOf(reminder.clientName, roomId)),
+                      ].join(' · '),
                     ),
                     trailing: IconButton(
                       tooltip: 'Remove this reminder',
                       icon: const Icon(Icons.close),
                       onPressed: () => SCommReminders.remove(reminder),
                     ),
-                    onTap: () => _open(
-                      context,
-                      reminder.clientName,
-                      reminder.roomId,
-                      reminder.eventId,
-                    ),
+                    onTap: switch (reminder) {
+                      SCommReminder(
+                        :final clientName?,
+                        :final roomId?,
+                        :final eventId?,
+                      ) =>
+                        () => _open(context, clientName, roomId, eventId),
+                      _ => null,
+                    },
                   ),
               ],
             );
@@ -190,7 +204,7 @@ class SCommEventsSettings extends StatelessWidget {
     title: 'Events and reminders',
     subtitle:
         'Plan something in a chat from the + menu, and see who comes. '
-        '"Remind me" is on events and in the menu of every message. They all '
-        'have a page beside your spaces.',
+        '"Remind me" is on events and in the menu of every message, and you '
+        'can write reminders of your own on their page beside your spaces.',
   );
 }

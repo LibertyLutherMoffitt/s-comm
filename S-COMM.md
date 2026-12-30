@@ -459,7 +459,8 @@ Translate is in the right-click menu since the third bug batch.
     encrypt reactions, so the homeservers see who answered what to which message, but not
     what it says.
   - Whoever sent it can change it. In a Go Secure bubble it's sealed text without the card.
-- **Reminders** for events and any message ("Remind me" in its menu). They stay on the
+- **Reminders** for events, for any message ("Remind me" in its menu), and ones you write
+  yourself, with "New reminder" on the Events page. They stay on the
   device, as account data isn't encrypted.
   - Android: an alarm of the system (`AlarmManager`) shows the notification, without
     starting s-comm, also after a restart. For an event there's also an alarm in the clock

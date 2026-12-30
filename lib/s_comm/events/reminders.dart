@@ -18,12 +18,15 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:matrix/matrix.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-/// A notification about a message or an event, at a time you picked.
+/// A notification at a time you picked: about a message, an event, or just
+/// something you wrote yourself.
 class SCommReminder {
   final String id;
-  final String clientName;
-  final String roomId;
-  final String eventId;
+
+  /// Null for one you wrote yourself, which is in no chat.
+  final String? clientName;
+  final String? roomId;
+  final String? eventId;
 
   final String title;
   final String text;
@@ -34,9 +37,9 @@ class SCommReminder {
 
   const SCommReminder({
     required this.id,
-    required this.clientName,
-    required this.roomId,
-    required this.eventId,
+    this.clientName,
+    this.roomId,
+    this.eventId,
     required this.title,
     required this.text,
     required this.at,
@@ -47,9 +50,9 @@ class SCommReminder {
     final before = json['before'] as int?;
     return SCommReminder(
       id: json['id'] as String,
-      clientName: json['client'] as String,
-      roomId: json['room'] as String,
-      eventId: json['event'] as String,
+      clientName: json['client'] as String?,
+      roomId: json['room'] as String?,
+      eventId: json['event'] as String?,
       title: json['title'] as String,
       text: json['text'] as String,
       at: DateTime.fromMillisecondsSinceEpoch(json['at'] as int),
@@ -59,9 +62,9 @@ class SCommReminder {
 
   Map<String, Object?> toJson() => {
     'id': id,
-    'client': clientName,
-    'room': roomId,
-    'event': eventId,
+    'client': ?clientName,
+    'room': ?roomId,
+    'event': ?eventId,
     'title': title,
     'text': text,
     'at': at.millisecondsSinceEpoch,
@@ -285,11 +288,14 @@ abstract class SCommReminders {
   );
 
   /// Opens the chat when it's tapped, like a message's.
-  static String _payload(SCommReminder reminder) => FluffyChatPushPayload(
-    reminder.clientName,
-    reminder.roomId,
-    reminder.eventId,
-  ).toString();
+  /// One without a chat only opens s-comm.
+  static String? _payload(SCommReminder reminder) => reminder.roomId == null
+      ? null
+      : FluffyChatPushPayload(
+          reminder.clientName,
+          reminder.roomId,
+          reminder.eventId,
+        ).toString();
 
   /// Has Android show it when it's time.
   static Future<void> _set(SCommReminder reminder) async {

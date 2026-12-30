@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/events/event_card.dart';
@@ -35,6 +36,7 @@ void main() {
       id: RoomId('!room:example.org'),
       client: await prepareTestClient(loggedIn: true),
     );
+    await AppSettings.store.clear();
     await SCommSettings.events.setItem(true);
   });
 
@@ -192,6 +194,18 @@ void main() {
     await tester.pump();
     expect(SCommReminders.all.map((r) => r.id), ['next']);
     SCommReminders.stop();
+  });
+
+  test('a reminder of your own is in no chat, and stays', () async {
+    await SCommReminders.save(
+      SCommReminder(id: 'own', title: 'Reminder', text: 'Buy milk', at: start),
+    );
+    await SCommReminders.removeForClient(room.client.clientName);
+    await SCommReminders.eventChanged(r'$party', null);
+    final own = SCommReminders.all.single;
+    expect(own.text, 'Buy milk');
+    expect(own.roomId, isNull);
+    expect(own.at, start);
   });
 
   test('signing out takes its events and reminders along', () async {

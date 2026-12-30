@@ -11,6 +11,7 @@ import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -58,6 +59,30 @@ Future<void> sCommRemindOfMessage(
       eventId: event.eventId,
       title: 'Reminder · ${event.room.getLocalizedDisplayname(locals)}',
       text: text.characters.take(300).toString(),
+      at: at,
+    ),
+  );
+}
+
+/// Asks what to be reminded of, and when. It isn't sent anywhere.
+Future<void> sCommNewReminder(BuildContext context) async {
+  final text = await showTextInputDialog(
+    context: context,
+    title: 'New reminder',
+    hintText: 'What to remind you of',
+    okLabel: 'Next',
+    cancelLabel: 'Cancel',
+    maxLength: 300,
+  );
+  if (text == null || text.trim().isEmpty || !context.mounted) return;
+  final at = await sCommPickTime(context, title: 'Remind me', subtitle: _where);
+  if (at == null || !context.mounted) return;
+  await _save(
+    context,
+    SCommReminder(
+      id: 'own.${DateTime.now().microsecondsSinceEpoch}',
+      title: 'Reminder',
+      text: text.trim(),
       at: at,
     ),
   );
