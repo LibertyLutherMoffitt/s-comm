@@ -50,6 +50,9 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final presetId = SCommSettings.themePreset.value;
+    final primary =
+        ThemeController.of(context).primaryColor ??
+        Color(AppSettings.colorSchemeSeedInt.value);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -95,12 +98,8 @@ class _SCommLookSettingsState extends State<SCommLookSettings> {
         ListTile(
           title: const Text('Main colour'),
           subtitle: const Text('Any colour, or one of the presets'),
-          trailing: _Swatch(ThemeController.of(context).primaryColor),
-          onTap: () => _pick(
-            'Main colour',
-            ThemeController.of(context).primaryColor,
-            _setPrimary,
-          ),
+          trailing: _Swatch(primary),
+          onTap: () => _pick('Main colour', primary, _setPrimary),
         ),
         ListTile(
           title: const Text('Background colour'),

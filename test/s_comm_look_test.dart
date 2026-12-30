@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
@@ -236,5 +237,69 @@ void main() {
     await tester.tap(runes);
     await tester.pumpAndSettle();
     expect(SCommLook.showsRunes, isFalse);
+  });
+
+  testWidgets('picking a look updates the switches beside it', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(600, 3000);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ThemeBuilder(
+        builder: (context, mode, color) => const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(child: SCommLookSettings()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    bool isOn(String title) => tester
+        .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title))
+        .value;
+    for (final id in ['amoled_runic', SCommLook.defaultPresetId]) {
+      final look = preset(id);
+      await tester.tap(find.widgetWithText(ChoiceChip, look.name));
+      await tester.pumpAndSettle();
+      expect(isOn('AMOLED black'), look.amoled);
+      expect(isOn('White text'), look.whiteText);
+    }
+  });
+
+  testWidgets("the default is brass, not the system's colour", (tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      DynamicColorPlugin.channel,
+      (call) async => call.method == DynamicColorPlugin.accentColorMethodName
+          ? 0xFF0000FF
+          : null,
+    );
+    addTearDown(
+      () =>
+          messenger.setMockMethodCallHandler(DynamicColorPlugin.channel, null),
+    );
+    Color? system;
+    Color? seed;
+    await tester.pumpWidget(
+      ThemeBuilder(
+        builder: (context, mode, color) {
+          seed = color;
+          return DynamicColorBuilder(
+            builder: (light, _) {
+              system = light?.primary;
+              return const SizedBox.shrink();
+            },
+          );
+        },
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(system, isNotNull, reason: 'the system has a colour to offer');
+    expect(
+      seed ?? Color(AppSettings.colorSchemeSeedInt.value),
+      SCommLook.brass,
+    );
   });
 }
