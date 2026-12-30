@@ -11,6 +11,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/formatting/copy_code.dart';
 import 'package:fluffychat/s_comm/formatting/languages.dart';
 import 'package:fluffychat/s_comm/formatting/maths.dart';
+import 'package:fluffychat/s_comm/formatting/timestamps.dart';
 import 'package:fluffychat/s_comm/line_breaks.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
@@ -96,6 +97,7 @@ class HtmlMessage extends StatelessWidget {
     'rt',
     'html',
     'body',
+    'time', // s-comm
   };
 
   static const Set<String> ignoredHtmlTags = {'mx-reply'};
@@ -217,6 +219,13 @@ class HtmlMessage extends StatelessWidget {
     // s-comm: LaTeX formulas.
     final maths = SCommMaths.render(node, fontSize: fontSize, color: textColor);
     if (maths != null) return maths;
+    // s-comm: times, in the reader's own time zone.
+    final time = SCommTimestamps.render(
+      node,
+      fontSize: fontSize,
+      color: textColor,
+    );
+    if (time != null) return time;
 
     switch (node.localName) {
       case 'br':

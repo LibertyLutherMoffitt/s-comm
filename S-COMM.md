@@ -91,6 +91,11 @@ linux/my_application.cc, as the pasteboard plugin only reads pictures there); ma
 space emoji packs everywhere ([6f](#6f-main-space-emoji)); and GIFs
 ([6g](#6g-gifs)).
 
+"Everything app" batch, each part off until it's turned on, and not tested on a phone
+yet: a page with all your games and Android Home screen widgets
+([6h](#6h-your-games-and-the-home-screen)), cards ([6i](#6i-cards)), and events and
+reminders ([6j](#6j-events-and-reminders)).
+
 Fourth bug batch (items 18-23): at most five quick reactions, sorted by dragging
 them in the emoji picker's row (`SCommQuickReactions.max`); custom emojis in the
 emoji picker (`lib/s_comm/custom_emoji.dart`): a row of the room's packs, found by a
@@ -428,6 +433,61 @@ Translate is in the right-click menu since the third bug batch.
   - Other apps show the usual coloured squares. In a Go Secure bubble it's sealed text
     without the card. Anyone could send a made-up result.
 
+### 6h. Your games and the Home screen
+
+- **The Games page** (`lib/s_comm/games_page/`) lists your games that go on, those waiting
+  for you first. It has its own switch in Settings → s-comm → rhysfuller.com, off at first.
+  Then it's in the rail with your spaces, with a light when it's your turn, and in the menu
+  behind your profile picture. A tap opens the board.
+  - The games come from the links this device saw in chats, the Tic-Tac-Toe seats it has,
+    and, once you're signed in, your account's Acquire, Hnefatafl and Senet games on the
+    site (`/api/<game>/games/`).
+  - Only games whose state the app can read. For Power Grid, Diplomacy and the others the
+    site has to let the `play` scope in, and best of all into `/api/games/your-turn/`, which
+    has every game in one answer.
+- **Home screen widgets** (Android, `home_widgets.dart`, `SCommHomeWidgets.kt`): a list of
+  your games, with today's Wordle and Quotes if those are on, and a small one with how many
+  games wait for you.
+  - They have the wallpaper's colours on Android 12 and later, and purple before that, and
+    follow the phone's light or dark mode.
+  - The manifest has them disabled, so they aren't in Android's list of widgets until the
+    switch is on. The switch isn't synced.
+  - Android runs a job about every half hour while there is a widget and the phone is
+    online. It starts s-comm in the background like a push does. Android may wait longer
+    while the phone isn't used. They are also redrawn whenever s-comm loads your games.
+
+### 6i. Cards
+
+- A message that starts with `<card>` is drawn as a card (`lib/s_comm/cards/`). It's for
+  bots mostly. The tags are in [CARDS.md](CARDS.md). Off until it's turned on in Settings →
+  s-comm → Messages.
+- The parser is our own and lenient: only known tags count, so nothing in a message can
+  bring in other HTML. Pictures are `mxc:` only, links `http(s)` only, and buttons ask.
+- With cards on, a card you send gets an HTML version beside it for other apps.
+
+### 6j. Events and reminders
+
+- **Events** (`lib/s_comm/events/`): "Create an event" in the composer's + menu sends an
+  ordinary message with what, when and where, and `top.ws42.scomm.event` for the card. Off
+  until it's turned on in Settings → s-comm → Messages.
+  - People answer with a reaction, ✅, ❔ or ❌, so it works from every app. Matrix doesn't
+    encrypt reactions, so the homeservers see who answered what to which message, but not
+    what it says.
+  - Whoever sent it can change it. In a Go Secure bubble it's sealed text without the card.
+- **Reminders** for events, for any message ("Remind me" in its menu), and ones you write
+  yourself, with "New reminder" on the Events page. They stay on the
+  device, as account data isn't encrypted.
+  - Android: an alarm of the system (`AlarmManager`) shows the notification, without
+    starting s-comm, also after a restart. For an event there's also an alarm in the clock
+    app, for the coming day (all that app takes), and adding it to the calendar app. Both
+    open filled in, so s-comm needs no access to the calendar.
+  - Desktop and web: only while s-comm runs. What was missed shows at the next start.
+  - One set before an event moves along when the event does, and goes when it's deleted, as
+    soon as this device hears of it: s-comm has to have synced since.
+- **The Events page** has what's coming up in all chats, and your reminders. It only knows
+  events this device came across (`known_events.dart`), since the server can't look for
+  them in encrypted chats.
+
 ### 6f. Formatting and message effects
 
 - **Markdown** (`lib/s_comm/formatting/markdown.dart`): typed text goes through
@@ -441,6 +501,13 @@ Translate is in the right-click menu since the third bug batch.
   valid LaTeX is shown as code. `\( \)` and `\[ \]` work too, as chatbots write them.
   - **Copy LaTeX** is in the message's right-click menu, for the formula under the mouse or
     else all of them, and in the ⋮ menu of a selected message.
+- **Timestamps** (`timestamps.dart`): `<t:1798914600:R>` as on Discord, with its letters
+  (`t T d D f F R`), or "Insert a time" in the composer's + menu. Everyone sees it in their
+  own time zone, and `R` ("in 3 hours") keeps up. Off until it's turned on in Settings →
+  s-comm → Messages.
+  - The message's HTML has `<time datetime>` with the time in UTC inside, which is what other
+    apps show. The plain text keeps what was typed, so it can be edited, and that's what
+    Element's notifications show. Typed in another app, s-comm still draws it.
 - **Preview** (`composer_preview.dart`): above the message field while the message has
   formatting, with what's wrong with a formula. Settings → s-comm → Messages turns it off.
 - **Code** (`languages.dart`, `language_words.dart`): blocks are coloured by the `highlight`

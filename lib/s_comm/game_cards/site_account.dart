@@ -43,18 +43,26 @@ abstract class SiteAccount {
   static const _clientId = 's-comm';
   static const _scope = 'play feed';
 
-  static Future<GameJson> get(Uri url) =>
-      _request((headers) => GameApi.client.get(url, headers: headers));
+  static Future<GameJson> get(Uri url) async => GameApi.read(
+    await _request((headers) => GameApi.client.get(url, headers: headers)),
+  );
 
-  static Future<GameJson> post(Uri url, GameJson body) => _request(
-    (headers) => GameApi.client.post(
-      url,
-      headers: {...headers, 'Content-Type': 'application/json'},
-      body: jsonEncode(body),
+  /// The same for what the site answers with a list.
+  static Future<List<GameJson>> getList(Uri url) async => GameApi.readList(
+    await _request((headers) => GameApi.client.get(url, headers: headers)),
+  );
+
+  static Future<GameJson> post(Uri url, GameJson body) async => GameApi.read(
+    await _request(
+      (headers) => GameApi.client.post(
+        url,
+        headers: {...headers, 'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      ),
     ),
   );
 
-  static Future<GameJson> _request(
+  static Future<http.Response> _request(
     Future<http.Response> Function(Map<String, String> headers) send,
   ) async {
     Future<http.Response> attempt(_Tokens? tokens) => send({
@@ -73,7 +81,7 @@ abstract class SiteAccount {
             response.statusCode == 403 || response.body.contains('"sign_in"'),
       );
     }
-    return GameApi.read(response);
+    return response;
   }
 
   /// Whether the sign-in is from before s-comm asked for this permission too.

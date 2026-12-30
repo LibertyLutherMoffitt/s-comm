@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scomm_widget_games">Games</string>
+    <string name="scomm_widget_games_waiting">Games · %1$d waiting for you</string>
+    <string name="scomm_widget_games_about">Your rhysfuller.com games, and whose turn it is</string>
+    <string name="scomm_widget_turns">Your turn</string>
+    <string name="scomm_widget_turns_about">How many games wait for you</string>
+    <string name="scomm_widget_loading">Open s-comm to load your games</string>
+    <string name="scomm_widget_none">No games going on</string>
+    <color name="scomm_widget_background">#FFFBF7FC</color>
+    <color name="scomm_widget_text">#FF1D1A20</color>
+    <color name="scomm_widget_quiet">#FF4A454E</color>
+    <color name="scomm_widget_accent">#FF7A3E96</color>
+</resources>

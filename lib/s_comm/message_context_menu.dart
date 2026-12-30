@@ -6,6 +6,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/s_comm/copy_image.dart';
 import 'package:fluffychat/s_comm/custom_emoji.dart';
+import 'package:fluffychat/s_comm/events/reminder_ui.dart';
 import 'package:fluffychat/s_comm/formatting/maths.dart';
 import 'package:fluffychat/s_comm/gifs/gif_sending.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
@@ -103,6 +104,8 @@ Future<void> showMessageContextMenu(
       if (latex != null)
         _Item(_Action.copyLatex, Icons.functions, 'Copy LaTeX'),
       _Item(_Action.forward, Icons.forward_outlined, l10n.forward),
+      if (sCommCanRemind(event))
+        _Item(_Action.remind, Icons.notification_add_outlined, 'Remind me'),
       if (canPin)
         _Item(
           _Action.pin,
@@ -133,6 +136,12 @@ Future<void> showMessageContextMenu(
   if (!controller.mounted || action == null) return;
   if (action == _Action.copyLatex) {
     await Clipboard.setData(ClipboardData(text: latex!));
+    return;
+  }
+  if (action == _Action.remind) {
+    if (context.mounted) {
+      await sCommRemindOfMessage(context, event, controller.timeline!);
+    }
     return;
   }
   if (action == _Action.copySelection) {
@@ -179,6 +188,7 @@ Future<void> showMessageContextMenu(
         _Action.copyLatex ||
         _Action.copyImage ||
         _Action.favoriteGif ||
+        _Action.remind ||
         _Action.translate:
       break;
     case _Action.reactions:
@@ -231,6 +241,7 @@ enum _Action {
   translate,
   copyLatex,
   forward,
+  remind,
   pin,
   save,
   select,

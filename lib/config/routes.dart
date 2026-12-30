@@ -37,7 +37,9 @@ import 'package:fluffychat/s_comm/browser_back.dart';
 import 'package:fluffychat/s_comm/code_editor/code_page.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_game_page.dart';
+import 'package:fluffychat/s_comm/events/events_page.dart';
 import 'package:fluffychat/s_comm/feed/feed_page.dart';
+import 'package:fluffychat/s_comm/games_page/games_page.dart';
 import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
 import 'package:fluffychat/s_comm/page_route.dart';
 import 'package:fluffychat/s_comm/s_comm_settings_page.dart';
@@ -422,6 +424,22 @@ abstract class AppRoutes {
                     defaultPageBuilder(context, state, DailyGamePage(game)),
                 redirect: loggedOutRedirect,
               ),
+            // s-comm: all your games, and the events of all chats.
+            GoRoute(
+              path: 'games',
+              pageBuilder: (context, state) => defaultPageBuilder(
+                context,
+                state,
+                GamesPage(open: state.uri.queryParameters['open']),
+              ),
+              redirect: loggedOutRedirect,
+            ),
+            GoRoute(
+              path: 'events',
+              pageBuilder: (context, state) =>
+                  defaultPageBuilder(context, state, const EventsPage()),
+              redirect: loggedOutRedirect,
+            ),
             // s-comm: search in all chats.
             GoRoute(
               path: 'search',

@@ -61,6 +61,20 @@ class GameLink {
 
   const GameLink(this.kind, this.id);
 
+  /// How s-comm stores it, like "senet/12".
+  String get name => '${kind.name}/$id';
+
+  /// The game with a [GameLink.name], or null if that's something else.
+  static GameLink? named(String name) {
+    final slash = name.indexOf('/');
+    if (slash < 0) return null;
+    final kind = GameKind.values.asNameMap()[name.substring(0, slash)];
+    if (kind == null) return null;
+    final link = GameLink(kind, name.substring(slash + 1));
+    // It has to look like an ID, as it goes into the site's addresses.
+    return parseUrl('${link.page}') == link ? link : null;
+  }
+
   static const _site = 'https://rhysfuller.com';
 
   /// Rebuilt from the game and its id, so a card can only ever open or ask
@@ -79,6 +93,9 @@ class GameLink {
 
   /// Your account, and the Matrix name linked to it.
   static final me = Uri.parse('$_site/api/play/me/');
+
+  /// Your games of a kind, over or not. Only where you play as your account.
+  static Uri mine(GameKind kind) => Uri.parse('$_site/api/${kind.name}/games/');
 
   static Uri create(GameKind kind) =>
       Uri.parse('$_site/api/${kind.name}/create/');
