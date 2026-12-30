@@ -441,6 +441,16 @@ Translate is in the right-click menu since the third bug batch.
     `/api/play/`, where the app's sign-in works.
   - Other apps show the usual coloured squares. In a Go Secure bubble it's sealed text
     without the card. Anyone could send a made-up result.
+- **Krillion** (`krillion_result.dart`, `krillion_card.dart`): a pasted krillion.io result is
+  drawn as a dive, with everyone in the chat as deep as they got, and their scores and emoji
+  under it. As above, the newest message about a game has everyone's.
+  - It's read from the text, so it works for results sent from any app, and nothing is
+    asked of krillion.io. It needs "Krillion #" with a number, and the score or depth.
+  - Points of the emoji, worked out from shared results: 🌟 100, 🏮 85, 🦑 60, 🐟 30, 🫧 10.
+    There should also be one for 15 and one for no answer, which we haven't seen. Add them
+    to `KrillionResult.worth`. Until then those are shown without points.
+  - The parser is lenient, as Krillion can change its text. Lines it doesn't
+    understand are shown on the card, and without a clear score the message stays as it is.
 
 ### 6h. Your games and the Home screen
 
@@ -468,8 +478,8 @@ Translate is in the right-click menu since the third bug batch.
 ### 6i. Cards
 
 - A message that starts with `<card>` is drawn as a card (`lib/s_comm/cards/`). It's for
-  bots mostly. The tags are in [CARDS.md](CARDS.md). Off until it's turned on in Settings →
-  s-comm → Messages.
+  bots mostly. The tags are in [CARDS.md](CARDS.md). On by default since 2026-12-30;
+  Settings → s-comm → Messages turns it off.
 - The parser is our own and lenient: only known tags count, so nothing in a message can
   bring in other HTML. Pictures are `mxc:` only, links `http(s)` only, and buttons ask.
 - With cards on, a card you send gets an HTML version beside it for other apps.
@@ -477,8 +487,8 @@ Translate is in the right-click menu since the third bug batch.
 ### 6j. Events and reminders
 
 - **Events** (`lib/s_comm/events/`): "Create an event" in the composer's + menu sends an
-  ordinary message with what, when and where, and `top.ws42.scomm.event` for the card. Off
-  until it's turned on in Settings → s-comm → Messages.
+  ordinary message with what, when and where, and `top.ws42.scomm.event` for the card. On
+  by default since 2026-12-30; Settings → s-comm → Messages turns it off.
   - People answer with a reaction, ✅, ❔ or ❌, so it works from every app. Matrix doesn't
     encrypt reactions, so the homeservers see who answered what to which message, but not
     what it says.
@@ -512,8 +522,8 @@ Translate is in the right-click menu since the third bug batch.
     else all of them, and in the ⋮ menu of a selected message.
 - **Timestamps** (`timestamps.dart`): `<t:1798914600:R>` as on Discord, with its letters
   (`t T d D f F R`), or "Insert a time" in the composer's + menu. Everyone sees it in their
-  own time zone, and `R` ("in 3 hours") keeps up. Off until it's turned on in Settings →
-  s-comm → Messages.
+  own time zone, and `R` ("in 3 hours") keeps up. On by default since 2026-12-30;
+  Settings → s-comm → Messages turns it off.
   - The message's HTML has `<time datetime>` with the time in UTC inside, which is what other
     apps show. The plain text keeps what was typed, so it can be edited, and that's what
     Element's notifications show. Typed in another app, s-comm still draws it.

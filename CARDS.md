@@ -3,8 +3,8 @@
 A message that starts with `<card>` is drawn as a card in s-comm. Bots can send one with
 nothing but `m.room.message`, and so can you, by typing it.
 
-The person reading has to turn on **Settings > s-comm > Messages > Cards** (it's off by
-default). Others see the text, or the `formatted_body` if the message has one.
+The person reading can turn them off in **Settings > s-comm > Messages > Cards**. They, and
+people on other apps, see the text, or the `formatted_body` if the message has one.
 
 ```xml
 <card color="#d01d38" icon="🍉">

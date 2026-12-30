@@ -13,6 +13,7 @@ import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
 import 'package:fluffychat/s_comm/big_emoji.dart';
 import 'package:fluffychat/s_comm/cards/card_view.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_result_card.dart';
+import 'package:fluffychat/s_comm/daily_games/krillion_card.dart';
 import 'package:fluffychat/s_comm/events/event_card.dart';
 import 'package:fluffychat/s_comm/formatting/markdown.dart';
 import 'package:fluffychat/s_comm/formatting/timestamps.dart';
@@ -70,8 +71,10 @@ class MessageContent extends StatelessWidget {
     // s-comm: a theme someone sent, with a button to use it.
     final sCommTheme = SCommSharedTheme.cardFor(event, textColor);
     if (sCommTheme != null) return sCommTheme;
-    // s-comm: how people did in Wordle or Quotes.
-    final sCommResult = DailyResultCard.cardFor(event, timeline);
+    // s-comm: how people did in Wordle, Quotes or Krillion.
+    final sCommResult =
+        DailyResultCard.cardFor(event, timeline) ??
+        KrillionCard.cardFor(event, timeline);
     if (sCommResult != null) return sCommResult;
     // s-comm: something to do together, and a message that describes a card.
     final sCommCard =
