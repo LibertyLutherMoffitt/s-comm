@@ -96,6 +96,7 @@ class ChatListViewBody extends StatelessWidget {
                     )
                     .toList(),
           controller.onChatTap,
+          scroll: controller.scrollController,
         );
 
         return CustomScrollView(

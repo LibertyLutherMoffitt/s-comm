@@ -4,10 +4,15 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
+import 'package:fluffychat/s_comm/copy_image.dart';
 import 'package:fluffychat/s_comm/formatting/maths.dart';
+import 'package:fluffychat/s_comm/gifs/gif_sending.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/reactions_dialog.dart';
+import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
+import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -92,6 +97,8 @@ Future<void> showMessageContextMenu(
       if (copySelection != null)
         _Item(_Action.copySelection, Icons.content_copy_outlined, l10n.copy),
       _Item(_Action.copy, Icons.copy_outlined, l10n.copyToClipboard),
+      if (controller.canTranslateEvent(event))
+        _Item(_Action.translate, Icons.translate, l10n.translate),
       if (latex != null)
         _Item(_Action.copyLatex, Icons.functions, 'Copy LaTeX'),
       _Item(_Action.forward, Icons.forward_outlined, l10n.forward),
@@ -101,6 +108,10 @@ Future<void> showMessageContextMenu(
           Icons.push_pin_outlined,
           isPinned ? l10n.unpin : l10n.pinMessage,
         ),
+      if (sCommCanCopyImage(event))
+        _Item(_Action.copyImage, Icons.image_outlined, 'Copy image'),
+      if (sCommIsGifEvent(event) && !sCommIsFavoriteGifEvent(event))
+        _Item(_Action.favoriteGif, Icons.star_outline, 'Add to favourite GIFs'),
       if (canSave)
         _Item(_Action.save, Icons.download_outlined, l10n.downloadFile),
       if (hasReactions)
@@ -127,9 +138,47 @@ Future<void> showMessageContextMenu(
     copySelection?.onPressed?.call();
     return;
   }
+  if (action == _Action.copyImage) {
+    if (context.mounted) await sCommCopyImage(context, event);
+    return;
+  }
+  if (action == _Action.favoriteGif) {
+    if (!context.mounted) return;
+    if (sCommFavoriteGifUploadsCopy(event)) {
+      final ok = await showOkCancelAlertDialog(
+        context: context,
+        title: 'Add to favourite GIFs?',
+        message:
+            'This GIF is from an encrypted chat. To keep it as a favourite, '
+            's-comm uploads a copy to your homeserver that is not encrypted, '
+            "so the server's admins could see it.",
+        okLabel: 'Add',
+        cancelLabel: l10n.cancel,
+      );
+      if (ok != OkCancelResult.ok || !context.mounted) return;
+    }
+    final result = await showFutureLoadingDialog(
+      context: context,
+      future: () => sCommFavoriteGifEvent(event),
+    );
+    if (result.error == null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Added to your favourite GIFs')),
+      );
+    }
+    return;
+  }
+  if (action == _Action.translate) {
+    await controller.translateEventAction(event);
+    return;
+  }
   selectOnly();
   switch (action) {
-    case _Action.copySelection || _Action.copyLatex:
+    case _Action.copySelection ||
+        _Action.copyLatex ||
+        _Action.copyImage ||
+        _Action.favoriteGif ||
+        _Action.translate:
       break;
     case _Action.reactions:
       controller.clearSelectedEvents();
@@ -171,11 +220,14 @@ Future<void> showMessageContextMenu(
 
 enum _Action {
   copySelection,
+  copyImage,
+  favoriteGif,
   reply,
   thread,
   edit,
   react,
   copy,
+  translate,
   copyLatex,
   forward,
   pin,

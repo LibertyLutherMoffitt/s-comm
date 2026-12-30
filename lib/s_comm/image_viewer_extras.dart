@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
+import 'package:fluffychat/s_comm/copy_image.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
@@ -168,6 +169,8 @@ class _SCommViewerImageState extends State<SCommViewerImage>
     final viewer = widget.viewer;
     final actions = <(_ImageAction, IconData, String)>[
       (_ImageAction.download, Icons.download_outlined, l10n.downloadFile),
+      if (sCommCanCopyImage(widget.event))
+        (_ImageAction.copy, Icons.copy_outlined, 'Copy image'),
       if (PlatformInfos.isMobile)
         (_ImageAction.share, Icons.adaptive.share_outlined, l10n.share),
       (_ImageAction.forward, Icons.forward_outlined, l10n.forward),
@@ -226,6 +229,8 @@ class _SCommViewerImageState extends State<SCommViewerImage>
     switch (action) {
       case _ImageAction.download:
         await widget.event.saveFile(viewer.context);
+      case _ImageAction.copy:
+        await sCommCopyImage(viewer.context, widget.event);
       case _ImageAction.share:
         await widget.event.shareFile(viewer.context);
       case _ImageAction.forward:
@@ -237,7 +242,7 @@ class _SCommViewerImageState extends State<SCommViewerImage>
   }
 }
 
-enum _ImageAction { download, share, forward, zoom }
+enum _ImageAction { download, copy, share, forward, zoom }
 
 extension SCommBackClosesExtension on Widget {
   /// See [SCommBackCloses].

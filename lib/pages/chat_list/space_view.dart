@@ -12,6 +12,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/space_list_item.dart';
 import 'package:fluffychat/s_comm/keys/room_list.dart';
+import 'package:fluffychat/s_comm/space_rooms_as_chats.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/position_from_build_context.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
@@ -662,6 +663,7 @@ class _SpaceViewState extends State<SpaceView> {
                           padding: EdgeInsets.only(
                             left: 8.0 * (node.depth ?? 0),
                           ),
+                          // s-comm: the cursor, or drawn as a chat.
                           child: SpaceListItem(
                             onTap: () async {
                               if (isSpace) {
@@ -707,7 +709,7 @@ class _SpaceViewState extends State<SpaceView> {
                                     child: Icon(Icons.chevron_right),
                                   )
                                 : null,
-                          ).withSCommListCursor(item.roomId),
+                          ).sCommItem(room),
                         );
                       },
                     ),

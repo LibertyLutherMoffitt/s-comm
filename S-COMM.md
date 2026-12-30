@@ -78,6 +78,19 @@ once its key arrives (lib/s_comm/late_decryption.dart).
 Also done: a browser for your rhysfuller.com Feed ([6d](#6d-feed-articles)) and a bar for
 the games in a chat ([6c](#6c-game-cards)).
 
+Third bug batch (after v0.2.1): Translate in the right-click menu, and a Translate
+that says why nothing can translate here instead of hiding (on desktop and web there's
+no translator on the device, and encrypted chats only use the server once allowed); a
+tap beside a message picks or unpicks it in select mode; Alt+Up/Down (and vim's
+gt/gT) scroll the room list to the room they open (`SCommRoomList.reveal`); "Show
+rooms in spaces like chats" (Settings > s-comm > Chat list,
+lib/s_comm/space_rooms_as_chats.dart); line breaks in plain text and simple bot HTML,
+which FluffyChat's HTML renderer ran together (lib/s_comm/line_breaks.dart); "Copy
+image" on pictures (lib/s_comm/copy_image.dart; Linux has its own clipboard channel in
+linux/my_application.cc, as the pasteboard plugin only reads pictures there); main
+space emoji packs everywhere ([6f](#6f-main-space-emoji)); and GIFs
+([6g](#6g-gifs)).
+
 Still open: auto-translating whole rooms, Muninn.
 
 **Settings:** everything s-comm adds is in Settings > s-comm
@@ -232,8 +245,8 @@ translator app (`ACTION_TRANSLATE`), with a warning in encrypted rooms.
 **Seen on a Pixel 9 (Android 17):** its service offers Norwegian (as `no`), German and
 English, but not Latin or Esperanto. Detection got all five languages right.
 
-**Later:** auto-translate a whole room; an LLM engine, the likeliest way to get Latin; and
-Translate in the desktop right-click menu.
+**Later:** auto-translate a whole room; an LLM engine, the likeliest way to get Latin.
+Translate is in the right-click menu since the third bug batch.
 
 ### 6. Calls: always use Element Call, medium (mostly done already)
 
@@ -441,6 +454,55 @@ towards code rooms: chats for working on a project together.
   homeservers, whose LiveKit is another one.
 - **For VS Code:** its side of the link, with tests, is in commit `dabafbd`
   (`extensions/vscode/`, `editor_link.dart`), taken out until something uses it.
+
+### 6f. Main space emoji
+
+- The emoji packs of the rooms in your main space (each joined space that has
+  `#general:ws42.top` in it, its subspaces included) are on in every chat
+  (`lib/s_comm/space_emote_packs.dart`). Switch: Settings > s-comm > Messages, on by
+  default, synced between devices so two of them don't fight.
+- **Decision:** s-comm turns them on in the account's `im.ponies.emote_rooms`, as
+  Settings > Emotes does, instead of only showing them in s-comm's picker. Then
+  everything that reads packs works with no further hooks (the picker, `:shortcode:`,
+  stickers, and the SDK turning `:code:` into an image when sending), and FluffyChat on
+  the same account has them too. Treating them as global in the picker only would have
+  meant a hook in each of those, one of them inside the Matrix SDK.
+- `top.ws42.scomm.space_emote_packs` remembers which packs s-comm turned on. Only those
+  are taken back when the switch goes off or a room leaves the space, and a pack the
+  user turned off in Settings > Emotes stays off. With no main space found (not loaded
+  yet, or left), nothing is changed.
+- Only rooms you're in count: the pack is room state, which the device doesn't have
+  for other rooms.
+
+### 6g. GIFs
+
+- A GIFs tab beside Emojis and Stickers (`lib/s_comm/gifs/`), from
+  [Klipy](https://klipy.com), what Discord and WhatsApp moved to when Google shut down
+  the Tenor API in 2026. Switch: Settings > s-comm > Messages.
+- **Everything goes through minimus:** `https://ws42.top/_scomm/gifs`
+  (`modules/services/gif-proxy.nix` and `gif-proxy.py` in malleum/nixos). The Klipy key
+  stays there, so it isn't in the app for anyone to take out, and Klipy only ever sees
+  minimus, never a user's IP address. The pictures in the picker come through it too
+  (signed addresses, so it's no open proxy). Searches are never logged.
+- **Who may search:** ws42.top accounts. s-comm sends a Matrix OpenID token
+  (`/openid/request_token`), and the server asks Synapse whose it is. Such a token can't
+  act as the user.
+- **Sending:** the GIF is downloaded through minimus, uploaded to the homeserver
+  (encrypted in encrypted chats) and sent as an ordinary `m.image` with `image/gif`, so
+  every client shows it. It has no thumbnail on purpose: clients show a still thumbnail
+  in its place, and it wouldn't move.
+- **Favourites:** the star on a GIF, or "Add to favourite GIFs" in a GIF message's
+  right-click menu. They're in account data (`top.ws42.scomm.gif_favorites`, up to
+  120), so they follow the account. Each is the GIF already on the homeserver,
+  unencrypted, so a favourite never touches Klipy: in an unencrypted chat the message
+  just points at it, in an encrypted one s-comm makes an encrypted copy from the
+  homeserver's. Account data isn't end-to-end encrypted, so the homeserver's admins
+  can see the list.
+- The Klipy key goes in malleum/nixos `modules/secrets/klipy.yaml` as `api_key` (see
+  the module). A new key is in testing mode, 100 requests an hour for everyone
+  together; Klipy's Partner Panel gives production access.
+- Not done: Klipy's share-count endpoint (it ranks GIFs by use), stickers and clips
+  from Klipy, and a content rating filter.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 

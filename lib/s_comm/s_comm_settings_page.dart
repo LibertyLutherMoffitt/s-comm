@@ -54,8 +54,8 @@ class SCommSettingsPage extends StatelessWidget {
                 icon: Icons.forum_outlined,
                 title: 'Messages',
                 subtitle:
-                    'Link previews, effects, formatting, sending files, spell '
-                    'checking',
+                    'Link previews, effects, formatting, sending files, GIFs, '
+                    'emoji, spell checking',
                 children: [
                   SCommSwitchListTile(
                     setting: SCommSettings.sendLinkPreviews,
@@ -95,7 +95,37 @@ class SCommSettingsPage extends StatelessWidget {
                         'pictures go as they are. You can still switch it in '
                         'the send dialog.',
                   ),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.gifSearch,
+                    title: 'GIFs',
+                    subtitle:
+                        'A GIFs tab next to Emojis and Stickers, searching '
+                        'Klipy through ws42.top, so Klipy never sees your IP '
+                        'address. Your favourite GIFs follow your account.',
+                  ),
+                  SCommSwitchListTile(
+                    setting: SCommSettings.spaceEmotePacks,
+                    title: 'Emoji from your main space everywhere',
+                    subtitle:
+                        'Turns on the emoji packs of the rooms in the space '
+                        'with #general, for every chat. A pack you turn off '
+                        'in Settings > Emotes stays off.',
+                  ),
                   SCommSpellSettings(),
+                ],
+              ),
+              const _Section(
+                icon: Icons.view_list_outlined,
+                title: 'Chat list',
+                subtitle: 'How the rooms of a space are shown',
+                children: [
+                  SCommSwitchListTile(
+                    setting: SCommSettings.spaceRoomsAsChats,
+                    title: 'Show rooms in spaces like chats',
+                    subtitle:
+                        'Bigger pictures and the latest message for the rooms '
+                        "you're in, as in the chat list.",
+                  ),
                 ],
               ),
               _Section(

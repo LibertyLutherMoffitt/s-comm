@@ -11,6 +11,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/formatting/copy_code.dart';
 import 'package:fluffychat/s_comm/formatting/languages.dart';
 import 'package:fluffychat/s_comm/formatting/maths.dart';
+import 'package:fluffychat/s_comm/line_breaks.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/code_highlight_theme.dart';
@@ -199,7 +200,9 @@ class HtmlMessage extends StatelessWidget {
     if (node is! dom.Element || !allowedHtmlTags.contains(node.localName)) {
       final raw = node.text ?? '';
       // Collapse whitespace like HTML and ignore linebreak nodes between Elements:
-      final text = raw.trim().isEmpty && raw.contains('\n')
+      final text = sCommKeepsNewlines[this] == true
+          ? sCommCollapseKeepingNewlines(raw) // s-comm: lines kept.
+          : raw.trim().isEmpty && raw.contains('\n')
           ? ''
           : raw.replaceAll(RegExp(r'\s+'), ' ');
 
@@ -658,6 +661,8 @@ class HtmlMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final element = parser.parse(html).body ?? dom.Element.html('');
+    // s-comm: newlines are line breaks in plain text and simple bot HTML.
+    sCommKeepsNewlines[this] = sCommPrepareNewlines(element);
     final configuredMaxLines = AppSettings.messagePreviewMaxLines.value;
     final maxLines = configuredMaxLines <= 0 ? null : configuredMaxLines;
     final span = _renderHtml(element, context);

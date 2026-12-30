@@ -265,6 +265,29 @@ abstract class SCommSettings {
     true,
   );
 
+  // Emoji packs of the rooms in your main space (the one with
+  // #general:ws42.top), turned on for every chat. See space_emote_packs.dart.
+  static const spaceEmotePacks = SCommSetting<bool>(
+    '$_p.chat.space_emote_packs',
+    true,
+  );
+
+  // The GIF tab in the emoji picker, and the server it searches through
+  // (gifs/gif_search.dart). The server keeps the Klipy key and asks Klipy
+  // in its own name, so Klipy never sees who searched.
+  static const gifSearch = SCommSetting<bool>('$_p.chat.gif_search', true);
+  static const gifServer = SCommSetting<String>(
+    '$_p.chat.gif_server',
+    'https://ws42.top/_scomm/gifs',
+  );
+
+  // A space's rooms drawn like the chat list: bigger pictures and the last
+  // message, instead of the compact tree.
+  static const spaceRoomsAsChats = SCommSetting<bool>(
+    '$_p.chat_list.space_rooms_as_chats',
+    false,
+  );
+
   /// Whether a dialog asks before your first message to people whose
   /// encryption keys you haven't checked. Off: everyone on ws42.top shares
   /// one homeserver, so it mostly just gets in the way.

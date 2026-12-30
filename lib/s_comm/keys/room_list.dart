@@ -11,6 +11,7 @@ abstract class SCommRoomList {
   static List<Room> _rooms = const [];
   static void Function(Room room)? _open;
   static BuildContext? _context;
+  static ScrollController? _scroll;
 
   /// The room the list still has to scroll to. Only a cursor move sets it,
   /// so the list doesn't jump back while someone scrolls it by hand.
@@ -19,16 +20,24 @@ abstract class SCommRoomList {
   /// The room under the cursor, if the cursor is shown.
   static final ValueNotifier<String?> cursor = ValueNotifier(null);
 
+  /// Ticks when a room has to be scrolled into view without the cursor, as
+  /// after Alt+Up/Down opened it.
+  static final ValueNotifier<int> _revealed = ValueNotifier(0);
+
   /// Called by the room list each time it builds, with the rooms in the
   /// order shown and what a tap on one does.
+  /// [scroll] is the list's own controller, used when the room to show is
+  /// too far off screen to be built yet.
   static void attach(
     BuildContext context,
     List<Room> rooms,
-    void Function(Room room) open,
-  ) {
+    void Function(Room room) open, {
+    ScrollController? scroll,
+  }) {
     _context = context;
     _rooms = rooms;
     _open = open;
+    _scroll = scroll;
   }
 
   /// Whether the room list is on screen, not closed or under another page
@@ -51,6 +60,47 @@ abstract class SCommRoomList {
     if (cursor.value == roomId) return;
     _reveal = roomId;
     cursor.value = roomId;
+    _revealLater();
+  }
+
+  /// Scrolls the list so that [roomId] is in view, without the cursor: the
+  /// room Alt+Up/Down just opened, which may be past the edge of the list.
+  static void reveal(String roomId) {
+    _reveal = roomId;
+    _revealed.value++;
+    _revealLater();
+  }
+
+  /// A room that isn't built yet can't scroll itself into view. Jump to
+  /// about where it is in the list, so that it gets built, and it does the
+  /// rest (see [SCommRoomListCursor]).
+  static void _revealLater([int tries = 3]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final roomId = _reveal;
+      final scroll = _scroll;
+      if (roomId == null) return;
+      final index = _rooms.indexWhere((r) => r.id == roomId);
+      // Nothing more to try: forget it, so that the list doesn't jump to
+      // the room much later, when it happens to be built.
+      if (tries == 0 ||
+          scroll == null ||
+          !scroll.hasClients ||
+          index == -1 ||
+          !scroll.position.hasContentDimensions) {
+        _reveal = null;
+        return;
+      }
+      final position = scroll.position;
+      final total = position.maxScrollExtent + position.viewportDimension;
+      final perRoom = total / _rooms.length;
+      scroll.jumpTo(
+        (index * perRoom - position.viewportDimension / 2).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+      _revealLater(tries - 1);
+    });
   }
 
   static int get _index => _rooms.indexWhere((r) => r.id == cursor.value);
@@ -96,11 +146,14 @@ class SCommRoomListCursor extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<String?>(
-    valueListenable: SCommRoomList.cursor,
-    builder: (context, cursor, child) {
-      final on = cursor == roomId;
-      if (on && SCommRoomList._reveal == roomId) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      SCommRoomList.cursor,
+      SCommRoomList._revealed,
+    ]),
+    builder: (context, child) {
+      final on = SCommRoomList.cursor.value == roomId;
+      if (SCommRoomList._reveal == roomId) {
         SCommRoomList._reveal = null;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!context.mounted) return;
