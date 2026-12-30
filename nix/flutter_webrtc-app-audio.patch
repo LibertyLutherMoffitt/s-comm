@@ -36,7 +36,7 @@ missing, and s-comm shares the screen without sound.
  namespace flutter_webrtc_plugin {
  
  static EventChannelProxy* eventChannelProxy = nullptr;
-@@ -24,6 +31,100 @@
+@@ -24,6 +31,101 @@
  void FlutterWebRTC::HandleMethodCall(
      const MethodCallProxy& method_call,
      std::unique_ptr<MethodResultProxy> result) {
@@ -44,9 +44,10 @@ missing, and s-comm shares the screen without sound.
 +  // s-comm: the sound of one app, for screen sharing with sound
 +  // (linux/s_comm_app_audio.h).
 +  {
-+    // By the ID of the track they feed.
-+    static std::map<std::string, std::unique_ptr<SCommAppAudioCapture>>
-+        s_comm_app_audio;
++    // By the ID of the track they feed. Never destroyed, so that a share
++    // still running when s-comm quits isn't torn down after libwebrtc.
++    static auto& s_comm_app_audio =
++        *new std::map<std::string, std::unique_ptr<SCommAppAudioCapture>>();
 +    const std::string& name = method_call.method_name();
 +    if (name == "sCommAudioApps") {
 +      EncodableList apps;

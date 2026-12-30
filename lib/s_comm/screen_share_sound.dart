@@ -97,8 +97,24 @@ abstract class SCommScreenShareSound {
     final publication = await participant.setScreenShareEnabled(true);
     if (publication == null || appId == null) return;
     try {
+      final sound = await track(appId);
+      // A share can also end without the button, from the desktop's own
+      // controls: its sound then goes with it.
+      final listener = participant.createListener();
+      listener.on<lk.LocalTrackUnpublishedEvent>((event) async {
+        if (event.publication.source != lk.TrackSource.screenShareVideo) {
+          return;
+        }
+        await listener.dispose();
+        final publication = participant.getTrackPublicationBySource(
+          lk.TrackSource.screenShareAudio,
+        );
+        if (publication != null) {
+          await participant.removePublishedTrack(publication.sid);
+        }
+      });
       await participant.publishAudioTrack(
-        await track(appId),
+        sound,
         publishOptions: const lk.AudioPublishOptions(
           name: 'screen_share_audio',
           encoding: lk.AudioEncoding.presetMusicHighQuality,
