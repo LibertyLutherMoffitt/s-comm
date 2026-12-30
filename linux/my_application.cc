@@ -39,9 +39,11 @@ static void s_comm_clipboard_call(FlMethodChannel* channel,
   }
   GdkPixbufLoader* loader = gdk_pixbuf_loader_new();
   g_autoptr(GError) error = nullptr;
-  gboolean ok = gdk_pixbuf_loader_write(loader, fl_value_get_uint8_list(args),
-                                        fl_value_get_length(args), &error) &&
-                gdk_pixbuf_loader_close(loader, &error);
+  gboolean written = gdk_pixbuf_loader_write(
+      loader, fl_value_get_uint8_list(args), fl_value_get_length(args), &error);
+  // Closed either way: a loader that isn't closed complains when it's freed.
+  gboolean ok = gdk_pixbuf_loader_close(loader, written ? &error : nullptr) &&
+                written;
   GdkPixbuf* pixbuf = ok ? gdk_pixbuf_loader_get_pixbuf(loader) : nullptr;
   if (pixbuf == nullptr) {
     fl_method_call_respond_error(

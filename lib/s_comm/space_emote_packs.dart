@@ -68,6 +68,24 @@ class SCommSpaceEmotePacks {
     _later = Timer(const Duration(seconds: 3), () => unawaited(update()));
   }
 
+  Future<Map<String, Object?>> _fresh(UserId userId, String type) async {
+    try {
+      return await client.getAccountData(userId, type);
+    } on MatrixException catch (e) {
+      if (e.error == MatrixError.M_NOT_FOUND) return {};
+      rethrow;
+    }
+  }
+
+  Future<void> _write(
+    UserId userId,
+    String type,
+    Map<String, Object?> content,
+  ) async {
+    await client.setAccountData(userId, type, content);
+    client.accountData[type] = BasicEvent(type: type, content: content);
+  }
+
   Future<void> update() async {
     try {
       if (client.prevBatch == null) {
@@ -75,8 +93,11 @@ class SCommSpaceEmotePacks {
       }
       final userId = client.userID;
       if (userId == null) return;
-      final current = client.accountData[_emoteRoomsKey]?.content ?? {};
-      final marker = client.accountData[sCommSpaceEmotePacksKey]?.content ?? {};
+      // From the server, not the local copy: a change made a moment ago in
+      // Settings > Emotes only reaches the local copy with the next sync,
+      // and writing the old one back would undo it.
+      final current = await _fresh(userId, _emoteRoomsKey);
+      final marker = await _fresh(userId, sCommSpaceEmotePacksKey);
       final enabled = SCommSettings.spaceEmotePacks.value;
       final wanted = enabled ? mainSpacePacks(client) : <String, Set<String>>{};
       // No main space found (not loaded yet, or the user left it): leave
@@ -89,12 +110,10 @@ class SCommSpaceEmotePacks {
         enabled: enabled,
       );
       if (result == null) return;
-      await client.setAccountData(userId, _emoteRoomsKey, result.emoteRooms);
-      await client.setAccountData(
-        userId,
-        sCommSpaceEmotePacksKey,
-        result.marker,
-      );
+      // The marker first: if the second write fails, a pack is on that
+      // s-comm knows about, rather than one it would never take back.
+      await _write(userId, sCommSpaceEmotePacksKey, result.marker);
+      await _write(userId, _emoteRoomsKey, result.emoteRooms);
       Logs().i('Updated the emoji packs from the main space');
     } catch (e, s) {
       Logs().w('Unable to update the emoji packs from the main space', e, s);

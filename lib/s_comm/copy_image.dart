@@ -4,6 +4,8 @@
 
 import 'dart:ui' as ui;
 
+import 'package:fluffychat/s_comm/copy_image_web_io.dart'
+    if (dart.library.js_interop) 'package:fluffychat/s_comm/copy_image_web.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:flutter/foundation.dart';
@@ -16,25 +18,28 @@ import 'package:pasteboard/pasteboard.dart';
 bool sCommCanCopyImage(Event event) =>
     !event.redacted &&
     {MessageTypes.Image, MessageTypes.Sticker}.contains(event.messageType) &&
-    (kIsWeb ||
-        PlatformInfos.isLinux ||
-        PlatformInfos.isWindows ||
-        PlatformInfos.isAndroid);
+    // Not Android: the pasteboard plugin needs a file provider there that
+    // s-comm doesn't declare, and the item is for web and desktop.
+    (kIsWeb || PlatformInfos.isLinux || PlatformInfos.isWindows);
 
 /// Linux has its own channel: the pasteboard plugin only reads pictures
 /// there. See linux/my_application.cc.
 const _linuxClipboard = MethodChannel('top.ws42.scomm/clipboard');
 
 /// Puts the picture of [event] on the clipboard as a PNG, the one picture
-/// format every app and browser can paste, and says so.
+/// format every app and browser can paste, and says so once it's there.
 Future<void> sCommCopyImage(BuildContext context, Event event) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
+  Future<Uint8List> png() async {
+    final file = await event.downloadAndDecryptAttachment();
+    return sCommToPng(file.bytes);
+  }
+
+  // On the web the write has to start now, while the click still counts.
+  final webCopy = kIsWeb ? sCommCopyPngOnWeb(png()) : null;
   final result = await showFutureLoadingDialog(
     context: context,
-    future: () async {
-      final file = await event.downloadAndDecryptAttachment();
-      await sCommWriteImageToClipboard(await sCommToPng(file.bytes));
-    },
+    future: () async => webCopy ?? sCommWriteImageToClipboard(await png()),
   );
   if (result.error == null) {
     messenger?.showSnackBar(const SnackBar(content: Text('Image copied')));
@@ -56,7 +61,7 @@ Future<Uint8List> sCommToPng(Uint8List bytes) async {
 }
 
 Future<void> sCommWriteImageToClipboard(Uint8List png) async {
-  if (!kIsWeb && PlatformInfos.isLinux) {
+  if (PlatformInfos.isLinux) {
     await _linuxClipboard.invokeMethod<void>('writeImage', png);
   } else {
     await Pasteboard.writeImage(png);

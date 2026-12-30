@@ -78,11 +78,19 @@ abstract class SCommRoomList {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final roomId = _reveal;
       final scroll = _scroll;
-      if (roomId == null || tries == 0) return;
-      if (scroll == null || !scroll.hasClients) return;
-      final position = scroll.position;
+      if (roomId == null) return;
       final index = _rooms.indexWhere((r) => r.id == roomId);
-      if (index == -1 || !position.hasContentDimensions) return;
+      // Nothing more to try: forget it, so that the list doesn't jump to
+      // the room much later, when it happens to be built.
+      if (tries == 0 ||
+          scroll == null ||
+          !scroll.hasClients ||
+          index == -1 ||
+          !scroll.position.hasContentDimensions) {
+        _reveal = null;
+        return;
+      }
+      final position = scroll.position;
       final total = position.maxScrollExtent + position.viewportDimension;
       final perRoom = total / _rooms.length;
       scroll.jumpTo(

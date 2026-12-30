@@ -119,12 +119,24 @@ bool sCommIsGifEvent(Event event) =>
     event.messageType == MessageTypes.Image &&
     _mimeType(event) == 'image/gif';
 
-/// The favourite for [event], if it is one: unencrypted GIFs are found by
-/// their address.
+/// The address of [event]'s file: the GIF itself, or for an encrypted
+/// chat the encrypted copy.
+Uri? _fileUrl(Event event) => Uri.tryParse(
+  event.content.tryGet<String>('url') ??
+      event.content.tryGetMap<String, Object?>('file')?.tryGet<String>('url') ??
+      '',
+);
+
+/// Whether [event]'s GIF is a favourite already.
 bool sCommIsFavoriteGifEvent(Event event) {
-  final url = Uri.tryParse(event.content.tryGet<String>('url') ?? '');
+  final url = _fileUrl(event);
   return url != null && event.room.client.isGifFavorite(url: url);
 }
+
+/// Whether saving [event] as a favourite puts an unencrypted copy on the
+/// homeserver: it's from an encrypted chat.
+bool sCommFavoriteGifUploadsCopy(Event event) =>
+    event.content.tryGet<String>('url') == null;
 
 /// Saves a GIF from the chat as a favourite. An unencrypted one is used
 /// where it is; an encrypted one is decrypted and uploaded unencrypted once.
@@ -134,7 +146,9 @@ Future<void> sCommFavoriteGifEvent(Event event) async {
   final name = event.content.tryGet<String>('filename') ?? event.body;
   var url = Uri.tryParse(event.content.tryGet<String>('url') ?? '');
   var size = info.tryGet<int>('size');
+  Uri? sourceUrl;
   if (url == null || url.scheme != 'mxc') {
+    sourceUrl = _fileUrl(event);
     final file = await event.downloadAndDecryptAttachment();
     size = file.bytes.length;
     url = await client.uploadContent(
@@ -150,6 +164,7 @@ Future<void> sCommFavoriteGifEvent(Event event) async {
       width: info.tryGet<int>('w'),
       height: info.tryGet<int>('h'),
       size: size,
+      sourceUrl: sourceUrl,
     ),
   );
 }

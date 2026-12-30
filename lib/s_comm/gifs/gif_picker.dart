@@ -40,6 +40,9 @@ class _SCommGifPickerState extends State<SCommGifPicker> {
   bool _loading = false;
   Object? _error;
 
+  /// A load asked for while another was running, for a new search.
+  bool _loadAgain = false;
+
   /// Klipy GIFs being saved as favourites just now.
   final _saving = <String>{};
 
@@ -70,7 +73,9 @@ class _SCommGifPickerState extends State<SCommGifPicker> {
   }
 
   void _onScroll() {
-    if (_scroll.position.extentAfter < 600) _load();
+    // After a failure only the Retry button tries again, so scrolling
+    // doesn't keep asking the server.
+    if (_error == null && _scroll.position.extentAfter < 600) _load();
   }
 
   void _onQueryChanged(String _) {
@@ -88,25 +93,42 @@ class _SCommGifPickerState extends State<SCommGifPicker> {
 
   Future<void> _load() async {
     final page = _nextPage;
-    if (_loading || page == null) return;
+    if (page == null) return;
+    if (_loading) {
+      _loadAgain = true;
+      return;
+    }
     final query = _query.text.trim();
     setState(() => _loading = true);
     try {
       final result = query.isEmpty
           ? await _search.trending(page: page)
           : await _search.search(query, page: page);
+      // Typed on meanwhile: this answer is for the old search.
       if (!mounted || _query.text.trim() != query) return;
       setState(() {
+        _error = null;
         final seen = _gifs.map((g) => g.id).toSet();
         _gifs.addAll(result.gifs.where((g) => seen.add(g.id)));
         _nextPage = result.gifs.isEmpty ? null : result.nextPage;
       });
     } catch (e, s) {
       Logs().w('GIF search failed', e, s);
-      if (mounted) setState(() => _error = e);
+      if (mounted && _query.text.trim() == query) setState(() => _error = e);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+        if (_loadAgain) {
+          _loadAgain = false;
+          _load();
+        }
+      }
     }
+  }
+
+  void _retry() {
+    setState(() => _error = null);
+    _load();
   }
 
   Future<void> _send(Future<void> Function() send) async {
@@ -249,11 +271,20 @@ class _SCommGifPickerState extends State<SCommGifPicker> {
                     child: _loading
                         ? const CircularProgressIndicator.adaptive()
                         : error != null
-                        ? Text(
-                            error is SCommGifException
-                                ? error.message
-                                : "Couldn't reach the GIF server.",
-                            textAlign: TextAlign.center,
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                error is SCommGifException
+                                    ? error.message
+                                    : "Couldn't reach the GIF server.",
+                                textAlign: TextAlign.center,
+                              ),
+                              TextButton(
+                                onPressed: _retry,
+                                child: const Text('Try again'),
+                              ),
+                            ],
                           )
                         : _gifs.isEmpty && searching
                         ? const Text('No GIFs found')

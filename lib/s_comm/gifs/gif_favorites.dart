@@ -27,6 +27,10 @@ class SCommGifFavorite {
   /// The Klipy GIF it came from, so the picker can show it as a favourite.
   final String? klipyId;
 
+  /// For a GIF saved from an encrypted chat: the address of the encrypted
+  /// file it was copied from, so the menu knows it's a favourite already.
+  final Uri? sourceUrl;
+
   const SCommGifFavorite({
     required this.url,
     required this.name,
@@ -35,6 +39,7 @@ class SCommGifFavorite {
     this.height,
     this.size,
     this.klipyId,
+    this.sourceUrl,
   });
 
   static SCommGifFavorite? fromJson(Object? json) {
@@ -50,6 +55,7 @@ class SCommGifFavorite {
       height: number('h'),
       size: number('size'),
       klipyId: json['klipy_id'] as String?,
+      sourceUrl: Uri.tryParse(json['source_url'] as String? ?? ''),
     );
   }
 
@@ -61,6 +67,7 @@ class SCommGifFavorite {
     'h': ?height,
     'size': ?size,
     'klipy_id': ?klipyId,
+    'source_url': ?sourceUrl?.toString(),
   };
 
   /// The `info` of an `m.image` event for it.
@@ -72,6 +79,10 @@ class SCommGifFavorite {
   };
 }
 
+/// Writes waiting their turn, per client: each one starts from the list the
+/// one before it wrote.
+final _writes = Expando<Future<void>>('s-comm gif favourites');
+
 extension SCommGifFavorites on Client {
   List<SCommGifFavorite> get gifFavorites =>
       parseGifFavorites(accountData[sCommGifFavoritesType]?.content);
@@ -79,22 +90,24 @@ extension SCommGifFavorites on Client {
   bool isGifFavorite({String? klipyId, Uri? url}) => gifFavorites.any(
     (f) =>
         (klipyId != null && f.klipyId == klipyId) ||
-        (url != null && f.url == url),
+        (url != null && (f.url == url || f.sourceUrl == url)),
   );
 
   /// Puts [favorite] first. One that is there already moves to the front.
-  Future<void> addGifFavorite(SCommGifFavorite favorite) => _saveGifFavorites([
-    favorite,
-    ...gifFavorites.where(
-      (f) =>
-          f.url != favorite.url &&
-          (favorite.klipyId == null || f.klipyId != favorite.klipyId),
-    ),
-  ]);
+  Future<void> addGifFavorite(SCommGifFavorite favorite) => _changeGifFavorites(
+    (list) => [
+      favorite,
+      ...list.where(
+        (f) =>
+            f.url != favorite.url &&
+            (favorite.klipyId == null || f.klipyId != favorite.klipyId),
+      ),
+    ],
+  );
 
   Future<void> removeGifFavorite({String? klipyId, Uri? url}) =>
-      _saveGifFavorites(
-        gifFavorites
+      _changeGifFavorites(
+        (list) => list
             .where(
               (f) =>
                   !(klipyId != null && f.klipyId == klipyId) &&
@@ -103,12 +116,34 @@ extension SCommGifFavorites on Client {
             .toList(),
       );
 
-  Future<void> _saveGifFavorites(List<SCommGifFavorite> favorites) =>
-      setAccountData(userID!, sCommGifFavoritesType, {
+  /// Account data only changes here when the next sync brings the write
+  /// back, so a second change straight after the first would start from
+  /// the old list and drop the first. So changes wait for each other, and
+  /// each puts what it wrote in place at once.
+  Future<void> _changeGifFavorites(
+    List<SCommGifFavorite> Function(List<SCommGifFavorite>) change,
+  ) {
+    Future<void> write() async {
+      final content = {
         'gifs': [
-          for (final f in favorites.take(sCommGifFavoritesMax)) f.toJson(),
+          for (final f in change(gifFavorites).take(sCommGifFavoritesMax))
+            f.toJson(),
         ],
-      });
+      };
+      await setAccountData(userID!, sCommGifFavoritesType, content);
+      accountData[sCommGifFavoritesType] = BasicEvent(
+        type: sCommGifFavoritesType,
+        content: content,
+      );
+    }
+
+    final next = (_writes[this] ?? Future.value()).then(
+      (_) => write(),
+      onError: (_) => write(),
+    );
+    _writes[this] = next.catchError((_) {});
+    return next;
+  }
 }
 
 @visibleForTesting

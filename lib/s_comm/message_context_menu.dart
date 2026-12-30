@@ -11,6 +11,7 @@ import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -143,6 +144,19 @@ Future<void> showMessageContextMenu(
   }
   if (action == _Action.favoriteGif) {
     if (!context.mounted) return;
+    if (sCommFavoriteGifUploadsCopy(event)) {
+      final ok = await showOkCancelAlertDialog(
+        context: context,
+        title: 'Add to favourite GIFs?',
+        message:
+            'This GIF is from an encrypted chat. To keep it as a favourite, '
+            's-comm uploads a copy to your homeserver that is not encrypted, '
+            "so the server's admins could see it.",
+        okLabel: 'Add',
+        cancelLabel: l10n.cancel,
+      );
+      if (ok != OkCancelResult.ok || !context.mounted) return;
+    }
     final result = await showFutureLoadingDialog(
       context: context,
       future: () => sCommFavoriteGifEvent(event),
