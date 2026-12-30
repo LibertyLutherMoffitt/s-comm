@@ -83,9 +83,20 @@ choose is visible to anyone with its link. Acquire uses your rhysfuller.com
 account, and asks you to sign in first. That sign-in stays on your device
 until you sign out in the game's menu.
 
+The Games page and the widgets for Android's Home screen are off until you turn
+them on. They ask rhysfuller.com how your games stand, with your account if you're
+signed in: the page while s-comm is open, and a widget about twice an hour.
+
 "Share an article" uses the same account and sign-in to show your Feed and
 search it. Nothing is asked before you open it, and the articles' own sites
 are not contacted until you open or send one.
+
+## Events and reminders
+
+An event is an ordinary message, encrypted when the chat is. The answers to it are
+reactions, which Matrix doesn't encrypt, so homeservers see them. Reminders stay on
+your device. An alarm or calendar entry goes to your phone's clock or calendar app
+when you ask for it, and that app may sync it.
 
 ## On your device
 

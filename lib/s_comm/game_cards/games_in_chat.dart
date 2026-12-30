@@ -71,6 +71,14 @@ class GamesInChat {
             GameLink(kind, id),
   ].reversed.take(_follow).toList();
 
+  /// The games that go on in all chats, and the chat each is in.
+  static Map<GameLink, String> get allGoing => {
+    for (final MapEntry(key: room, value: games) in _all().entries)
+      if (games is Map<String, Object?>)
+        for (final MapEntry(:key, value: over) in games.entries)
+          if (over == false) ?GameLink.named(key): room,
+  };
+
   /// Remembers the games linked in [events], which come newest first. Returns
   /// whether there were new ones.
   bool look(List<Event> events) {

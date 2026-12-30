@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/events/swipe_to_reply.dart';
+import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,10 +37,12 @@ class SCommSwipeToReply extends StatelessWidget {
   });
 
   /// Whether [event] is text. An edit is always sent as text, so it would
-  /// replace a poll (with its votes), picture or file for everyone.
+  /// replace a poll (with its votes), picture, file or planned event for
+  /// everyone.
   static bool isText(Event event) =>
       event.type == EventTypes.Message &&
       !event.redacted &&
+      ChatEvent.of(event) == null &&
       const {
         MessageTypes.Text,
         MessageTypes.Notice,
@@ -55,6 +58,7 @@ class SCommSwipeToReply extends StatelessWidget {
         event.messageType == MessageTypes.Text &&
         event.status.isSent &&
         !event.redacted &&
+        ChatEvent.of(event) == null &&
         chat.currentRoomBundle.any((c) => c?.userID == event.senderId);
   }
 

@@ -84,7 +84,10 @@ void main() {
       ('Notifications', 'Notification hooks'),
       ('Go Secure and encryption', 'Go Secure animations'),
       ('Translation', 'Translation server'),
+      ('Messages', 'Cards'),
+      ('Messages', 'Events and reminders'),
       ('rhysfuller.com', 'Game cards'),
+      ('rhysfuller.com', 'Games'),
       ('Keyboard', 'Vim mode'),
     ]) {
       final header = find.widgetWithText(ExpansionTile, section);

@@ -8,6 +8,8 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/events/known_events.dart';
+import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/game_cards/site_account.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/message_bar.dart';
@@ -282,6 +284,8 @@ class MatrixState extends State<Matrix> {
           ClientManager.removeClientNameFromStore(c.clientName, store);
           InitWithRestoreExtension.deleteSessionBackup(name);
           SCommScheduledSend.removeForClient(name); // s-comm
+          SCommReminders.removeForClient(name); // s-comm
+          KnownEvents.removeForClient(name); // s-comm
 
           if (loggedInWithMultipleClients) {
             final l10nContext =
@@ -308,6 +312,7 @@ class MatrixState extends State<Matrix> {
           SiteAccount.signOut();
           FluffyChatApp.router.go('/');
         });
+    KnownEvents.listen(c); // s-comm: also for an account added later
     onUiaRequest[name] ??= c.onUiaRequest.stream.listen(uiaRequestHandler);
     final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
     if (PlatformInfos.isWeb || PlatformInfos.isDesktop) {

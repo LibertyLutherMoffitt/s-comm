@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:fluffychat/s_comm/cards/card.dart';
 import 'package:fluffychat/s_comm/formatting/markdown.dart';
 import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -506,7 +507,13 @@ abstract class SCommLinkPreviews {
       content['format'] = 'org.matrix.custom.html';
       content['formatted_body'] = html;
     }
-    if (previews.isNotEmpty) content[key] = previews;
+    // Apps that don't know cards show this in place of the tags.
+    final card = SCommSettings.cards.value ? SCommCard.parse(text) : null;
+    if (card != null) {
+      content['format'] = 'org.matrix.custom.html';
+      content['formatted_body'] = card.html;
+    }
+    if (previews.isNotEmpty && card == null) content[key] = previews;
     content.addAll(effect);
     return room.sendEvent(
       content,

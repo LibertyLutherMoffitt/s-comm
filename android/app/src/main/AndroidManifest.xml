@@ -29,6 +29,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- s-comm: alarms for events in the clock app (lib/s_comm/events/). -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <!-- To make app compatible with tablets -->
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
@@ -178,6 +180,49 @@
 
         <!-- From flutter_local_notifications package for notification actions -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
+
+        <!-- s-comm: reminders (lib/s_comm/events/reminders.dart), set again after a
+             restart or an update. -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- s-comm: your games on the Home screen. Off until they're turned on in
+             Settings > s-comm (SCommHomeWidgets.kt). -->
+        <receiver android:name=".SCommGamesWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="@string/scomm_widget_games">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/scomm_widget_games" />
+        </receiver>
+        <receiver android:name=".SCommTurnsWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="@string/scomm_widget_turns">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/scomm_widget_turns" />
+        </receiver>
+        <service android:name=".SCommGamesWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <service android:name=".SCommWidgetJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- To make notifications available in Android Auto -->
         <meta-data

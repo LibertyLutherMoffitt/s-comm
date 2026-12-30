@@ -8,6 +8,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/recording_input_row.dart';
 import 'package:fluffychat/pages/chat/recording_view_model.dart';
+import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
@@ -187,6 +188,22 @@ class ChatInputRow extends StatelessWidget {
                             contentPadding: const EdgeInsets.all(0),
                           ),
                         ),
+                        // s-comm: plan something with the people here.
+                        if (sCommEventsOn)
+                          PopupMenuItem(
+                            value: AddPopupMenuActions.event,
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    theme.colorScheme.onPrimaryContainer,
+                                foregroundColor:
+                                    theme.colorScheme.primaryContainer,
+                                child: const Icon(Icons.event_outlined),
+                              ),
+                              title: const Text('Create an event'),
+                              contentPadding: const EdgeInsets.all(0),
+                            ),
+                          ),
                         // s-comm: play a rhysfuller.com game in the chat.
                         if (SCommSettings.gameCards.value)
                           PopupMenuItem(

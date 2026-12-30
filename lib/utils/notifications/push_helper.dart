@@ -13,6 +13,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/branding.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
+import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/late_decryption.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/push_awake.dart';
@@ -199,7 +200,10 @@ Future<void> _tryPushHelper(
     Logs().v('Notification is a clearing indicator.');
     if (client.syncPending) return;
     if (clients?.length == 1 && (notification.unreadCount == 0)) {
-      await flutterLocalNotificationsPlugin.cancelAll();
+      // s-comm: all but the reminders.
+      await SCommReminders.cancelOtherNotifications(
+        flutterLocalNotificationsPlugin,
+      );
     } else {
       // Make sure client is fully loaded and synced before dismiss notifications:
       await client.roomsLoading;

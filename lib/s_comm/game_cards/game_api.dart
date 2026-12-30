@@ -47,19 +47,34 @@ abstract class GameApi {
 
   /// The JSON in [response], or a [GameApiException] when it's an error.
   static GameJson read(http.Response response) {
-    Object? json;
-    try {
-      json = jsonDecode(utf8.decode(response.bodyBytes));
-    } on FormatException {
-      json = null;
-    }
+    final json = _decode(response);
     if (response.statusCode == 200 && json is GameJson) return json;
-    throw GameApiException(
-      response.statusCode,
-      json is GameJson && json['error'] is String
-          ? json['error'] as String
-          : 'The site answered with an error (${response.statusCode})',
-      json is GameJson ? json : null,
-    );
+    throw _problem(response, json);
   }
+
+  /// The same for a list.
+  static List<GameJson> readList(http.Response response) {
+    final json = _decode(response);
+    if (response.statusCode == 200 && json is List) {
+      return json.whereType<GameJson>().toList();
+    }
+    throw _problem(response, json);
+  }
+
+  static Object? _decode(http.Response response) {
+    try {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static GameApiException _problem(http.Response response, Object? json) =>
+      GameApiException(
+        response.statusCode,
+        json is GameJson && json['error'] is String
+            ? json['error'] as String
+            : 'The site answered with an error (${response.statusCode})',
+        json is GameJson ? json : null,
+      );
 }

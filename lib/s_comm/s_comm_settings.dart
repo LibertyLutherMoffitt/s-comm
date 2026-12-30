@@ -112,6 +112,19 @@ abstract class SCommSettings {
   static const wordle = SCommSetting<bool>('$_p.daily_games.wordle', false);
   static const quotes = SCommSetting<bool>('$_p.daily_games.quotes', false);
 
+  /// The page with all of your games (lib/s_comm/games_page/).
+  static const gamesPage = SCommSetting<bool>('$_p.games.page', false);
+
+  /// Your games on Android's Home screen (home_widgets.dart). Not synced: it's
+  /// per phone.
+  static const homeWidgets = SCommSetting<bool>('$_p.games.widgets', false);
+
+  /// Messages that start with `<card>` (lib/s_comm/cards/).
+  static const cards = SCommSetting<bool>('$_p.chat.cards', false);
+
+  /// Events in chats, and reminders (lib/s_comm/events/).
+  static const events = SCommSetting<bool>('$_p.events.enabled', false);
+
   // Calls
   /// Screen shares' bitrate in Mbps (lib/s_comm/screen_share_quality.dart).
   /// Not synced: it depends on each device's connection.

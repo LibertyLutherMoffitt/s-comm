@@ -6,6 +6,8 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint
 
 import android.content.Context
+import android.content.Intent
+import android.os.Bundle
 
 class MainActivity : FlutterFragmentActivity() {
 
@@ -13,6 +15,16 @@ class MainActivity : FlutterFragmentActivity() {
         super.attachBaseContext(base)
     }
 
+    // s-comm: what was tapped in a widget on the Home screen.
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        SCommHomeWidgets.onIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        SCommHomeWidgets.onIntent(intent)
+    }
 
     override fun provideFlutterEngine(context: Context): FlutterEngine? {
         return provideEngine(getApplicationContext())
@@ -34,6 +46,8 @@ class MainActivity : FlutterFragmentActivity() {
             val eng = engine ?: FlutterEngine(context, emptyArray(), true, false)
                 .also { SCommUpdater.register(it, context) } // s-comm: updates
                 .also { SCommScheduledSend.register(it, context) } // s-comm: send later
+                .also { SCommReminders.register(it, context) } // s-comm: events
+                .also { SCommHomeWidgets.register(it, context) } // s-comm: widgets
                 .also { // s-comm: translation
                     TranslatorChannel(context).register(it.dartExecutor.binaryMessenger)
                 }

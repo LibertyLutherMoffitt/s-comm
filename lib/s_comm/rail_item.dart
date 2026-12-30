@@ -13,11 +13,15 @@ class SCommRailItem extends StatelessWidget {
   final String title;
   final IconData icon;
 
+  /// Whether something waits for you there.
+  final bool light;
+
   const SCommRailItem({
     super.key,
     required this.path,
     required this.title,
     required this.icon,
+    this.light = false,
   });
 
   @override
@@ -27,7 +31,15 @@ class SCommRailItem extends StatelessWidget {
     onTap: () => context.go(
       GoRouter.of(context).state.uri.path == path ? '/rooms' : path,
     ),
-    icon: Padding(padding: const EdgeInsets.all(12), child: Icon(icon)),
+    icon: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Badge(
+        isLabelVisible: light,
+        smallSize: 10,
+        backgroundColor: Theme.of(context).colorScheme.error,
+        child: Icon(icon),
+      ),
+    ),
     toolTip: title,
   );
 }

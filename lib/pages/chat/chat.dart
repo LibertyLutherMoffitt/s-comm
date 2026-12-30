@@ -23,6 +23,7 @@ import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_result.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/events/event_sheet.dart';
 import 'package:fluffychat/s_comm/feed/feed_actions.dart';
 import 'package:fluffychat/s_comm/feed_share/feed_share_sheet.dart';
 import 'package:fluffychat/s_comm/formatting/list_enter.dart';
@@ -1897,6 +1898,9 @@ class ChatController extends State<ChatPageWithRoom>
       case AddPopupMenuActions.game: // s-comm
         StartGameSheet.start(context, room, threadRootEventId: activeThreadId);
         return;
+      case AddPopupMenuActions.event: // s-comm
+        EventSheet.create(context, room, threadRootEventId: activeThreadId);
+        return;
       case AddPopupMenuActions.article: // s-comm
         FeedShareSheet.open(context, room, threadRootEventId: activeThreadId);
         return;
@@ -2145,6 +2149,7 @@ enum AddPopupMenuActions {
   poll,
   game,
   article,
+  event, // s-comm
   photoCamera,
   videoCamera,
   location,
