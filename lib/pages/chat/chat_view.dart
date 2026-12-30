@@ -670,6 +670,13 @@ class ChatView extends StatelessWidget {
                                                     room: controller.room,
                                                     text: controller
                                                         .sendController,
+                                                    thread: activeThreadId,
+                                                    replyTo:
+                                                        controller.replyEvent,
+                                                    editing:
+                                                        controller.editEvent,
+                                                    timeline:
+                                                        controller.timeline,
                                                   ),
                                                   ChatInputRow(controller),
                                                   ChatEmojiPicker(controller),

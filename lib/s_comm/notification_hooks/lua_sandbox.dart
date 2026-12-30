@@ -39,6 +39,10 @@ class LuaSandbox extends LuaStateImpl {
   /// For all texts a script makes together, even those it no longer uses.
   static const maxTotalLength = 20000000;
 
+  /// Smaller where many scripts run at once.
+  int get stepLimit => maxSteps;
+  Duration get timeLimit => maxTime;
+
   final Stopwatch _stopwatch = Stopwatch();
   int _steps = 0;
   int _totalLength = 0;
@@ -159,9 +163,9 @@ class LuaSandbox extends LuaStateImpl {
   void _step([int cost = 1]) {
     _steps += cost;
     // Keeps throwing once over the limit, so pcall can't outlive it.
-    if (_steps > maxSteps ||
-        ((cost > 1 || _steps & 63 == 0) && _stopwatch.elapsed > maxTime)) {
-      _steps = maxSteps + 1;
+    if (_steps > stepLimit ||
+        ((cost > 1 || _steps & 63 == 0) && _stopwatch.elapsed > timeLimit)) {
+      _steps = stepLimit + 1;
       throw const LuaScriptException('the script took too long');
     }
   }

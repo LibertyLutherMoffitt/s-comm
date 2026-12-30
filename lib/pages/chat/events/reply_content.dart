@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/live_messages/live_message.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/text_direction.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -50,7 +51,8 @@ class ReplyContent extends StatelessWidget {
     final body =
         (thumbnail != null
                 ? sCommReplyThumbnailText(displayEvent)
-                : sCommPollPreview(displayEvent) ??
+                : LiveMessages.labelOf(displayEvent) ?? // s-comm
+                      sCommPollPreview(displayEvent) ??
                       displayEvent.calcLocalizedBody(
                         MatrixLocals(L10n.of(context)),
                         hideReply: true,

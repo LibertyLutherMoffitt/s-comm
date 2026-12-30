@@ -513,6 +513,42 @@ Translate is in the right-click menu since the third bug batch.
     `top.ws42.scomm.effect_drop`.
   - In a Go Secure bubble only the emoji is sent, sealed.
 
+### 6h. Live messages
+
+Messages written as Lua code, whose text changes with what happens around them, in
+`lib/s_comm/live_messages/`:
+
+```
+<s-comm code>
+if #message.reactions > 3 then
+  message.content = "nice, lots of reactions!"
+else
+  message.content = "come on, somebody react!"
+end
+</s-comm code>
+```
+
+- **When it's live:** the whole message is between the tags, and the code is valid Lua that
+  uses only our library, Lua's `string`, `table` and `math`, and names it defines. If not,
+  or if it fails when it runs, the message is shown as it was written.
+- **What it sees:** the message's reactions, replies and thread, and the message it replies
+  to with its edits and reactions. It runs again when one of these changes, and only then.
+  Everything there is to use is listed under Settings → s-comm → Messages → How to write
+  live messages (`live_settings.dart`).
+- **Sending** is off until you turn on "Send live messages" there. It adds
+  `top.ws42.scomm.live` to the message, and without that the code never runs, so nobody
+  sends one by accident. Every s-comm shows live messages, with a "live" mark that opens
+  the code. The message field's preview shows the result, or what's wrong.
+- **Other apps** show the code. Notifications, replies, pins and the chat list say
+  "Live message", as they don't have the reactions.
+- **Other people's code runs without asking**, unlike notification hooks, so it has the
+  hooks' sandbox with less time (50,000 steps), no clock, and no way to know who is
+  looking. Its text has no links or pictures: the code could put what people wrote into
+  an address. It isn't told what Go Secure messages say, and none can be sent in a bubble.
+- **The same for everyone**, as far as possible: random numbers follow from the message's
+  ID, and numbers are written the same on the web. Only what each app has loaded counts,
+  so someone reading far back can see another result.
+
 ### 6g. Shared code (a test, off by default)
 
 One file per encrypted chat that everyone in it can edit at once, in

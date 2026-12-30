@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:fluffychat/s_comm/cards/card.dart';
 import 'package:fluffychat/s_comm/formatting/markdown.dart';
+import 'package:fluffychat/s_comm/live_messages/live_message.dart';
 import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:flutter/foundation.dart';
@@ -41,6 +42,8 @@ abstract class SCommLinkPreviews {
   /// The links in [text] worth a preview: at most three, without the
   /// punctuation that ends a sentence, and not inside `code`.
   static List<String> linksIn(String text) {
+    // They're part of a live message's code.
+    if (text.trimLeft().startsWith(LiveMessages.start)) return const [];
     final withoutCode = text.replaceAll(RegExp(r'`[^`]*`'), '');
     final links = <String>[];
     for (final m in _url.allMatches(withoutCode)) {
@@ -463,6 +466,21 @@ abstract class SCommLinkPreviews {
     EventId? threadLastEventId,
     bool displayPendingEvent = true,
   }) {
+    final live = msgtype == MessageTypes.Text
+        ? LiveMessages.contentFor(text, inReplyTo: inReplyTo)
+        : null;
+    if (live != null) {
+      return room.sendEvent(
+        {...live},
+        txid: txid,
+        inReplyTo: inReplyTo,
+        editEventId: editEventId,
+        threadRootEventId: threadRootEventId,
+        threadLastEventId: threadLastEventId,
+        displayPendingEvent: displayPendingEvent,
+      );
+    }
+
     final content = <String, dynamic>{'msgtype': msgtype, 'body': text};
 
     // Mentions, as in the SDK's sendTextEvent.

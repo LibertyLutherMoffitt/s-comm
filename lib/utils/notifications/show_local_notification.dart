@@ -6,6 +6,7 @@
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
+import 'package:fluffychat/s_comm/live_messages/live_message.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
@@ -78,6 +79,7 @@ Future<void> showLocalNotification(
     sender: senderUser.calcDisplayname(),
     body:
         // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
+        LiveMessages.labelOf(event) ??
         sCommPictureLabel(event) ??
         event.calcLocalizedBody(
           MatrixLocals(l10n),

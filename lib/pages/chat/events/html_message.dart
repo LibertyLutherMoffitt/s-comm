@@ -38,6 +38,9 @@ class HtmlMessage extends StatelessWidget {
   final String? eventId;
   final Set<Event>? checkboxCheckedEvents;
 
+  /// s-comm: whether addresses in the text can be opened.
+  final bool sCommLinks;
+
   const HtmlMessage({
     super.key,
     required this.html,
@@ -48,6 +51,7 @@ class HtmlMessage extends StatelessWidget {
     required this.onOpen,
     this.eventId,
     this.checkboxCheckedEvents,
+    this.sCommLinks = true,
   });
 
   /// Keep in sync with: https://spec.matrix.org/latest/client-server-api/#mroommessage-msgtypes
@@ -208,6 +212,7 @@ class HtmlMessage extends StatelessWidget {
           ? ''
           : raw.replaceAll(RegExp(r'\s+'), ' ');
 
+      if (!sCommLinks) return TextSpan(text: text); // s-comm
       return LinkifySpan(
         text: text,
         options: const LinkifyOptions(humanize: false),

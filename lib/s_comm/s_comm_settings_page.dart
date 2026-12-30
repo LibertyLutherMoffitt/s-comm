@@ -11,6 +11,7 @@ import 'package:fluffychat/s_comm/feed/feed_entry.dart';
 import 'package:fluffychat/s_comm/games_page/home_widgets.dart';
 import 'package:fluffychat/s_comm/go_secure/settings.dart';
 import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
+import 'package:fluffychat/s_comm/live_messages/live_settings.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/look_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -58,8 +59,9 @@ class SCommSettingsPage extends StatelessWidget {
                 icon: Icons.forum_outlined,
                 title: 'Messages',
                 subtitle:
-                    'Link previews, effects, formatting, sending files, GIFs, '
-                    'emoji, cards, timestamps, events and reminders, spell checking',
+                    'Link previews, effects, formatting, live messages, sending '
+                    'files, GIFs, emoji, cards, timestamps, events and '
+                    'reminders, spell checking',
                 children: [
                   SCommSwitchListTile(
                     setting: SCommSettings.sendLinkPreviews,
@@ -84,6 +86,7 @@ class SCommSettingsPage extends StatelessWidget {
                         'Shows how a message with formulas, code or other '
                         'formatting will look while you write it.',
                   ),
+                  SCommLiveSettings(),
                   SCommSwitchListTile(
                     setting: SCommSettings.fileSendingText,
                     title: 'Show progress text when sending files',

@@ -7,6 +7,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/active_call_indicator.dart';
 import 'package:fluffychat/pages/chat_list/unread_bubble.dart';
+import 'package:fluffychat/s_comm/live_messages/live_message.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -329,7 +330,10 @@ class ChatListItem extends StatelessWidget {
                                     : sCommPicturePreview(lastEvent);
                                 if (picture != null) body = picture.text;
                                 if (lastEvent != null) {
-                                  body = sCommPollPreview(lastEvent) ?? body;
+                                  body =
+                                      LiveMessages.labelOf(lastEvent) ??
+                                      sCommPollPreview(lastEvent) ??
+                                      body;
                                 }
                                 if (lastEvent != null &&
                                     body != null &&
