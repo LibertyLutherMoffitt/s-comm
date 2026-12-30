@@ -57,7 +57,7 @@ end
 
 The whole message has to be between those two tags. Set message.content, or return the text. Markdown and $LaTeX$ work in it, links and pictures don't. If the code is wrong or fails, the message is shown as you wrote it.
 
-It runs again when somebody reacts or replies, and when the message it replies to changes.
+It runs again when somebody reacts or replies, and when the message it replies to or the room changes.
 
 message
   .reactions   list of reactions, oldest first
@@ -80,6 +80,12 @@ Every reaction has
   .shortcode   the name of a custom emoji, or nil
   .sender, .time
 
+room
+  .name, .topic, .alias ("" if it has none), .id
+  .members     how many people are in it
+  .encrypted, .public
+  .pinned      list of the IDs of pinned messages
+
 Functions
   count(reactions, "👍")  how many of one emoji
   people(list)           who sent them, each once
@@ -91,6 +97,11 @@ Also Lua 5.3's string, table and math functions, but no goto, files, network or 
 Vote:
   return "Pizza " .. count(message.reactions, "🍕")
     .. " : " .. count(message.reactions, "🍔") .. " Burger"
+
+Wait for half the room:
+  local n = #people(message.reactions)
+  if n * 2 >= room.members then return "Decided!" end
+  return n .. " of " .. room.members .. " have voted"
 
 Average of the numbers people reply with:
   local sum, n = 0, 0

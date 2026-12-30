@@ -532,7 +532,9 @@ end
   uses only our library, Lua's `string`, `table` and `math`, and names it defines. If not,
   or if it fails when it runs, the message is shown as it was written.
 - **What it sees:** the message's reactions, replies and thread, and the message it replies
-  to with its edits and reactions. It runs again when one of these changes, and only then.
+  to with its edits and reactions. Also the room: name, topic, alias, number of members,
+  pinned messages, and whether it's encrypted or public, but not who is in it, as each app
+  knows only some of them. It runs again when one of these changes, and only then.
   Everything there is to use is listed under Settings → s-comm → Messages → How to write
   live messages (`live_settings.dart`).
 - **Sending** is off until you turn on "Send live messages" there. It adds

@@ -344,6 +344,35 @@ void main() {
     });
   });
 
+  test('the code sees the room, and changes to it', () {
+    void state(String type, Map<String, Object?> content) => room.setState(
+      StrippedStateEvent(
+        type: type,
+        stateKey: '',
+        senderId: UserId('@ann:b'),
+        content: content,
+      ),
+    );
+    final chat = timeline([
+      live(
+        r'$room',
+        'return room.name .. "|" .. room.topic .. "|" .. room.members .. "|" '
+            '.. #room.pinned .. "|" .. tostring(room.public) '
+            '.. tostring(room.encrypted) .. room.id',
+      ),
+    ]);
+    room.summary.mJoinedMemberCount = 7;
+    expect(resultIn(chat, r'$room').text, '||7|0|falsefalse!r:b');
+    state(EventTypes.RoomName, {'name': 'Pizza'});
+    state(EventTypes.RoomTopic, {'topic': 'Yum'});
+    state(EventTypes.RoomJoinRules, {'join_rule': 'public'});
+    state(EventTypes.RoomPinnedEvents, {
+      'pinned': [r'$room'],
+    });
+    room.summary.mJoinedMemberCount = 8;
+    expect(resultIn(chat, r'$room').text, 'Pizza|Yum|8|1|truefalse!r:b');
+  });
+
   group('Sending', () {
     Future<Map<String, dynamic>> send(String text) async {
       await SCommLinkPreviews.sendText(room, text);

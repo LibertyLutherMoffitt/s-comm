@@ -13,8 +13,8 @@ import 'package:matrix/matrix.dart';
 typedef LiveResult = ({String? text, String? error});
 
 /// Messages whose text is worked out by Lua code in them, again whenever
-/// their reactions, their replies or the message they reply to change. The
-/// message that is sent stays the code. Each s-comm runs it for itself.
+/// their reactions, their replies, the message they reply to or the room
+/// change. The message that is sent stays the code. Each s-comm runs it for itself.
 abstract class LiveMessages {
   static const start = '<s-comm code>';
   static const end = '</s-comm code>';
@@ -90,12 +90,16 @@ abstract class LiveMessages {
   static LiveResult run(
     String code,
     Map<String, Object?> message, {
+    Map<String, Object?> room = const {},
     int seed = 1,
   }) {
     final mistake = mistakeIn(code);
     if (mistake != null) return (text: null, error: mistake);
     try {
-      return (text: LiveSandbox(message, seed: seed).textOf(code), error: null);
+      return (
+        text: LiveSandbox(message, room: room, seed: seed).textOf(code),
+        error: null,
+      );
     } on LuaScriptException catch (e) {
       return (text: null, error: e.message);
     }
@@ -104,7 +108,12 @@ abstract class LiveMessages {
   static final _results =
       <
         String,
-        ({String code, Map<String, Object?> message, LiveResult result})
+        ({
+          String code,
+          Map<String, Object?> message,
+          Map<String, Object?> room,
+          LiveResult result,
+        })
       >{};
 
   /// What [code] comes to for the message [event]. It only runs again when
@@ -116,16 +125,23 @@ abstract class LiveMessages {
     Event? replyTo,
   }) {
     final message = contextOf(event, timeline, replyTo: replyTo);
+    final room = roomContext(event.room);
     final last = _results[event.eventId];
     if (last != null &&
         last.code == code &&
-        const DeepCollectionEquality().equals(last.message, message)) {
+        const DeepCollectionEquality().equals(last.message, message) &&
+        const DeepCollectionEquality().equals(last.room, room)) {
       return last.result;
     }
-    final result = run(code, message, seed: _seedOf(event.eventId));
+    final result = run(code, message, room: room, seed: _seedOf(event.eventId));
     _results.remove(event.eventId);
     _keepNewest(_results);
-    _results[event.eventId] = (code: code, message: message, result: result);
+    _results[event.eventId] = (
+      code: code,
+      message: message,
+      room: room,
+      result: result,
+    );
     return result;
   }
 
@@ -179,6 +195,22 @@ abstract class LiveMessages {
                   e.redacts == replyTo.eventId,
             ),
           ),
+  };
+
+  /// The chat, as the global `room`. Only what's the same for everybody in
+  /// it: not the name they see for an unnamed one, or whether they count it
+  /// as a direct chat. Nor who is in it, as each app knows only some of them.
+  static Map<String, Object?> roomContext(Room room) => {
+    'id': room.id,
+    'name': room.name,
+    'topic': room.topic,
+    'alias': room.canonicalAlias,
+    'members':
+        room.summary.mJoinedMemberCount ??
+        room.getParticipants(const [Membership.join]).length,
+    'encrypted': room.encrypted,
+    'public': room.joinRules == JoinRules.public,
+    'pinned': room.pinnedEventIds,
   };
 
   /// What the code sees while it's being written.

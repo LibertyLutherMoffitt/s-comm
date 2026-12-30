@@ -177,6 +177,7 @@ class _SCommComposerPreviewState extends State<SCommComposerPreview> {
               replyTo: widget.replyTo,
               timeline: timeline,
             ),
+      room: LiveMessages.roomContext(widget.room),
     );
     final shown = result.text;
     if (shown != null) {

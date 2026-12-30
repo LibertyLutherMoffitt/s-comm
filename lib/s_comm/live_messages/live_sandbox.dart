@@ -28,9 +28,13 @@ class LiveSandbox extends LuaSandbox {
   @override
   Duration get timeLimit => const Duration(milliseconds: 100);
 
-  /// [message] is the global `message`, made of maps, lists and plain values.
-  LiveSandbox(Map<String, Object?> message, {int seed = 1})
-    : _random = seed.abs() % (_modulus - 1) + 1 {
+  /// [message] and [room] are the globals of these names, made of maps, lists
+  /// and plain values.
+  LiveSandbox(
+    Map<String, Object?> message, {
+    Map<String, Object?> room = const {},
+    int seed = 1,
+  }) : _random = seed.abs() % (_modulus - 1) + 1 {
     for (final name in const ['print', '_G', '_VERSION']) {
       pushNil();
       setGlobal(name);
@@ -43,6 +47,8 @@ class LiveSandbox extends LuaSandbox {
     pop(1);
     _push(message);
     setGlobal('message');
+    _push(room);
+    setGlobal('room');
     run(_library);
     setTop(0);
   }
