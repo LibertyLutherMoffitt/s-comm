@@ -210,7 +210,7 @@ back to the next):
    - It answers 401 and says where to sign in. The app opens the browser once per device
      (OAuth code with PKCE) and then renews its access by itself. The server gets no text
      before that. Settings → s-comm has a sign-out, and logging out of the last Matrix
-     account signs out here too.
+     account signs out here too (and of the games and the Feed).
    - None by default on the web: the site has to allow the web app's `auth.html` address
      first.
 

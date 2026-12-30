@@ -167,7 +167,9 @@ class _SCommGameBarState extends State<SCommGameBar> {
       );
     } on GameApiException catch (e, s) {
       Logs().w('Unable to load a game for the bar', e, s);
-      if (e.status == 404) games.over(link);
+      // Only when the site says so in JSON: any other 404 may pass, and this
+      // hides the game for good.
+      if (e.status == 404 && e.json != null) games.over(link);
     } catch (e, s) {
       // Keeps what it knew, and tries again later.
       Logs().w('Unable to load a game for the bar', e, s);

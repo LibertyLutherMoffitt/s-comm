@@ -125,6 +125,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('hides a missing game, but not when the site has a bad moment', (
+    tester,
+  ) async {
+    await GameSeats.save(_link(1), const GameSeat('secret', 0));
+    linked([1]);
+    final api = GameApi.testClient;
+    GameApi.testClient = MockClient(
+      (_) async => http.Response('<h1>Not found</h1>', 404),
+    );
+    await show(tester);
+    expect(GamesInChat(room.id).going, [_link(1)]);
+    await tester.pumpWidget(const SizedBox());
+    GameApi.testClient = api;
+    games = {};
+    await show(tester);
+    expect(GamesInChat(room.id).going, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('lists several games, yours first, and hides one', (
     tester,
   ) async {

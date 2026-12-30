@@ -19,6 +19,9 @@ abstract final class SCommForwarded {
   static const key = 'com.famedly.app.forwarded';
   static const stableKey = 'm.forwarded';
 
+  /// The furthest a DateTime can be from 1970, in milliseconds.
+  static const _maxTs = 8640000000000000;
+
   /// [event]'s content for forwarding, with the marker (a message that was
   /// itself forwarded keeps its first sender).
   static Map<String, Object?> content(Event event) {
@@ -40,10 +43,12 @@ abstract final class SCommForwarded {
         event.content.tryGetMap<String, Object?>(key) ??
         event.content.tryGetMap<String, Object?>(stableKey);
     if (info == null) return null;
+    final ts = info.tryGet<int>('origin_server_ts');
     return SCommForwardInfo(
       sender: info.tryGet<String>('sender'),
       displayName: info.tryGet<String>('displayname'),
-      originServerTs: info.tryGet<int>('origin_server_ts'),
+      // Anyone can write anything here, also what no DateTime can hold.
+      originServerTs: ts == null || ts.abs() > _maxTs ? null : ts,
     );
   }
 }

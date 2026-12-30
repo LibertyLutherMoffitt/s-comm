@@ -23,6 +23,10 @@ class SCommLinkPreviewCards extends StatelessWidget {
   @visibleForTesting
   static Duration retryPictureAfter = const Duration(seconds: 30);
 
+  /// How many bytes of pictures are kept in memory, for all chats together.
+  @visibleForTesting
+  static int maxPictureBytes = 32 * 1024 * 1024;
+
   const SCommLinkPreviewCards({
     super.key,
     required this.event,
@@ -299,7 +303,11 @@ class _PreviewPicture {
     return _PreviewPicture(plain: uri, room: room);
   }
 
+  /// The pictures loaded, the least recently drawn first.
   static final Map<String, Future<_Loaded?>> _cache = {};
+
+  /// How many bytes each picture in [_cache] takes.
+  static final Map<String, int> _sizes = {};
 
   /// When a picture last failed to load. It may just have been the
   /// connection, so it is tried again, but not each time a message is drawn.
@@ -314,10 +322,32 @@ class _PreviewPicture {
       _failedAt.remove(url);
       _cache.remove(url);
     }
-    return _cache[url] ??= _load(url).then((loaded) {
-      if (loaded == null) _failedAt[url] = DateTime.now();
+    final cached = _cache.remove(url);
+    if (cached != null) return _cache[url] = cached;
+    return _cache[url] = _load(url).then((loaded) {
+      if (loaded == null) {
+        _failedAt[url] = DateTime.now();
+      } else {
+        _sizes[url] = loaded.bytes.length;
+        _dropOld(url);
+      }
       return loaded;
     });
+  }
+
+  /// Forgets the pictures drawn longest ago until the rest, with [newest],
+  /// fit in [SCommLinkPreviewCards.maxPictureBytes].
+  static void _dropOld(String newest) {
+    var total = _sizes.values.fold(0, (sum, size) => sum + size);
+    for (final url in _cache.keys.toList()) {
+      if (total <= SCommLinkPreviewCards.maxPictureBytes) return;
+      if (url == newest) continue;
+      final size = _sizes.remove(url);
+      // Still loading, or failed.
+      if (size == null) continue;
+      _cache.remove(url);
+      total -= size;
+    }
   }
 
   Future<_Loaded?> _load(String url) async {

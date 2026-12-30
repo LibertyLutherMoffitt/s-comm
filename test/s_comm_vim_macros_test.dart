@@ -16,6 +16,12 @@ void main() {
     expect(parseKeys('react! 🫪'), ['r', 'e', 'a', 'c', 't', '!', ' ', '🫪']);
   });
 
+  test('a count has a limit, however many digits', () {
+    expect(parseVimCount('5'), 5);
+    expect(parseVimCount('99999999'), 999);
+    expect(parseVimCount('9' * 30), 999);
+  });
+
   test('parses the default macros', () {
     final macros = parseVimMacros(defaultVimMacros);
     expect(macros['g<Enter>'], ':reply<Enter>');
