@@ -127,13 +127,13 @@ abstract class SCommSettings {
   static const homeWidgets = SCommSetting<bool>('$_p.games.widgets', false);
 
   /// Messages that start with `<card>` (lib/s_comm/cards/).
-  static const cards = SCommSetting<bool>('$_p.chat.cards', false);
+  static const cards = SCommSetting<bool>('$_p.chat.cards', true);
 
   /// Times in the reader's own time zone (lib/s_comm/formatting/timestamps.dart).
-  static const timestamps = SCommSetting<bool>('$_p.chat.timestamps', false);
+  static const timestamps = SCommSetting<bool>('$_p.chat.timestamps', true);
 
   /// Events in chats, and reminders (lib/s_comm/events/).
-  static const events = SCommSetting<bool>('$_p.events.enabled', false);
+  static const events = SCommSetting<bool>('$_p.events.enabled', true);
 
   // Calls
   /// Screen shares' bitrate in Mbps (lib/s_comm/screen_share_quality.dart).

@@ -357,7 +357,7 @@ Translate is in the right-click menu since the third bug batch.
   cards have the name and a Play button. A board needs a public read-only endpoint
   on the site, like `/api/hnef/<id>/public/`.
 - **Played in the app:** the three Tic-Tac-Toe games, Acquire, Hnefatafl and Senet. Play
-  on a card opens the board over the chat, and "Start a game" in the composer's + menu makes a game and sends its
+  on a card opens the board over the chat, and "Start a game" in the composer's + menu (under S-Comm Extras) makes a game and sends its
   link. People on other apps, or with cards off, play the same game in the browser.
   - The site has no accounts for Tic-Tac-Toe. A seat is a secret kept on the device
     that took it (`game_seats.dart`), so a game can't move to another device.
@@ -411,7 +411,7 @@ Translate is in the right-click menu since the third bug batch.
     site, which would see your IP address.
   - Weights, modes, keywords and sources stay on the site.
 
-- "Share an article" in the composer's + menu lists your rhysfuller.com Feed, with a
+- "Share an article" in the composer's + menu (under S-Comm Extras) lists your rhysfuller.com Feed, with a
   search, and sends the article you pick (`lib/s_comm/feed_share/`). It uses the same
   sign-in as Acquire, so the web version doesn't have it.
 - The message is the title, linked to the site's own share page
@@ -442,6 +442,12 @@ Translate is in the right-click menu since the third bug batch.
   - Other apps show the usual coloured squares. In a Go Secure bubble it's sealed text
     without the card. Anyone could send a made-up result.
 
+### 6l. S-Comm Extras
+
+- The composer's + menu has location, polls, times, events, games and articles in a submenu,
+  "S-Comm Extras" (`lib/s_comm/extras_menu.dart`), so it stays short. It opens as a second
+  popup in the same place, as cascading menus don't fit on phones.
+
 ### 6h. Your games and the Home screen
 
 - **The Games page** (`lib/s_comm/games_page/`) lists your games that go on, those waiting
@@ -468,17 +474,17 @@ Translate is in the right-click menu since the third bug batch.
 ### 6i. Cards
 
 - A message that starts with `<card>` is drawn as a card (`lib/s_comm/cards/`). It's for
-  bots mostly. The tags are in [CARDS.md](CARDS.md). Off until it's turned on in Settings →
-  s-comm → Messages.
+  bots mostly. The tags are in [CARDS.md](CARDS.md). On by default since 2026-12-30;
+  Settings → s-comm → Messages turns it off.
 - The parser is our own and lenient: only known tags count, so nothing in a message can
   bring in other HTML. Pictures are `mxc:` only, links `http(s)` only, and buttons ask.
 - With cards on, a card you send gets an HTML version beside it for other apps.
 
 ### 6j. Events and reminders
 
-- **Events** (`lib/s_comm/events/`): "Create an event" in the composer's + menu sends an
-  ordinary message with what, when and where, and `top.ws42.scomm.event` for the card. Off
-  until it's turned on in Settings → s-comm → Messages.
+- **Events** (`lib/s_comm/events/`): "Create an event" in the composer's + menu (under S-Comm Extras) sends an
+  ordinary message with what, when and where, and `top.ws42.scomm.event` for the card. On
+  by default since 2026-12-30; Settings → s-comm → Messages turns it off.
   - People answer with a reaction, ✅, ❔ or ❌, so it works from every app. Matrix doesn't
     encrypt reactions, so the homeservers see who answered what to which message, but not
     what it says.
@@ -511,9 +517,9 @@ Translate is in the right-click menu since the third bug batch.
   - **Copy LaTeX** is in the message's right-click menu, for the formula under the mouse or
     else all of them, and in the ⋮ menu of a selected message.
 - **Timestamps** (`timestamps.dart`): `<t:1798914600:R>` as on Discord, with its letters
-  (`t T d D f F R`), or "Insert a time" in the composer's + menu. Everyone sees it in their
-  own time zone, and `R` ("in 3 hours") keeps up. Off until it's turned on in Settings →
-  s-comm → Messages.
+  (`t T d D f F R`), or "Insert a time" in the composer's + menu (under S-Comm Extras). Everyone sees it in their
+  own time zone, and `R` ("in 3 hours") keeps up. On by default since 2026-12-30;
+  Settings → s-comm → Messages turns it off.
   - The message's HTML has `<time datetime>` with the time in UTC inside, which is what other
     apps show. The plain text keeps what was typed, so it can be edited, and that's what
     Element's notifications show. Typed in another app, s-comm still draws it.

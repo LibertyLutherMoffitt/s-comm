@@ -80,7 +80,7 @@ class EventsPage extends StatelessWidget {
                 if (events.isEmpty)
                   const _Nothing(
                     'Nothing yet. To plan something, open a chat and pick '
-                    '"Create an event" in the + menu.',
+                    '"Create an event" under S-Comm Extras in the + menu.',
                   ),
                 for (final (known, room) in events)
                   ListTile(
@@ -203,7 +203,8 @@ class SCommEventsSettings extends StatelessWidget {
     setting: SCommSettings.events,
     title: 'Events and reminders',
     subtitle:
-        'Plan something in a chat from the + menu, and see who comes. '
+        'Plan something in a chat from S-Comm Extras in the + menu, and see '
+        'who comes. '
         '"Remind me" is on events and in the menu of every message, and you '
         'can write reminders of your own on their page beside your spaces.',
   );
