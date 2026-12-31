@@ -26,6 +26,7 @@ import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
+import 'package:fluffychat/s_comm/rtc_interop.dart';
 import 'package:fluffychat/s_comm/spell/spell.dart';
 import 'package:fluffychat/s_comm/swipe_to_edit.dart';
 import 'package:fluffychat/s_comm/timeline_catch_up.dart';
@@ -494,7 +495,8 @@ class ChatController extends State<ChatPageWithRoom>
 
   Future<void> _checkMatrixRtcCallSupport() async {
     try {
-      final urls = await room.client.getLiveKitServiceUrls();
+      // s-comm: also a homeserver that only names its SFU.
+      final urls = await room.sCommRtcOptions();
       if (urls.isEmpty) return;
       setState(() {
         supportLiveKitCalls = true;

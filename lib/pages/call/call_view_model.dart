@@ -4,16 +4,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/call_error.dart';
+import 'package:fluffychat/s_comm/call_remote_sfus.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
+import 'package:fluffychat/s_comm/rtc_interop.dart';
 import 'package:fluffychat/s_comm/screen_share_quality.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
-import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
 import 'package:fluffychat/utils/notifications/call_kit_params.dart';
@@ -52,6 +52,16 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   String? callKitId;
 
   Set<String> _lastSharedParticipants = {};
+
+  /// s-comm: the last call's leaving, which joining waits for.
+  static Future<void> _lastTeardown = Future.value();
+
+  /// s-comm: the SFUs of those from other homeservers, which we listen on.
+  SCommRemoteSfus? remoteSfus;
+
+  /// s-comm: who we are on the SFU, which our key is set for: the identity
+  /// in the token, and the one older clients assume.
+  Set<String> _ownIdentities = {};
   DateTime? _keyCreatedAt;
   Uint8List? _lastKey;
 
@@ -105,23 +115,9 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   /// hung up or [declined] it.
   void Function({required bool declined})? onOver;
   StreamSubscription? _onDecline;
-  Timer? _leftAlone;
+  // s-comm: a call never ends by itself once the other one has joined. They
+  // may only have crashed or lost the connection, and rejoin.
   bool _hadCompany = false, _declined = false;
-
-  bool get _isAlone =>
-      value.room?.remoteParticipants.isEmpty != false &&
-      room.getOtherMatrixRtcMembers().isEmpty;
-
-  /// s-comm: ends a direct call once the other one has left. They may only have
-  /// lost the connection or reloaded, so wait whether they come back.
-  void _endIfLeftAlone() {
-    _leftAlone?.cancel();
-    if (!room.isDirectChat || !_hadCompany || !_isAlone) return;
-    _leftAlone = Timer(const Duration(seconds: 5), () {
-      if (!_isAlone || _closed || _disposed || callError != null) return;
-      onOver?.call(declined: false);
-    });
-  }
 
   String? _ringId;
 
@@ -154,8 +150,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     notifyListeners();
   }
 
-  Future<void> _onCallEncryptionKeys(CallKeysEvent event) async {
-    final callKeys = event.callKeysContent;
+  Future<void> _onCallEncryptionKeys(SCommCallKey callKeys) async {
     final keyProvider = _keyProvider;
     if (keyProvider == null) {
       ErrorReporter(
@@ -166,29 +161,44 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     }
     final knownCallId = room.ownMatrixRtcMembership?.callId;
     if (callKeys.roomId != room.id ||
-        (knownCallId != null && callKeys.session.callId != knownCallId)) {
+        (knownCallId != null &&
+            callKeys.callId != null &&
+            callKeys.callId != knownCallId)) {
       Logs().d('Received call key for wrong group call.');
       return;
     }
 
-    await keyProvider.setRawKey(
-      base64Decode(callKeys.keys.key),
-      participantId: '${event.sender}:${callKeys.member.claimedDeviceId}',
-      keyIndex: callKeys.keys.index,
-    );
+    // s-comm: libwebrtc keeps keys 0 to 254, and Element Call counts to 255.
+    if (callKeys.index >= 255) {
+      Logs().w('Unable to use call key ${callKeys.index}, the next one works');
+      return;
+    }
+    // s-comm: for each identity the sender can have on the SFU, as Element
+    // Call's is a hash of its member ID.
+    for (final participantId in callKeys.identities(room)) {
+      await keyProvider.setRawKey(
+        callKeys.key,
+        participantId: participantId,
+        keyIndex: callKeys.index,
+      );
+    }
   }
 
   Future<void> _createKeyAndShare() async {
     final liveKitRoom = value.room;
-    if (liveKitRoom == null) return;
+    // s-comm: a call in an unencrypted room isn't encrypted (see _init).
+    if (liveKitRoom == null || liveKitRoom.roomOptions.encryption == null) {
+      return;
+    }
 
     final ownMemberId = '${room.client.userID}:${room.client.deviceID}';
 
+    // s-comm: also those that don't say their member ID.
     final currentParticipants =
         room
             .getActiveMatrixRtcMembers()
-            .map((member) => member.membershipId)
-            .whereType<String>()
+            .map(SCommRtc.memberIdOf)
+            .where((id) => id.startsWith('@'))
             .toSet()
           ..remove(ownMemberId);
 
@@ -216,20 +226,26 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       final rng = Random.secure();
       key = Uint8List(16);
       key.setAll(0, Iterable.generate(key.length, (i) => rng.nextInt(256)));
-      if (_lastKey != null) index = (index + 1) % 256;
+      // s-comm: libwebrtc keeps 255 keys, so 255 is no index.
+      if (_lastKey != null) index = (index + 1) % 255;
 
-      await liveKitRoom.roomOptions.encryption!.keyProvider.setRawKey(
-        key,
-        keyIndex: index,
-        participantId: ownMemberId,
-      );
+      // s-comm: also for the identity the homeserver gave us on the SFU.
+      for (final participantId in _ownIdentities) {
+        await liveKitRoom.roomOptions.encryption!.keyProvider.setRawKey(
+          key,
+          keyIndex: index,
+          participantId: participantId,
+        );
+      }
       _keyCreatedAt = DateTime.now();
       _lastKey = key;
       if (_lastKey != null) {
-        await liveKitRoom.e2eeManager?.setKeyIndex(
-          index,
-          participantIdentity: ownMemberId,
-        );
+        for (final participantId in _ownIdentities) {
+          await liveKitRoom.e2eeManager?.setKeyIndex(
+            index,
+            participantIdentity: participantId,
+          );
+        }
       }
     } else {
       key = _lastKey!;
@@ -350,7 +366,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           screenShareEncoding: SCommScreenShareQuality.full.encoding,
           screenShareSimulcastLayers: SCommScreenShareQuality.fallbacks,
         ),
-        encryption: lk.E2EEOptions(keyProvider: baseKeyProvider),
+        // s-comm: as Element Call, only in an encrypted room. Element Call
+        // sends unencrypted media in any other, which this couldn't read.
+        encryption: room.encrypted
+            ? lk.E2EEOptions(keyProvider: baseKeyProvider)
+            : null,
       ),
     );
 
@@ -377,7 +397,6 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
     liveKitRoom.events.on<lk.ParticipantDisconnectedEvent>((event) {
       _playLeaveSound();
-      _endIfLeftAlone();
     });
 
     liveKitRoom.events.on<lk.TrackE2EEStateEvent>((event) {
@@ -502,6 +521,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       _closed = false;
       notifyListeners();
       await _setUp;
+      // s-comm: after the last call has left, see dispose.
+      await _lastTeardown.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {},
+      );
       if (_hungUp) return;
       final playWaitingSound =
           room.getOtherMatrixRtcMembers().isEmpty && room.isDirectChat;
@@ -535,6 +559,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         timeline?.cancelSubscriptions();
         return await _leaveCall(joined: true);
       }
+      _ownIdentities = {
+        '${room.client.userID}:${room.client.deviceID}',
+        ?credentials.identity,
+      };
       _onCallMembersChanged?.cancel();
       _onCallMembersChanged = room.client.onSync.stream
           .where(
@@ -546,7 +574,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           .listen((_) {
             notifyListeners();
             _createKeyAndShare();
-            _endIfLeftAlone();
+            remoteSfus?.update(); // s-comm
             stayListed(intent, credentials.foci);
           });
       await _createKeyAndShare();
@@ -591,9 +619,23 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         room.setMatrixRtcMembershipState(
           ownMembership.fociPreferred,
           intent: intent,
+          joinedAt: ownMembership.createdAt, // s-comm
         );
       });
       startTime = DateTime.now();
+      // s-comm: and listen on the others' SFUs.
+      await remoteSfus?.close();
+      remoteSfus = SCommRemoteSfus(
+        room: room,
+        keyProvider: _keyProvider!,
+        onChange: notifyListeners,
+        ownTransports: {
+          credentials.url,
+          for (final focus in credentials.foci)
+            focus.url.isNotEmpty ? focus.url : focus.livekitServiceUrl,
+        },
+      );
+      unawaited(remoteSfus!.update());
       // Or they were only listed still, and leave that list soon.
       if (liveKitRoom.remoteParticipants.isNotEmpty || !playWaitingSound) {
         _hadCompany = true;
@@ -714,6 +756,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   Future<void> close(BuildContext context) async {
     _closed = true;
+    unawaited(remoteSfus?.close()); // s-comm
     _playLeaveSound();
     final liveKitRoom = value.room;
     liveKitRoom?.removeListener(notifyListeners);
@@ -741,7 +784,6 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   void dispose() {
     _disposed = true;
     _onDecline?.cancel();
-    _leftAlone?.cancel();
     _onCallEncryptionKeysSub?.cancel();
     _onCallMembersChanged?.cancel();
     _resendCallMemberState?.cancel();
@@ -753,18 +795,24 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       FlutterCallkitIncoming.endCall(callKitId);
     }
     final liveKitRoom = value.room;
-    if (liveKitRoom != null) {
-      liveKitRoom.removeListener(notifyListeners);
-      if (liveKitRoom.connectionState != lk.ConnectionState.disconnected) {
-        liveKitRoom.disconnect();
-      }
-      liveKitRoom.dispose();
-    }
-    if (!_closed) {
-      _leaveCall().catchError((e, s) {
-        Logs().w('Unable to leave the call', e, s);
-      });
-    }
+    liveKitRoom?.removeListener(notifyListeners);
+    // s-comm: the next call waits for this, or our old connection and leave
+    // can come after its join and take it off the call.
+    final remoteSfus = this.remoteSfus;
+    _lastTeardown =
+        () async {
+          await remoteSfus?.close();
+          if (liveKitRoom != null) {
+            if (liveKitRoom.connectionState !=
+                lk.ConnectionState.disconnected) {
+              await liveKitRoom.disconnect();
+            }
+            await liveKitRoom.dispose();
+          }
+          if (!_closed) await _leaveCall();
+        }().catchError((Object e, StackTrace s) {
+          Logs().w('Unable to leave the call', e, s);
+        });
     _audioPlayer.dispose();
     WakelockPlus.disable();
     super.dispose();
