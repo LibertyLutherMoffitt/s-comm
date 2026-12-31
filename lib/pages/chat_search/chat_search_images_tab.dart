@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 class ChatSearchImagesTab extends StatelessWidget {
+  // s-comm: no room, as a search can cover several.
   final List<Event> events;
   final void Function() onStartSearch;
   final bool endReached, isLoading;

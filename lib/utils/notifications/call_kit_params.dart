@@ -18,7 +18,7 @@ Future<CallKitParams> buildFluffyChatCallKitParams(
   MatrixRtcCallIntent intent = .video,
   Duration timeout = RtcNotificationContent.defaultLifetime,
 }) async {
-  l10n ??= await sCommSystemL10n();
+  l10n ??= await sCommSystemL10n(); // s-comm
   final avatarUrl = await room.avatar?.getThumbnailUri(
     room.client,
     width: notificationAvatarDimension,

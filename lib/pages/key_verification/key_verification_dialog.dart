@@ -252,6 +252,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
           );
           compareWidget = TextSpan(
             children: widget.request.sasEmojis
+                // s-comm: follows the text size.
                 .map((e) => SCommWidgetSpan(child: _Emoji(e, sasEmoji)))
                 .toList(),
           );
@@ -351,7 +352,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
         child: ListView(children: [body]),
       ),
       actions: buttons,
-    ).withLatinLetters();
+    ).withLatinLetters(); // s-comm: no runes
   }
 }
 

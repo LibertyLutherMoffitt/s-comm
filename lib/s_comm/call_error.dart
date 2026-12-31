@@ -4,9 +4,12 @@
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/message_bar.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
+import 'package:fluffychat/widgets/matrix.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 /// Says over a call why it doesn't work.
 class SCommCallError extends StatelessWidget {
@@ -23,6 +26,21 @@ class SCommCallError extends StatelessWidget {
   static String text(BuildContext context, Object error) => isConnection(error)
       ? L10n.of(context).noConnectionToTheServer
       : error.toLocalizedString(context);
+
+  /// Leaves the call page once the call is over, and says if it was declined.
+  static void Function({required bool declined}) whenOver(
+    BuildContext context,
+    Room room,
+  ) => ({required declined}) {
+    if (!context.mounted) return;
+    final activeCall = Matrix.of(context).activeCallRoomId;
+    if (activeCall.value != room.id) return;
+    final text = L10n.of(
+      context,
+    ).userDeclinedCall(room.getLocalizedDisplayname());
+    activeCall.value = null;
+    if (declined) sCommShowMessage(text);
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -46,4 +64,11 @@ class SCommCallError extends StatelessWidget {
       ),
     );
   }
+}
+
+/// For the call page: wraps without moving FluffyChat's code.
+extension SCommCallErrorOver on Widget {
+  /// Always in a Stack, so an error that comes or goes rebuilds nothing.
+  Widget withSCommCallError(Object? error) =>
+      Stack(children: [this, if (error != null) SCommCallError(error)]);
 }

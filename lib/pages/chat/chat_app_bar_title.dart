@@ -139,6 +139,7 @@ class ChatAppBarTitle extends StatelessWidget {
                                           style: style,
                                         ),
                                       if (room.topic.isNotEmpty) ...[
+                                        // s-comm: only between two things.
                                         if (room.summary.mJoinedMemberCount !=
                                             null)
                                           Text(' ◦ ', style: style),

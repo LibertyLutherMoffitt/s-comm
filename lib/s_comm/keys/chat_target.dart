@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
+import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/image_viewer/image_viewer.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
@@ -14,6 +15,7 @@ import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:scroll_to_index/scroll_to_index.dart';
 
 /// The open chat, and the message the keyboard acts on, for s-comm's
 /// keyboard shortcuts and vim mode.
@@ -67,6 +69,35 @@ abstract class SCommChat {
     final id = cursorEventId;
     if (id == null) return null;
     return visibleEvents(c).firstWhereOrNull((e) => e.eventId == id);
+  }
+
+  /// Scrolls to [eventId], shown at [index]. Newer messages that load on the
+  /// way there move it, which old search results always ran into. Then this
+  /// goes on to where it is now.
+  static Future<void> scrollTo(
+    ChatController c,
+    String eventId,
+    int index,
+  ) async {
+    var target = index;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      await c.scrollController.scrollToIndex(
+        target + 1,
+        duration: FluffyThemes.animationDuration,
+        preferPosition: AutoScrollPosition.middle,
+      );
+      if (!c.mounted) return;
+      final now =
+          c.timeline?.events
+              .filterByVisibleInGui(
+                exceptionEventId: eventId,
+                threadId: c.activeThreadId,
+              )
+              .indexWhere((event) => event.eventId == eventId) ??
+          -1;
+      if (now == -1 || now == target) return;
+      target = now;
+    }
   }
 
   /// What a shortcut acts on: the single selected message, else the cursor,

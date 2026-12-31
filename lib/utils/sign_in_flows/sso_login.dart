@@ -16,7 +16,7 @@ Future<void> ssoLoginFlow(
   BuildContext context,
   bool signUp,
   List<LoginFlow> loginFlows, {
-  String? providerId,
+  String? providerId, // s-comm: the button that was pressed
 }) async {
   final (redirectUrl, urlScheme) = calcRedirectUrl(withAuthHtmlPath: true);
 

@@ -98,6 +98,7 @@ class EmotesSettingsView extends StatelessWidget {
         bottom: packKeys == null
             ? null
             : PreferredSize(
+                // s-comm: with room for big text, here and below.
                 preferredSize: Size.fromHeight(
                   SCommTextSize.height(context, 48),
                 ),

@@ -20,10 +20,22 @@ abstract class SCommCallVolume {
   /// Browsers can't play louder than the stream itself.
   static double get max => kIsWeb ? 1.0 : 2.0;
 
+  /// What [_load] read last: calls ask for each person on every update.
+  static String? _raw;
+  static Map<String, double> _volumes = {};
+
   static Map<String, double> _load() {
+    final raw = AppSettings.store.getString(_storeKey);
+    if (raw != _raw) {
+      _raw = raw;
+      _volumes = _parse(raw);
+    }
+    return _volumes;
+  }
+
+  static Map<String, double> _parse(String? raw) {
+    if (raw == null) return {};
     try {
-      final raw = AppSettings.store.getString(_storeKey);
-      if (raw == null) return {};
       return (jsonDecode(raw) as Map<String, dynamic>).map(
         (k, v) => MapEntry(k, (v as num).toDouble()),
       );
@@ -42,7 +54,7 @@ abstract class SCommCallVolume {
     double volume,
     lk.TrackPublication<lk.AudioTrack>? audio,
   ) async {
-    final volumes = _load();
+    final volumes = {..._load()};
     if (volume == 1.0) {
       volumes.remove(userId);
     } else {
@@ -63,6 +75,25 @@ abstract class SCommCallVolume {
     final volume = of(userId);
     if (_applied[track] == volume) return;
     _apply(track, volume);
+  }
+
+  /// For everyone in a call: not every tile is always built.
+  static void applyAll(
+    Iterable<
+      ({
+        String id,
+        User user,
+        lk.TrackPublication<lk.VideoTrack>? video,
+        lk.TrackPublication<lk.AudioTrack>? audio,
+        bool connected,
+        bool isSpeaking,
+      })
+    >
+    tiles,
+  ) {
+    for (final tile in tiles) {
+      applyRemembered(tile.user.id, tile.audio);
+    }
   }
 
   static Future<void> _apply(lk.AudioTrack track, double volume) async {

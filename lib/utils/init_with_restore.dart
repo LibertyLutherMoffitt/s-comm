@@ -62,6 +62,7 @@ extension InitWithRestoreExtension on Client {
         ? const FlutterSecureStorage()
         : null;
     await storage?.delete(
+      // s-comm: the name from before we had our own, or backups are lost.
       key: '${AppConfig.legacyStorageName}_session_backup_$clientName',
     );
   }
@@ -111,7 +112,7 @@ extension InitWithRestoreExtension on Client {
       }
     } catch (e, s) {
       Logs().wtf('Client init failed!', e, s);
-      final l10n = await sCommSystemL10n();
+      final l10n = await sCommSystemL10n(); // s-comm
       final sessionBackupString = await storage?.read(key: storageKey);
       if (sessionBackupString == null) {
         ClientManager.sendInitNotification(

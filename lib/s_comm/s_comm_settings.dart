@@ -239,7 +239,6 @@ abstract class SCommSettings {
     false,
   );
 
-  /// How big emoji reactions are drawn under messages (ReactionSize).
   /// Reactions show the count and the pictures of who reacted, like
   /// "✅ 2 (Alice)(Bob)": up to 5, or 4 and "+N".
   static const reactionAvatars = SCommSetting<bool>(
@@ -247,6 +246,7 @@ abstract class SCommSettings {
     false,
   );
 
+  /// How big emoji reactions are drawn under messages (ReactionSize).
   static const reactionSize = SCommSetting<String>(
     '$_p.theme.reaction_size',
     'normal',

@@ -19,26 +19,14 @@ import 'package:fluffychat/pages/chat/start_poll_bottom_sheet.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/pages/chat/utils/web_file_to_x_file.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
-import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
-import 'package:fluffychat/s_comm/compact_suggestions.dart';
-import 'package:fluffychat/s_comm/daily_games/daily_result.dart';
-import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
-import 'package:fluffychat/s_comm/events/event_sheet.dart';
-import 'package:fluffychat/s_comm/feed/feed_actions.dart';
-import 'package:fluffychat/s_comm/feed_share/feed_share_sheet.dart';
+import 'package:fluffychat/s_comm/composer.dart';
 import 'package:fluffychat/s_comm/formatting/list_enter.dart';
-import 'package:fluffychat/s_comm/formatting/timestamps.dart';
 import 'package:fluffychat/s_comm/forwarded.dart';
-import 'package:fluffychat/s_comm/game_cards/start_game_sheet.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
-import 'package:fluffychat/s_comm/go_secure/phrases.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
-import 'package:fluffychat/s_comm/link_previews.dart';
-import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/s_comm/spell/spell.dart';
-import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/s_comm/swipe_to_edit.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
@@ -46,7 +34,6 @@ import 'package:fluffychat/utils/file_selector.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
-import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/ogg_opus_remuxer.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -237,51 +224,13 @@ class ChatController extends State<ChatPageWithRoom>
         ?.eventId;
   }
 
-  void enterThread(EventId eventId) => sCommSetThread(eventId);
+  // s-comm: secure threads keep their own drafts.
+  void enterThread(EventId eventId) => sComm.setThread(eventId);
 
-  // s-comm: a secure thread goes back to the one it was started in.
-  void closeThread() {
-    final threadId = activeThreadId;
-    final parent = threadId == null
-        ? null
-        : GoSecure.of(room.client).parentOf(threadId);
-    sCommSetThread(parent == null ? null : EventId(parent));
-  }
+  void closeThread() => sComm.closeThread();
 
-  /// s-comm: opens a thread, or the main timeline. A secure thread keeps its
-  /// own draft, so its text can't end up in the open. With [takeText], what's
-  /// in the composer goes along.
-  void sCommSetThread(EventId? threadId, {bool takeText = false}) {
-    if (threadId == activeThreadId) return;
-    final root = timeline?.events.firstWhereOrNull(
-      (e) => e.eventId == threadId,
-    );
-    if (root != null) GoSecure.of(room.client).learn(root);
-    final before = goSecureDraftKey(room, activeThreadId);
-    final after = goSecureDraftKey(room, threadId);
-    if (before != after) {
-      if (editEvent != null) cancelReplyEventAction();
-      _storeInputTimeoutTimer?.cancel();
-      _shortcodeTimer?.cancel();
-      final prefs = Matrix.of(context).store;
-      final text = sendController.text;
-      prefs.setString(before, takeText ? '' : text);
-      if (!takeText) {
-        final draft = prefs.getString(after) ?? '';
-        sendController.text = draft;
-        _inputTextIsEmpty = draft.isEmpty;
-      }
-    }
-    setState(() {
-      if (before != after) replyEvent = null;
-      activeThreadId = threadId;
-      selectedEvents.clear();
-    });
-  }
-
-  /// s-comm: while "Go secure" is on its way, the thread it starts. What's
-  /// sent until then goes there too.
-  Future<EventId?>? _goingSecure;
+  /// s-comm: what it adds to the message field.
+  late final sComm = SCommComposer(this);
 
   Future<void> recreateChat() async {
     final room = this.room;
@@ -430,31 +379,8 @@ class ChatController extends State<ChatPageWithRoom>
     if (!mounted || !proceed) return;
     for (final item in shareItems) {
       if (item is FileShareItem) continue;
-      if (item is TextShareItem) {
-        // s-comm: links shared from other apps get a preview too.
-        sendOrExplain(
-          context,
-          () => SCommLinkPreviews.send(
-            room,
-            item.value,
-            withPreviews: !item.value.startsWith('/'),
-            deliver: (previews) => GoSecure.of(
-              room.client,
-            ).sendText(room, item.value, linkPreviews: previews),
-          ),
-        );
-      }
-      // s-comm: an article from the Feed.
-      if (item is FeedShareItem) {
-        sendOrExplain(context, () => item.article.send(room));
-      }
-      // s-comm: a result in Wordle or Quotes.
-      if (item is DailyResultShareItem) {
-        sendOrExplain(context, () => item.result.send(room));
-      }
-      if (item is ContentShareItem) {
-        room.sendEvent(item.value.copy());
-      }
+      if (sComm.share(item)) continue; // s-comm: also articles and results
+      if (item is ContentShareItem) room.sendEvent(item.value.copy());
     }
     final files = shareItems
         .whereType<FileShareItem>()
@@ -474,21 +400,8 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   KeyEventResult _customEnterKeyHandling(FocusNode node, KeyEvent evt) {
-    // s-comm: vim's normal mode on the draft takes the keys.
-    if (SCommComposerVim.takes(evt, sendController)) {
-      return KeyEventResult.ignored;
-    }
-    // s-comm: Ctrl+. for spelling suggestions.
-    final spell = SCommSpellKeys.onKey(this, evt);
-    if (spell == KeyEventResult.handled) return spell;
-    final suggestion = SCommSuggestions.handleKey(
-      evt,
-      node.context,
-      sendController,
-      room,
-      send,
-    );
-    if (suggestion != null) return suggestion;
+    final handled = sComm.onKey(node, evt); // s-comm
+    if (handled != null) return handled;
     if (evt is KeyDownEvent &&
         evt.logicalKey == LogicalKeyboardKey.arrowUp &&
         // s-comm: Alt+↑ switches rooms instead.
@@ -529,23 +442,12 @@ class ChatController extends State<ChatPageWithRoom>
     }
   }
 
-  /// s-comm: joins the call if the address says so, and takes that out of the
-  /// address. Otherwise answering the next call would go to the same address
-  /// and do nothing, and a reload would call again.
-  void _runAction() {
-    if (!mounted || widget.action != 'call') return;
-    Matrix.of(context).activeCallRoomId.value = room.id;
-    final router = GoRouter.maybeOf(context);
-    if (router == null) return;
-    final uri = ChatSearchPage.chatUri(router.state.uri);
-    Router.neglect(context, () => router.go(uri.toString()));
-  }
-
   @override
   void didUpdateWidget(ChatPageWithRoom oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.action == oldWidget.action) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _runAction());
+    // s-comm: an answered call, with this chat already open.
+    WidgetsBinding.instance.addPostFrameCallback((_) => sComm.runAction());
   }
 
   @override
@@ -559,7 +461,7 @@ class ChatController extends State<ChatPageWithRoom>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _shareItems();
       _checkMatrixRtcCallSupport();
-      _runAction();
+      sComm.runAction(); // s-comm
     });
     web.window.addEventListener('paste', _handleClipboardFilePasteWeb);
 
@@ -853,7 +755,7 @@ class ChatController extends State<ChatPageWithRoom>
       );
     }
     _storeInputTimeoutTimer?.cancel();
-    _shortcodeTimer?.cancel();
+    sComm.dispose(); // s-comm
     typingCoolDown?.cancel();
     typingTimeout?.cancel();
     sendController.dispose();
@@ -900,40 +802,13 @@ class ChatController extends State<ChatPageWithRoom>
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
     if (sendController.text.trim().isEmpty) return;
-    // s-comm: somebody may have gone insecure while this was being typed.
-    final confirmed = await confirmOutsideBubble(
-      context,
-      room,
-      thread: activeThreadId,
-    );
-    if (!mounted || !confirmed) return;
+    if (!await sComm.readyToSend() || !mounted) return; // s-comm
     _storeInputTimeoutTimer?.cancel();
     final prefs = Matrix.of(context).store;
     final draftKey = goSecureDraftKey(room, activeThreadId);
     prefs.remove(draftKey);
 
-    // s-comm: expand :shortcodes: that typing hasn't paused on yet.
-    _shortcodeTimer?.cancel();
-    final expanded = SCommShortcodes.expand(sendController.value, room);
-    if (expanded != null) sendController.value = expanded;
-
-    // s-comm: "+:shortcode:" reacts to the newest message instead.
-    final reaction = editEvent == null
-        ? SCommShortcodes.reactionFor(sendController.text, room)
-        : null;
-    final reactTo = reaction == null
-        ? null
-        : replyEvent ?? SCommChat.sentTarget(this);
-    if (reaction != null && reactTo != null) {
-      // ignore: unawaited_futures
-      room.sendReaction(reactTo.eventId, reaction);
-      setState(() {
-        sendController.clear();
-        _inputTextIsEmpty = true;
-        replyEvent = null;
-      });
-      return;
-    }
+    if (sComm.expandOrReact()) return; // s-comm
 
     var parseCommands = true;
 
@@ -962,86 +837,8 @@ class ChatController extends State<ChatPageWithRoom>
       room.setTyping(false);
     }
 
-    // s-comm: through Go Secure, which seals it if a bubble is on, and else
-    // with link previews made by the sender (SCommLinkPreviews).
-    final text = sendController.text;
-    final sentRoom = room;
-    final sentReply = replyEvent;
-    final sentEdit = editEvent;
-    final sentEditedFrom = sentEdit == null
-        ? null
-        : goSecureEditedFrom(sentEdit, timeline);
-    // It's a different one once "Go secure" before it has started one.
-    final openThreadId = activeThreadId;
-    var threadId = openThreadId;
-    final threadLastId = threadId == null ? null : threadLastEventId;
-    final starts = sentEdit == null && GoSecurePhrases.parseStart(text) != null;
-    final goingSecure = _goingSecure;
-    final started = Completer<EventId?>();
-    if (starts) _goingSecure = started.future;
-    if (sentEdit == null) _sendingCount++;
-    // ignore: unawaited_futures
-    sendOrExplain(
-      context,
-      () => SCommLinkPreviews.send(
-        sentRoom,
-        text,
-        withPreviews:
-            sentEdit == null &&
-            parseCommands &&
-            !text.startsWith('/') &&
-            goingSecure == null &&
-            !goSecureKeepsDraft(sentRoom, thread: threadId),
-        deliver: (previews) async {
-          final secured = await goingSecure;
-          if (goingSecure != null && secured == null) {
-            throw const GoSecureException(GoSecureProblem.notStarted);
-          }
-          threadId = secured ?? threadId;
-          final eventId = await GoSecure.of(sentRoom.client).sendText(
-            sentRoom,
-            text,
-            inReplyTo: secured == null ? sentReply : null,
-            editEventId: sentEdit?.eventId,
-            editedFrom: sentEditedFrom,
-            parseCommands: parseCommands,
-            threadRootEventId: threadId,
-            threadLastEventId: previews.isEmpty ? null : threadLastId,
-            linkPreviews: previews,
-          );
-          if (starts) {
-            started.complete(eventId == null ? null : EventId(eventId));
-            if (mounted && eventId != null && activeThreadId == openThreadId) {
-              sCommSetThread(EventId(eventId), takeText: true);
-            }
-          } else if (mounted) {
-            sCommLeaveIfEnded(text, threadId);
-          }
-        },
-      ),
-      onRefused: () {
-        // Not in the composer if that is somewhere else by now.
-        if (!mounted || activeThreadId != threadId) {
-          // An edit would come back as a new message.
-          if (sentEdit == null) {
-            goSecureKeepAsDraft(sentRoom, text, thread: threadId);
-          }
-          return;
-        }
-        if (sendController.text.isNotEmpty) return;
-        setState(() {
-          sendController.text = text;
-          replyEvent = sentReply;
-          editEvent = sentEdit;
-        });
-        // Stores the draft again, which sending removed.
-        onDraftEdited(text);
-      },
-    ).whenComplete(() {
-      if (!started.isCompleted) started.complete(null);
-      if (_goingSecure == started.future) _goingSecure = null;
-      if (sentEdit == null) _sendingCount--;
-    });
+    // s-comm: sealed if Go Secure is on, and else with link previews.
+    sComm.send(parseCommands: parseCommands);
     sendController.value = TextEditingValue(
       text: pendingText,
       selection: const TextSelection.collapsed(offset: 0),
@@ -1053,66 +850,6 @@ class ChatController extends State<ChatPageWithRoom>
       replyEvent = null;
       editEvent = null;
       pendingText = '';
-    });
-    // s-comm: a new message takes you down to it.
-    if (sentEdit == null) sCommScrollToNewest();
-  }
-
-  /// s-comm: out of a secure thread once "Go insecure" has ended it.
-  void sCommLeaveIfEnded(String text, String? threadId) {
-    if (GoSecurePhrases.isEnd(text) &&
-        activeThreadId == threadId &&
-        GoSecure.of(room.client).noKeyFor(room.id, threadId)) {
-      closeThread();
-    }
-  }
-
-  /// s-comm: scrolls all the way down, if not there already.
-  void sCommScrollToNewest() {
-    if (!mounted) return;
-    if (showScrollDownButton ||
-        (scrollController.hasClients && scrollController.offset > 0)) {
-      scrollDown();
-    }
-  }
-
-  /// s-comm: asks when to send the draft and keeps it on this device until
-  /// then.
-  Future<void> scheduleSend() async {
-    if (editEvent != null || sendController.text.trim().isEmpty) return;
-    final proceed = await showTrustUserInRoomDialog(context, room);
-    if (!mounted || !proceed) return;
-    final ready = await goSecureReady(context, room, thread: activeThreadId);
-    if (!mounted || !ready) return;
-    final bubble = await GoSecure.of(
-      room.client,
-    ).readersIn(room.id, activeThreadId);
-    if (!mounted) return;
-    _shortcodeTimer?.cancel();
-    final expanded = SCommShortcodes.expand(sendController.value, room);
-    if (expanded != null) sendController.value = expanded;
-
-    final scheduled = await scheduleMessage(
-      context,
-      room,
-      text: sendController.text,
-      bubble: bubble,
-      replyTo: replyEvent?.eventId,
-      threadRoot: activeThreadId,
-      threadLast: threadLastEventId,
-    );
-    if (!mounted || !scheduled) return;
-    _storeInputTimeoutTimer?.cancel();
-    Matrix.of(context).store.remove(goSecureDraftKey(room, activeThreadId));
-    if (currentlyTyping) {
-      typingCoolDown?.cancel();
-      currentlyTyping = false;
-      room.setTyping(false);
-    }
-    setState(() {
-      sendController.clear();
-      _inputTextIsEmpty = true;
-      replyEvent = null;
     });
   }
 
@@ -1130,8 +867,8 @@ class ChatController extends State<ChatPageWithRoom>
         threadLastEventId: threadLastEventId,
       ),
     );
-    // s-comm: and so do files.
-    sCommScrollToNewest();
+    // s-comm: a new message takes you down to it.
+    sComm.scrollToNewest();
   }
 
   Future<void> sendImageFromClipBoard(Uint8List? image) async {
@@ -1659,27 +1396,9 @@ class ChatController extends State<ChatPageWithRoom>
         scrollToEventIdMarker = eventId;
       });
     }
-    // s-comm: newer messages that load on the way there move the event, which
-    // old search results always ran into. Then go on to where it is now.
-    var target = eventIndex;
-    for (var attempt = 0; attempt < 4; attempt++) {
-      await scrollController.scrollToIndex(
-        target + 1,
-        duration: FluffyThemes.animationDuration,
-        preferPosition: AutoScrollPosition.middle,
-      );
-      if (!mounted) return;
-      final index =
-          timeline?.events
-              .filterByVisibleInGui(
-                exceptionEventId: eventId,
-                threadId: activeThreadId,
-              )
-              .indexWhere((event) => event.eventId == eventId) ??
-          -1;
-      if (index == -1 || index == target) break;
-      target = index;
-    }
+    // s-comm: again when newer messages that load on the way there move it.
+    await SCommChat.scrollTo(this, eventId, eventIndex);
+    if (!mounted) return;
     _updateScrollController();
   }
 
@@ -1761,22 +1480,10 @@ class ChatController extends State<ChatPageWithRoom>
     setState(() {
       pendingText = sendController.text;
       editEvent = event;
-      sendController.text = _editableText(event, timeline);
+      sendController.text = sComm.editableText(event); // s-comm
       if (clearSelection) selectedEvents.clear();
     });
     inputFocus.requestFocus();
-  }
-
-  // s-comm: a Go Secure message is edited as text, not as letters.
-  String _editableText(Event event, Timeline timeline) {
-    final displayEvent = event.getDisplayEvent(timeline);
-    return goSecureEditText(
-      displayEvent,
-      displayEvent.calcLocalizedBody(
-        MatrixLocals(L10n.of(context)),
-        hideReply: true,
-      ),
-    );
   }
 
   void editSelectedEventAction() {
@@ -1789,13 +1496,10 @@ class ChatController extends State<ChatPageWithRoom>
   /// s-comm: edits [event], for the half swipe on your own message.
   void sCommEdit(Event event) => _startEditingEvent(event);
 
-  /// s-comm: messages on their way out, which may not be shown yet.
-  int _sendingCount = 0;
-
   void _editLastSentMessage() {
     final timeline = this.timeline;
     // s-comm: or this would edit the message before it.
-    if (timeline == null || _sendingCount > 0) return;
+    if (timeline == null || sComm.isSending) return;
 
     final events = timeline.events.filterByVisibleInGui(
       threadId: activeThreadId,
@@ -1896,19 +1600,8 @@ class ChatController extends State<ChatPageWithRoom>
           builder: (context) => StartPollBottomSheet(room: room),
         );
         return;
-      case AddPopupMenuActions.game: // s-comm
-        StartGameSheet.start(context, room, threadRootEventId: activeThreadId);
-        return;
-      case AddPopupMenuActions.time: // s-comm
-        SCommTimestamps.insert(context, sendController);
-        return;
-      case AddPopupMenuActions.event: // s-comm
-        EventSheet.create(context, room, threadRootEventId: activeThreadId);
-        return;
-      case AddPopupMenuActions.article: // s-comm
-        FeedShareSheet.open(context, room, threadRootEventId: activeThreadId);
-        return;
-      case AddPopupMenuActions.extras: // s-comm: the menu opens itself
+      case .game || .time || .event || .article || .extras: // s-comm
+        sComm.onMenu(choice);
         return;
       case AddPopupMenuActions.photoCamera:
         openCameraAction();
@@ -1959,7 +1652,6 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Timer? _storeInputTimeoutTimer;
-  Timer? _shortcodeTimer;
   static const Duration _storeInputTimeout = Duration(milliseconds: 500);
 
   double? inputBarHeight;
@@ -1979,25 +1671,7 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   void onInputBarChanged(String text) {
-    // s-comm: start on link previews while the message is written, unless it
-    // may be for a Go Secure bubble: that would tell others about the link.
-    SCommLinkPreviews.prefetch(
-      room,
-      text,
-      allowed: () => !goSecureKeepsDraft(
-        room,
-        thread: activeThreadId,
-        editEvent: editEvent,
-        timeline: timeline,
-      ),
-    );
-    // s-comm: finished :shortcodes: turn into emoji once typing pauses.
-    _shortcodeTimer?.cancel();
-    _shortcodeTimer = Timer(const Duration(milliseconds: 600), () {
-      if (!mounted) return;
-      final expanded = SCommShortcodes.expand(sendController.value, room);
-      if (expanded != null) sendController.value = expanded;
-    });
+    sComm.onTyped(text); // s-comm
     onDraftEdited(text);
     if (text.endsWith(' ') && Matrix.of(context).hasComplexBundles) {
       final clients = currentRoomBundle;
@@ -2051,6 +1725,15 @@ class ChatController extends State<ChatPageWithRoom>
     });
   }
 
+  /// s-comm: puts another draft in the message field, already stored.
+  void sCommSetDraft(String text) {
+    _storeInputTimeoutTimer?.cancel();
+    setState(() {
+      sendController.text = text;
+      _inputTextIsEmpty = text.isEmpty;
+    });
+  }
+
   bool _inputTextIsEmpty = true;
 
   bool get isArchived =>
@@ -2078,7 +1761,7 @@ class ChatController extends State<ChatPageWithRoom>
   void cancelEdit() => _cancelEditWithConfirmation();
 
   Future<void> _cancelEditWithConfirmation() async {
-    final originalText = _editableText(editEvent!, timeline!);
+    final originalText = sComm.editableText(editEvent!); // s-comm
 
     if (sendController.text != originalText) {
       final result = await showOkCancelAlertDialog(
@@ -2153,11 +1836,12 @@ enum AddPopupMenuActions {
   video,
   file,
   poll,
+  // s-comm: from here to extras.
   game,
   article,
-  event, // s-comm
-  time, // s-comm
-  extras, // s-comm
+  event,
+  time,
+  extras,
   photoCamera,
   videoCamera,
   location,

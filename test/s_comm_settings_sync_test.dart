@@ -25,6 +25,28 @@ void main() {
     });
   });
 
+  test('a value this version cannot read is not a reset', () {
+    const base = {'primary_color': '1'};
+    final remote = readSyncedSettings({
+      'primary_color': 'from the future',
+      key: 'dark',
+      'unknown': true,
+    }, unreadable: base);
+    expect(remote, {...base, key: '"dark"'});
+    expect(mergeSyncedSettings(base, remote, base), remote);
+  });
+
+  test('numbers fit whatever type they come in', () {
+    // In a browser 1.0 is an int, and 1.2 isn't.
+    for (final value in [1, 1.0, 1.2]) {
+      expect(sCommFits(value, 1.0), isTrue);
+      expect(sCommCast(value, 1.0), value);
+    }
+    expect(sCommFits('1', 1.0), isFalse);
+    expect(sCommFits(null, 1.0), isFalse);
+    expect(sCommFits(double.infinity, 1), isFalse);
+  });
+
   test('an upload keeps settings only a newer version knows', () {
     expect(
       settingsToUpload(

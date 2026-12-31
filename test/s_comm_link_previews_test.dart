@@ -37,6 +37,29 @@ void main() {
     ]);
   });
 
+  test('leaves links alone that may work only once', () {
+    for (final link in [
+      'https://example.com/login?token=abc',
+      'https://example.com/a?x=1&confirmation_code=2',
+      'https://example.com/reset-password/abc',
+      'https://example.com/auth/magic-link/abc',
+      'https://example.com/verify-email/abc',
+      'https://onetimesecret.com/secret/abc',
+      'https://bucket.example/a.pdf?X-Amz-Signature=abc',
+      'https://me:pass@example.com/',
+    ]) {
+      expect(SCommLinkPreviews.linksIn(link), isEmpty, reason: link);
+    }
+    for (final link in [
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3',
+      'https://example.com/how-to-reset-password',
+      'https://example.com/search?q=token',
+      'https://discord.gg/abc',
+    ]) {
+      expect(SCommLinkPreviews.linksIn(link), [link]);
+    }
+  });
+
   test('reads a news page', () {
     final page = SCommLinkPreviews.parseForTest(
       Uri.parse('https://news.example/story'),

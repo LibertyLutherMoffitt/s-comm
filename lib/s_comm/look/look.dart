@@ -443,12 +443,12 @@ abstract class SCommLook {
       !noBubbles &&
       (layout == MessageLayout.split || layout == MessageLayout.mirrored);
 
-  /// The avatar outline shape for a [size]-pixel avatar.
   /// How far inside the avatar's edge its picture is clipped: under the
   /// outline, so the picture's anti-aliased rim never shows outside it.
   static double get avatarPictureInset =>
       avatarOutline == AvatarOutline.none ? 0 : 1;
 
+  /// The avatar outline shape for a [size]-pixel avatar.
   static ShapeBorder avatarBorder(double size, Color outlineColor) =>
       avatarBorderFor(avatarShape, avatarOutline, size, outlineColor);
 

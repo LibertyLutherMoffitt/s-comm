@@ -193,6 +193,13 @@ void main() {
       expect((await download()).readAsBytesSync(), gitHub.file);
     });
 
+    test('does not reuse a file that is not the release', () async {
+      final file = await download();
+      final fake = List.filled(gitHub.file.length, 0);
+      await file.writeAsBytes(fake);
+      expect(await (await download()).readAsBytes(), gitHub.file);
+    });
+
     test('keeps only the newest', () async {
       await download();
       await download(release(version: '0.2.2'));

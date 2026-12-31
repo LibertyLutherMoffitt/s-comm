@@ -389,8 +389,12 @@ abstract class SCommUpdater {
     }
   }
 
-  static Future<Directory> _downloads() async =>
-      Directory('${(await getTemporaryDirectory()).path}/s_comm_updates');
+  /// In the app's own cache (Android's cacheDir, ~/.cache on Linux). Never the
+  /// temporary folder: on Linux that's /tmp, where anybody on the computer
+  /// could put a file for s-comm to install.
+  static Future<Directory> _downloads() async => Directory(
+    '${(await getApplicationCacheDirectory()).path}/s_comm_updates',
+  );
 
   static Future<void> _deleteDownloads() async {
     try {
@@ -404,9 +408,12 @@ abstract class SCommUpdater {
   static Future<File> _fileOf(SCommRelease release, String suffix) async =>
       File('${(await _downloads()).path}/s-comm-${release.version}$suffix');
 
+  /// Checked again each time, as the file may have waited there for days.
   static Future<bool> _isDownloaded(SCommRelease release, String suffix) async {
     final file = await _fileOf(release, suffix);
-    return await file.exists() && await file.length() == release.size;
+    return await file.exists() &&
+        await file.length() == release.size &&
+        await _hasDigest(file, release.sha256);
   }
 
   /// One at a time: a check and the banner's button could otherwise write the

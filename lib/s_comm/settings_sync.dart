@@ -215,7 +215,11 @@ class _SettingsSync {
 
   Future<void> _merge() async {
     final local = _readLocal();
-    final remote = _readRemote();
+    final remote = readSyncedSettings(
+      client.accountData[sCommSettingsSyncType]?.content
+          .tryGetMap<String, Object?>('settings'),
+      unreadable: _base ?? local,
+    );
     final merged = mergeSyncedSettings(local, remote, _base);
 
     if (!mapEquals(merged, remote)) {
@@ -282,24 +286,11 @@ class _SettingsSync {
     };
   }
 
-  Map<String, String> _readRemote() {
-    final settings = client.accountData[sCommSettingsSyncType]?.content
-        .tryGetMap<String, Object?>('settings');
-    if (settings == null) return {};
-    return {
-      for (final e in settings.entries)
-        if (e.value != null &&
-            sCommSyncedSettings.containsKey(e.key) &&
-            _fits(e.value, sCommSyncedSettings[e.key]!))
-          e.key: jsonEncode(_cast(e.value, sCommSyncedSettings[e.key]!)),
-    };
-  }
-
   Future<void> _apply(Map<String, String?> changes) async {
     final store = AppSettings.store;
     for (final MapEntry(:key, :value) in changes.entries) {
       final example = sCommSyncedSettings[key]!;
-      final v = value == null ? null : _cast(jsonDecode(value), example);
+      final v = value == null ? null : sCommCast(jsonDecode(value), example);
       if (key == _themeModeKey) {
         final mode = ThemeMode.values.where((m) => m.name == v).firstOrNull;
         if (mode != null) await theme.setThemeMode(mode);
@@ -328,6 +319,22 @@ class _SettingsSync {
     SCommSettings.lookChanges.value++;
   }
 }
+
+/// The settings on the account ([raw]) that this version knows. One it can't
+/// read, as a newer s-comm stores it differently, counts as not changed, with
+/// its value in [unreadable]: leaving it out would look like a reset.
+@visibleForTesting
+Map<String, String> readSyncedSettings(
+  Map<String, Object?>? raw, {
+  required Map<String, String> unreadable,
+}) => {
+  for (final MapEntry(:key, :value) in (raw ?? const {}).entries)
+    if (sCommSyncedSettings[key] case final example?)
+      if (sCommFits(value, example))
+        key: jsonEncode(sCommCast(value, example))
+      else
+        key: ?unreadable[key],
+};
 
 /// Merges the settings of this device and the account, given the [base] they
 /// last agreed on: the side that changed wins, and the account if both did.
@@ -362,21 +369,23 @@ Map<String, Object?> settingsToUpload(
 ) => {
   for (final e in (raw ?? const <String, Object?>{}).entries)
     if (sCommSyncedSettings[e.key] == null ||
-        !_fits(e.value, sCommSyncedSettings[e.key]!))
+        !sCommFits(e.value, sCommSyncedSettings[e.key]!))
       e.key: e.value,
   for (final e in merged.entries) e.key: jsonDecode(e.value),
 };
 
-bool _fits(Object? value, Object example) => switch (example) {
+/// Whether [value], from JSON, can be a setting whose default is [example].
+/// Never compare their runtimeType: in a browser 1.0 is an int and 1.2 isn't.
+bool sCommFits(Object? value, Object example) => switch (example) {
   bool() => value is bool,
-  num() => value is num,
+  num() => value is num && value.isFinite,
   String() => value is String,
   List() => value is List && value.every((e) => e is String),
   _ => false,
 };
 
 /// Web encodes 1.0 as 1, so numbers take the type the setting expects.
-Object? _cast(Object? value, Object example) => switch (example) {
+Object? sCommCast(Object? value, Object example) => switch (example) {
   double() when value is num => value.toDouble(),
   int() when value is num => value.toInt(),
   List() when value is List => value.cast<String>().toList(),

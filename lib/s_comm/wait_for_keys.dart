@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:flutter/widgets.dart';
 import 'package:matrix/matrix.dart';
@@ -49,4 +50,10 @@ class _WaitForKeysState extends State<WaitForKeys> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// For the message field: wraps without moving FluffyChat's code.
+extension SCommWaitForKeys on Widget {
+  Widget untilSCommKeysKnown(ChatController chat) =>
+      WaitForKeys(room: chat.room, onKnown: chat.updateView, child: this);
 }

@@ -8,6 +8,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/settings_sync.dart';
 import 'package:fluffychat/utils/show_scaffold_dialog.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:fluffychat/widgets/share_scaffold_dialog.dart';
@@ -119,12 +120,8 @@ abstract final class SCommSharedTheme {
       final value = values[_short(setting)];
       // Only values of the setting's own type; a theme from a newer s-comm
       // may carry more, which are skipped.
-      if (value == null) continue;
-      final typed = setting.defaultValue is double && value is num
-          ? value.toDouble()
-          : value;
-      if (typed.runtimeType != setting.defaultValue.runtimeType) continue;
-      await setting.setItem(typed);
+      if (!sCommFits(value, setting.defaultValue)) continue;
+      await setting.setItem(sCommCast(value, setting.defaultValue)!);
     }
     await SCommSettings.themePreset.setItem('');
     final primary = theme['primary'];

@@ -205,6 +205,8 @@ class MiniHomeserver {
           }
         }
         return (200, <String, Object?>{});
+      case ['media', 'config']:
+        return (200, {'m.upload.size': 1000000});
       case ['createRoom']:
         final room = '!room${events.length}:localhost';
         add(room, user, 'm.room.create', {

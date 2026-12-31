@@ -99,6 +99,7 @@ class SettingsNotificationsView extends StatelessWidget {
                                   ),
                                 ),
                                 const TextSpan(text: ' '),
+                                // s-comm: follows the text size.
                                 SCommWidgetSpan(
                                   child: InkWell(
                                     onTap: () => controller.editPushRule(

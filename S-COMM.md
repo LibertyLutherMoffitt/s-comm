@@ -5,8 +5,8 @@ ws42.top Matrix homeserver. This file collects what we want to build, how feasib
 each piece looks, and the decisions and recommendations reached so far. It's meant to
 be read before starting work, and kept up to date as things get decided.
 
-Status: planning. Written 2026-12-16 against FluffyChat 2.11.5 / `main` heading for
-2.12.0.
+Started 2026-12-16 as a plan. Most of it is built by now: [Status](#status) says what is,
+and the feature list has the details and the reasons.
 
 ---
 
@@ -21,7 +21,7 @@ Status: planning. Written 2026-12-16 against FluffyChat 2.11.5 / `main` heading 
 
 ---
 
-## Status (2026-12-21)
+## Status
 
 Done in the "s-comm feature batch" PR: rebrand (Android, web, Windows),
 s-comm CI builds and tag releases, update check against our releases,
@@ -57,13 +57,14 @@ everywhere. It reads and decrypts the history on the device, since the server
 can't search encrypted rooms, so going far back takes a while. Not used: the
 server's own search, which would be faster in unencrypted rooms.
 
-On branch `ux-batch-2026-12` (2026-12-23, not merged yet): right-click
+UX batch (2026-12-23): right-click
 without select mode, Escape scrolls to the newest message and closes
 Ctrl+K, Android back closes the image viewer, double-tap zoom and an image
 menu, videos playing in the chat (and starting sooner), names beside
 messages, an icon-coloured default look, reaction size, reply and chat-list
 thumbnails, pictures in Android notifications, bigger emoji-only messages,
-spell checking with iamb's `z=`, sender-made link previews (MSC4095), the
+spell checking with iamb's `z=`, sender-made link previews (MSC4095, not for links
+that look like they work once or hold a secret, as the preview would use them), the
 key-check dialog off by default, quieter file sending, read markers in
 DMs, and a whole-width chat setting.
 
@@ -89,8 +90,8 @@ lib/s_comm/space_rooms_as_chats.dart); line breaks in plain text and simple bot 
 which FluffyChat's HTML renderer ran together (lib/s_comm/line_breaks.dart); "Copy
 image" on pictures (lib/s_comm/copy_image.dart; Linux has its own clipboard channel in
 linux/my_application.cc, as the pasteboard plugin only reads pictures there); main
-space emoji packs everywhere ([6f](#6f-main-space-emoji)); and GIFs
-([6g](#6g-gifs)).
+space emoji packs everywhere ([6m](#6m-main-space-emoji)); and GIFs
+([6n](#6n-gifs)).
 
 "Everything app" batch, each part off until it's turned on, and not tested on a phone
 yet: a page with all your games and Android Home screen widgets
@@ -126,7 +127,10 @@ s-comm settings there, not on FluffyChat's pages. Only Look is in two places: it
 in Change your style, as the same widget (`SCommLookSettings`).
 
 Keep s-comm code in lib/s_comm/ and keep edits to upstream files to small,
-commented hooks (`// s-comm:`), so merging FluffyChat stays easy.
+commented hooks (`// s-comm:`), so merging FluffyChat stays easy. To put something
+around one of FluffyChat's widgets, write an extension and add a call after it
+(`.withSCommCallError(error)`), so its code isn't indented anew. What s-comm adds to
+writing and sending in a chat is in `SCommComposer` (`lib/s_comm/composer.dart`).
 
 ## Feature list
 
@@ -153,7 +157,6 @@ codebase.
   everyone on ws42.top has a rhysfuller.com account, though everyone who has one has
   their `matrix_username` set. So the login screen should show the SSO button(s)
   *and* the password form, like Element does.
-  - This is a general improvement: a good early PR to send upstream.
 - **ws42 login background.** Use `ws42.png`, the watermelon picture behind Element
   Web's login on ws42.top, as the background of s-comm's login screen.
   - Source: `modules/style/wallpapers/ws42.png` in the NixOS config repo (PNG,
@@ -161,10 +164,9 @@ codebase.
   - Add it under `assets/` and declare it in `pubspec.yaml`. Convert it to WebP or a
     good-quality JPEG first; 2.3 MB is heavy for the web build.
   - Keep it in s-comm's own branding code, so upstream merges don't conflict.
-- **Sort reactions by count.** A few lines; a good first PR for learning the codebase.
-  Also worth offering upstream.
+- **Sort reactions by count.**
 - **Customizable default (quick) reactions.** Store the list in Matrix *account data*
-  so it follows you to every device. Very likely acceptable upstream.
+  so it follows you to every device.
 - **Built-in syndicate emoji pack.** FluffyChat already supports MSC2545 image packs.
   - Put the pack in a ws42.top room as room state and mark it as a global pack. Every
     FluffyChat user gets it then, with no code at all.
@@ -442,11 +444,65 @@ Translate is in the right-click menu since the third bug batch.
   - Other apps show the usual coloured squares. In a Go Secure bubble it's sealed text
     without the card. Anyone could send a made-up result.
 
-### 6l. S-Comm Extras
+### 6f. Formatting and message effects
 
-- The composer's + menu has location, polls, times, events, games and articles in a submenu,
-  "S-Comm Extras" (`lib/s_comm/extras_menu.dart`), so it stays short. It opens as a second
-  popup in the same place, as cascading menus don't fit on phones.
+- **Markdown** (`lib/s_comm/formatting/markdown.dart`): typed text goes through
+  `sCommMarkdown`, the SDK's Markdown with its mistakes fixed (`<` and blank lines in code,
+  double line breaks, formulas over several lines, prices taken for formulas). Messages
+  without formatting keep their line breaks. Enter in a list starts the next item at the
+  cursor.
+- **LaTeX** (`maths.dart`): `$x^2$` in a line, and `$$...$$` on lines of its own. Sent as
+  `data-mx-maths`, as the Matrix spec says, with the source as code for apps that can't
+  draw it. Drawn by `flutter_math_fork`, without a browser or the network. What isn't
+  valid LaTeX is shown as code. `\( \)` and `\[ \]` work too, as chatbots write them.
+  - **Copy LaTeX** is in the message's right-click menu, for the formula under the mouse or
+    else all of them, and in the ⋮ menu of a selected message.
+- **Timestamps** (`timestamps.dart`): `<t:1798914600:R>` as on Discord, with its letters
+  (`t T d D f F R`), or "Insert a time" in the composer's + menu (under S-Comm Extras). Everyone sees it in their
+  own time zone, and `R` ("in 3 hours") keeps up. On by default since 2026-12-30;
+  Settings → s-comm → Messages turns it off.
+  - The message's HTML has `<time datetime>` with the time in UTC inside, which is what other
+    apps show. The plain text keeps what was typed, so it can be edited, and that's what
+    Element's notifications show. Typed in another app, s-comm still draws it.
+- **Preview** (`composer_preview.dart`): above the message field while the message has
+  formatting, with what's wrong with a formula. Settings → s-comm → Messages turns it off.
+- **Code** (`languages.dart`, `language_words.dart`): blocks are coloured by the `highlight`
+  package, and our own languages (Domain, cRust, Weave) by a small tokenizer, as that
+  package's grammars can't look at what's around a word. The words are copied from the
+  languages' repositories, so new builtins have to be added here. Every block has a button
+  that copies it.
+- **Effects** (`lib/s_comm/message_effects.dart`): `/confetti`, `/snow`,
+  `/explosion` and `/rain :emoji:`, with or without a message. They send an ordinary message with the emoji in it and
+  `top.ws42.scomm.effect`. An effect plays once, over the open chat, for messages that
+  just came in or were unread when you opened it (up to two days old).
+  - Settings → s-comm → Messages turns them off, and so does the system's switch for
+    animations.
+  - `/rain` takes any emoji, also a custom one, whose `mxc:` address then goes into
+    `top.ws42.scomm.effect_drop`. A word that is no emoji rains 💧 and keeps the
+    word. Raining 🟣 plays Hollow Purple: Blue and Red meet and the purple mass
+    tears up through the chat (`SCommHollowPurple`, 6.5 seconds).
+  - In a Go Secure bubble only the emoji is sent, sealed.
+
+### 6g. Shared code (a test, off by default)
+
+One file per encrypted chat that everyone in it can edit at once, in
+`lib/s_comm/code_editor/`. Switch it on under About > Advanced configurations >
+Shared code (test); it's then in the chat's menu. It's the first step
+towards code rooms: chats for working on a project together.
+
+- **Merging:** `SharedText` on [crdt_lf](https://pub.dev/packages/crdt_lf). Undo only
+  takes back your own edits.
+- **Sending:** `CodeConnection` has a LiveKit room of its own beside a call's, by
+  asking lk-jwt-service's `/get_token` for another slot. On Android it keeps LiveKit
+  from touching the phone's sound, which belongs to the call.
+- **Encryption:** every device has its own AES-GCM key, sent to the others' devices
+  as an encrypted to-device message, and a new one once somebody leaves the room. The
+  server sees who has the file open and how much they send.
+- **Not there yet:** saving (the file is gone once everyone has closed s-comm), more
+  than one file, languages other than Dart for the colours, and people on other
+  homeservers, whose LiveKit is another one.
+- **For VS Code:** its side of the link, with tests, is in commit `dabafbd`
+  (`extensions/vscode/`, `editor_link.dart`), taken out until something uses it.
 
 ### 6h. Your games and the Home screen
 
@@ -503,45 +559,6 @@ Translate is in the right-click menu since the third bug batch.
   events this device came across (`known_events.dart`), since the server can't look for
   them in encrypted chats.
 
-### 6f. Formatting and message effects
-
-- **Markdown** (`lib/s_comm/formatting/markdown.dart`): typed text goes through
-  `sCommMarkdown`, the SDK's Markdown with its mistakes fixed (`<` and blank lines in code,
-  double line breaks, formulas over several lines, prices taken for formulas). Messages
-  without formatting keep their line breaks. Enter in a list starts the next item at the
-  cursor.
-- **LaTeX** (`maths.dart`): `$x^2$` in a line, and `$$...$$` on lines of its own. Sent as
-  `data-mx-maths`, as the Matrix spec says, with the source as code for apps that can't
-  draw it. Drawn by `flutter_math_fork`, without a browser or the network. What isn't
-  valid LaTeX is shown as code. `\( \)` and `\[ \]` work too, as chatbots write them.
-  - **Copy LaTeX** is in the message's right-click menu, for the formula under the mouse or
-    else all of them, and in the ⋮ menu of a selected message.
-- **Timestamps** (`timestamps.dart`): `<t:1798914600:R>` as on Discord, with its letters
-  (`t T d D f F R`), or "Insert a time" in the composer's + menu (under S-Comm Extras). Everyone sees it in their
-  own time zone, and `R` ("in 3 hours") keeps up. On by default since 2026-12-30;
-  Settings → s-comm → Messages turns it off.
-  - The message's HTML has `<time datetime>` with the time in UTC inside, which is what other
-    apps show. The plain text keeps what was typed, so it can be edited, and that's what
-    Element's notifications show. Typed in another app, s-comm still draws it.
-- **Preview** (`composer_preview.dart`): above the message field while the message has
-  formatting, with what's wrong with a formula. Settings → s-comm → Messages turns it off.
-- **Code** (`languages.dart`, `language_words.dart`): blocks are coloured by the `highlight`
-  package, and our own languages (Domain, cRust, Weave) by a small tokenizer, as that
-  package's grammars can't look at what's around a word. The words are copied from the
-  languages' repositories, so new builtins have to be added here. Every block has a button
-  that copies it.
-- **Effects** (`lib/s_comm/message_effects.dart`): `/confetti`, `/snow`,
-  `/explosion` and `/rain :emoji:`, with or without a message. They send an ordinary message with the emoji in it and
-  `top.ws42.scomm.effect`. An effect plays once, over the open chat, for messages that
-  just came in or were unread when you opened it (up to two days old).
-  - Settings → s-comm → Messages turns them off, and so does the system's switch for
-    animations.
-  - `/rain` takes any emoji, also a custom one, whose `mxc:` address then goes into
-    `top.ws42.scomm.effect_drop`. A word that is no emoji rains 💧 and keeps the
-    word. Raining 🟣 plays Hollow Purple: Blue and Red meet and the purple mass
-    tears up through the chat (`_HollowPurple`, 6.5 seconds).
-  - In a Go Secure bubble only the emoji is sent, sealed.
-
 ### 6k. Live messages
 
 Messages written as Lua code, whose text changes with what happens around them, in
@@ -585,28 +602,13 @@ end
   ID, and numbers are written the same on the web. Only what each app has loaded counts,
   so someone reading far back can see another result.
 
-### 6g. Shared code (a test, off by default)
+### 6l. S-Comm Extras
 
-One file per encrypted chat that everyone in it can edit at once, in
-`lib/s_comm/code_editor/`. Switch it on under About > Advanced configurations >
-Shared code (test); it's then in the chat's menu. It's the first step
-towards code rooms: chats for working on a project together.
+- The composer's + menu has location, polls, times, events, games and articles in a submenu,
+  "S-Comm Extras" (`lib/s_comm/extras_menu.dart`), so it stays short. It opens as a second
+  popup in the same place, as cascading menus don't fit on phones.
 
-- **Merging:** `SharedText` on [crdt_lf](https://pub.dev/packages/crdt_lf). Undo only
-  takes back your own edits.
-- **Sending:** `CodeConnection` has a LiveKit room of its own beside a call's, by
-  asking lk-jwt-service's `/get_token` for another slot. On Android it keeps LiveKit
-  from touching the phone's sound, which belongs to the call.
-- **Encryption:** every device has its own AES-GCM key, sent to the others' devices
-  as an encrypted to-device message, and a new one once somebody leaves the room. The
-  server sees who has the file open and how much they send.
-- **Not there yet:** saving (the file is gone once everyone has closed s-comm), more
-  than one file, languages other than Dart for the colours, and people on other
-  homeservers, whose LiveKit is another one.
-- **For VS Code:** its side of the link, with tests, is in commit `dabafbd`
-  (`extensions/vscode/`, `editor_link.dart`), taken out until something uses it.
-
-### 6f. Main space emoji
+### 6m. Main space emoji
 
 - The emoji packs of the rooms in your main space (each joined space that has
   `#general:ws42.top` in it, its subspaces included) are on in every chat
@@ -625,7 +627,7 @@ towards code rooms: chats for working on a project together.
 - Only rooms you're in count: the pack is room state, which the device doesn't have
   for other rooms.
 
-### 6g. GIFs
+### 6n. GIFs
 
 - A GIFs tab beside Emojis and Stickers (`lib/s_comm/gifs/`), from
   [Klipy](https://klipy.com), what Discord and WhatsApp moved to when Google shut down
@@ -779,8 +781,7 @@ Started as a joke about Enigma. It looks like Enigma, but the encryption is real
   - Merge **upstream's release tags** into `s-comm` every week or two, not upstream's
     `main`, so we only take tested releases. A 2.12.0 release candidate already
     exists; base on 2.12.0 once it ships.
-  - Send general improvements (reaction sorting, quick reactions, keybinds) upstream as
-    PRs from separate branches based on `main`. That keeps our fork's changes small.
+  - Nothing goes back upstream: we don't prepare PRs or issues for FluffyChat.
 - **Keep the internal Dart package name `fluffychat`.** Renaming it changes the import
   line at the top of nearly every file, and every upstream merge then conflicts. Users
   never see it.
@@ -1044,8 +1045,6 @@ Fix in s-comm (Element X does the equivalent):
 Keep **lock-screen content visibility** a separate user setting. FluffyChat's `main`
 now hides notification content on the lock screen by default (commit 50c2876d9).
 That's a privacy choice, unrelated to the decryption problem above.
-
-This is a general improvement: a good PR to send upstream as well.
 
 Diagnose on a phone: a message in an *unencrypted* room (e.g. the ws42 Minecraft
 room) should show its text in FluffyChat. If it does and encrypted ones don't, it's
