@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:collection/collection.dart';
+import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:matrix/matrix_api_lite/utils/try_get_map_extension.dart';
 
@@ -45,9 +45,12 @@ class MatrixRtcCallMember {
     application: json.tryGet<String>('application') ?? '',
     callId: json.tryGet<String>('call_id') ?? '',
     deviceId: json.tryGet<String>('device_id'),
-    createdAt: json.tryGet<int>('created_at') == null
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch(json.tryGet<int>('created_at')!),
+    // s-comm: `created_ts` is what Element Call and the MSC write.
+    createdAt: switch (json.tryGet<int>('created_ts', TryGet.silent) ??
+        json.tryGet<int>('created_at', TryGet.silent)) {
+      final int ts => DateTime.fromMillisecondsSinceEpoch(ts),
+      null => null,
+    },
     expires: Duration(milliseconds: json.tryGet<int>('expires') ?? 0),
     fociPreferred:
         (json['foci_preferred'] as List?)
@@ -64,11 +67,8 @@ class MatrixRtcCallMember {
             Map<String, Object?>.from(json['focus_active'] as Map),
           )
         : null,
-    callIntent:
-        MatrixRtcCallIntent.values.singleWhereOrNull(
-          (intent) => intent.name == json.tryGet<String>('m.call.intent'),
-        ) ??
-        MatrixRtcCallIntent.video,
+    // s-comm: Element Call writes "audio" for a voice call.
+    callIntent: SCommCallRing.intentOf(json) ?? MatrixRtcCallIntent.video,
     membershipId: json.tryGet<String>('membershipID'),
     scope: json.tryGet<String>('scope') ?? 'm.room',
     senderId: senderId,
@@ -81,9 +81,11 @@ class MatrixRtcCallMember {
     'expires': expires.inMilliseconds,
     'foci_preferred': fociPreferred.map((f) => f.toJson()).toList(),
     if (focusActive != null) 'focus_active': focusActive!.toJson(),
-    'm.call.intent': callIntent.name,
+    'm.call.intent': SCommCallRing.intentName(callIntent), // s-comm
     if (membershipId != null) 'membershipID': membershipId,
     'scope': scope,
+    // s-comm: `created_ts` as in the MSC; `created_at` for older s-comm.
+    'created_ts': ?createdAt?.millisecondsSinceEpoch,
     'created_at': ?createdAt?.millisecondsSinceEpoch,
   };
 }
@@ -93,10 +95,16 @@ class MatrixRtcFocusPreferred {
   final String livekitServiceUrl;
   final String livekitAlias;
 
+  /// s-comm: the SFU itself (MSC4195), which Element Call publishes on, and
+  /// the homeserver it belongs to when that isn't the member's.
+  final String url, serverName;
+
   const MatrixRtcFocusPreferred({
     required this.type,
-    required this.livekitServiceUrl,
-    required this.livekitAlias,
+    this.livekitServiceUrl = '',
+    this.livekitAlias = '',
+    this.url = '',
+    this.serverName = '',
   });
 
   factory MatrixRtcFocusPreferred.fromJson(Map<String, Object?> json) =>
@@ -104,12 +112,18 @@ class MatrixRtcFocusPreferred {
         type: json.tryGet<String>('type') ?? '',
         livekitServiceUrl: json.tryGet<String>('livekit_service_url') ?? '',
         livekitAlias: json.tryGet<String>('livekit_alias') ?? '',
+        url: json.tryGet<String>('url', TryGet.silent) ?? '',
+        serverName: json.tryGet<String>('server_name', TryGet.silent) ?? '',
       );
 
+  // s-comm: without empty fields, as others tell the kind of transport by
+  // which fields it has.
   Map<String, Object?> toJson() => {
     'type': type,
-    'livekit_service_url': livekitServiceUrl,
-    'livekit_alias': livekitAlias,
+    if (livekitServiceUrl.isNotEmpty) 'livekit_service_url': livekitServiceUrl,
+    if (livekitAlias.isNotEmpty) 'livekit_alias': livekitAlias,
+    if (url.isNotEmpty) 'url': url,
+    if (serverName.isNotEmpty) 'server_name': serverName,
   };
 }
 

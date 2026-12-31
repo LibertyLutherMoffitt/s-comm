@@ -2,24 +2,16 @@ s-comm: the sound of one app, for screen sharing with sound on Linux.
 
 Adds two method calls to flutter_webrtc's channel, which
 lib/s_comm/screen_share_sound.dart uses:
-- sCommAudioApps: the apps with a playback stream now, other than s-comm.
+- sCommAudioApps: the apps with a playback stream now, other than s-comm,
+  named by the program they run where they run another one (Minecraft for
+  java), with what their streams are called.
 - sCommAppAudio {app}: a local stream with one audio track that carries only
-  that app's sound (linux/s_comm_app_audio.cc), stopped when the track or
-  stream is disposed.
+  that app's sound (linux/s_comm_app_audio.cc), or every app's but s-comm's
+  for "*", stopped when the track or stream is disposed.
 Only that app is recorded, through libpulse (PipeWire too), so a call's own
 sound isn't sent back to the others. Without this patch the calls are
 missing, and s-comm shares the screen without sound.
 
---- a/linux/CMakeLists.txt
-+++ b/linux/CMakeLists.txt
-@@ -30,6 +30,7 @@
-   "../common/cpp/src/flutter_common.cc"
-   "loopback_capturer_factory.cc"
-   "pulse_loopback_capturer.cc"
-+  "s_comm_app_audio.cc"
-   "flutter_webrtc_plugin.cc"
-   "flutter/core_implementations.cc"
-   "flutter/standard_codec.cc"
 --- a/common/cpp/src/flutter_webrtc.cc
 +++ b/common/cpp/src/flutter_webrtc.cc
 @@ -3,6 +3,13 @@
@@ -36,7 +28,7 @@ missing, and s-comm shares the screen without sound.
  namespace flutter_webrtc_plugin {
  
  static EventChannelProxy* eventChannelProxy = nullptr;
-@@ -24,6 +31,101 @@
+@@ -24,6 +31,102 @@
  void FlutterWebRTC::HandleMethodCall(
      const MethodCallProxy& method_call,
      std::unique_ptr<MethodResultProxy> result) {
@@ -56,6 +48,7 @@ missing, and s-comm shares the screen without sound.
 +        entry[EncodableValue("id")] = EncodableValue(app.id);
 +        entry[EncodableValue("name")] = EncodableValue(app.name);
 +        entry[EncodableValue("icon")] = EncodableValue(app.icon);
++        entry[EncodableValue("detail")] = EncodableValue(app.detail);
 +        apps.push_back(EncodableValue(entry));
 +      }
 +      result->Success(EncodableValue(apps));
@@ -138,119 +131,19 @@ missing, and s-comm shares the screen without sound.
    if (method_call.method_name().compare("initialize") == 0) {
      const EncodableMap params =
          GetValue<EncodableMap>(*method_call.arguments());
---- a/linux/s_comm_app_audio.h
-+++ b/linux/s_comm_app_audio.h
-@@ -0,0 +1,107 @@
-+// s-comm: the sound of one app, for screen sharing with sound on Linux.
-+//
-+// Records only what one app plays, not everything the speakers play, so the
-+// call's own sound (the others' voices) isn't sent back to them. Works
-+// through libpulse, which PipeWire also speaks: each of the app's playback
-+// streams (sink inputs) is recorded on its own from its sink's monitor, and
-+// the streams are mixed into one track. Streams the app opens later are
-+// picked up as they come.
-+//
-+// Built only with libpulse (HAVE_LIBPULSE, see CMakeLists.txt).
-+
-+#ifndef S_COMM_APP_AUDIO_H_
-+#define S_COMM_APP_AUDIO_H_
-+
-+#if defined(__linux__) && defined(HAVE_LIBPULSE)
-+
-+#include <atomic>
-+#include <cstdint>
-+#include <deque>
-+#include <map>
-+#include <memory>
-+#include <mutex>
-+#include <string>
-+#include <thread>
-+#include <vector>
-+
-+#include "rtc_audio_source.h"
-+
-+struct pa_context;
-+struct pa_sink_input_info;
-+struct pa_stream;
-+struct pa_threaded_mainloop;
-+
-+namespace flutter_webrtc_plugin {
-+
-+using namespace libwebrtc;
-+
-+struct SCommAudioApp {
-+  // What a capture is asked for: the program's file name, or the app's name
-+  // when the stream doesn't say.
-+  std::string id;
-+  std::string name;
-+  std::string icon;
-+};
-+
-+// The apps that have a playback stream now, other than s-comm itself.
-+// Empty when none, or when the sound server can't be reached in time.
-+std::vector<SCommAudioApp> SCommListAudioApps();
-+
-+class SCommAppAudioCapture {
-+ public:
-+  // Starts recording the app with this id into `source`. nullptr when the
-+  // sound server can't be reached.
-+  static std::unique_ptr<SCommAppAudioCapture> Start(
-+      const std::string& app_id,
-+      scoped_refptr<RTCAudioSource> source);
-+  ~SCommAppAudioCapture();
-+
-+  SCommAppAudioCapture(const SCommAppAudioCapture&) = delete;
-+  SCommAppAudioCapture& operator=(const SCommAppAudioCapture&) = delete;
-+
-+ private:
-+  struct Input {
-+    SCommAppAudioCapture* owner = nullptr;
-+    uint32_t index = 0;
-+    uint32_t sink = 0;
-+    pa_stream* stream = nullptr;
-+    std::deque<int16_t> samples;  // Guarded by mutex_.
-+    bool primed = false;           // Guarded by mutex_.
-+  };
-+
-+  SCommAppAudioCapture(const std::string& app_id,
-+                       scoped_refptr<RTCAudioSource> source);
-+
-+  // On the sound server's thread.
-+  void Consider(const pa_sink_input_info* info);
-+  void Attach(uint32_t index, uint32_t sink, const std::string& monitor);
-+  void Detach(uint32_t index);
-+  void ReadInput(Input* input);
-+  static void OnSubscription(pa_context* context, int type, uint32_t index,
-+                             void* data);
-+  static void OnSinkInput(pa_context* context, const pa_sink_input_info* info,
-+                          int eol, void* data);
-+  static void OnRead(pa_stream* stream, size_t bytes, void* data);
-+
-+  // Sends one 10 ms frame every 10 ms, mixed from what the inputs recorded.
-+  void Clock();
-+
-+  const std::string app_id_;
-+  scoped_refptr<RTCAudioSource> source_;
-+  pa_threaded_mainloop* loop_ = nullptr;
-+  pa_context* context_ = nullptr;
-+  // Created and removed on the sound server's thread; their samples are
-+  // also read by the clock, under mutex_.
-+  std::map<uint32_t, std::unique_ptr<Input>> inputs_;
-+  std::mutex mutex_;
-+  std::atomic<bool> running_{false};
-+  // Set on the sound server's thread's lock once stopping, so that no
-+  // stream is added after that.
-+  bool stopping_ = false;
-+  std::thread clock_;
-+};
-+
-+}  // namespace flutter_webrtc_plugin
-+
-+#endif  // __linux__ && HAVE_LIBPULSE
-+#endif  // S_COMM_APP_AUDIO_H_
+--- a/linux/CMakeLists.txt
++++ b/linux/CMakeLists.txt
+@@ -30,6 +30,7 @@
+   "../common/cpp/src/flutter_common.cc"
+   "loopback_capturer_factory.cc"
+   "pulse_loopback_capturer.cc"
++  "s_comm_app_audio.cc"
+   "flutter_webrtc_plugin.cc"
+   "flutter/core_implementations.cc"
+   "flutter/standard_codec.cc"
 --- a/linux/s_comm_app_audio.cc
 +++ b/linux/s_comm_app_audio.cc
-@@ -0,0 +1,479 @@
+@@ -0,0 +1,644 @@
 +// s-comm: the sound of one app, for screen sharing with sound on Linux.
 +// See s_comm_app_audio.h.
 +
@@ -267,9 +160,11 @@ missing, and s-comm shares the screen without sound.
 +#include <unistd.h>
 +
 +#include <algorithm>
++#include <cctype>
 +#include <chrono>
 +#include <cstdlib>
 +#include <cstring>
++#include <fstream>
 +#include <iostream>
 +
 +namespace flutter_webrtc_plugin {
@@ -299,14 +194,163 @@ missing, and s-comm shares the screen without sound.
 +  return !pid.empty() && std::atol(pid.c_str()) == (long)getpid();
 +}
 +
-+// What an app is recognised by: its program, or its name.
-+std::string AppId(const pa_sink_input_info* info) {
-+  std::string id =
-+      Property(info->proplist, PA_PROP_APPLICATION_PROCESS_BINARY);
-+  if (id.empty()) {
-+    id = Property(info->proplist, PA_PROP_APPLICATION_NAME);
++// The arguments a process was started with, or nothing.
++std::vector<std::string> CommandLine(const std::string& pid) {
++  std::vector<std::string> args;
++  if (pid.empty()) {
++    return args;
 +  }
-+  return id;
++  std::ifstream file("/proc/" + pid + "/cmdline", std::ios::binary);
++  std::string arg;
++  while (std::getline(file, arg, '\0')) {
++    args.push_back(arg);
++  }
++  return args;
++}
++
++std::string BaseName(const std::string& path) {
++  const size_t slash = path.find_last_of("/\\");
++  return slash == std::string::npos ? path : path.substr(slash + 1);
++}
++
++std::string ToLower(std::string text) {
++  std::transform(text.begin(), text.end(), text.begin(),
++                 [](unsigned char c) { return std::tolower(c); });
++  return text;
++}
++
++bool StartsWith(const std::string& text, const std::string& start) {
++  return text.compare(0, start.size(), start) == 0;
++}
++
++bool EndsWith(const std::string& text, const std::string& end) {
++  return text.size() >= end.size() &&
++         text.compare(text.size() - end.size(), end.size(), end) == 0;
++}
++
++// Programs that run another one, which is the one people know.
++bool IsRunner(const std::string& binary) {
++  static const char* const kRunners[] = {
++      "java",   "javaw",  "python", "python2",        "python3",
++      "node",   "electron", "mono", "dotnet",         "wine",
++      "wine64", "wine-preloader",   "wine64-preloader", "bash", "sh"};
++  const std::string base = ToLower(BaseName(binary));
++  for (const char* runner : kRunners) {
++    if (base == runner) {
++      return true;
++    }
++  }
++  // python3.12, java-17 and the like.
++  return StartsWith(base, "python3.") || StartsWith(base, "java-");
++}
++
++// The program a runner runs, by its command line: "Minecraft" for any of
++// Minecraft's launchers, a Java program's main class or jar, a script's or
++// a Windows program's file name.
++std::string RunnerTarget(const std::string& binary,
++                         const std::vector<std::string>& args) {
++  for (const auto& arg : args) {
++    if (ToLower(arg).find("minecraft") != std::string::npos) {
++      return "Minecraft";
++    }
++  }
++  const std::string base = ToLower(BaseName(binary));
++  const bool java = StartsWith(base, "java");
++  for (size_t i = 1; i < args.size(); ++i) {
++    const std::string& arg = args[i];
++    if (java) {
++      if (arg == "-jar" && i + 1 < args.size()) {
++        std::string jar = BaseName(args[i + 1]);
++        if (EndsWith(ToLower(jar), ".jar")) {
++          jar = jar.substr(0, jar.size() - 4);
++        }
++        return jar;
++      }
++      // Options with a value of their own.
++      if (arg == "-cp" || arg == "-classpath" || arg == "--class-path" ||
++          arg == "-p" || arg == "--module-path" || arg == "--add-opens" ||
++          arg == "--add-exports" || arg == "--add-modules") {
++        ++i;
++        continue;
++      }
++      if (arg == "-m" || arg == "--module") {
++        if (i + 1 < args.size()) {
++          const std::string& module = args[i + 1];
++          const size_t slash = module.find('/');
++          const std::string main =
++              slash == std::string::npos ? module : module.substr(slash + 1);
++          const size_t dot = main.find_last_of('.');
++          return dot == std::string::npos ? main : main.substr(dot + 1);
++        }
++        return "";
++      }
++      if (StartsWith(arg, "-")) {
++        continue;
++      }
++      // The main class: its last part.
++      const size_t dot = arg.find_last_of('.');
++      return dot == std::string::npos ? arg : arg.substr(dot + 1);
++    }
++    if (StartsWith(arg, "-")) {
++      continue;
++    }
++    std::string name = BaseName(arg);
++    const std::string lower = ToLower(name);
++    for (const char* ext : {".exe", ".py", ".js", ".sh", ".dll"}) {
++      if (EndsWith(lower, ext)) {
++        name = name.substr(0, name.size() - std::strlen(ext));
++        break;
++      }
++    }
++    return name;
++  }
++  return "";
++}
++
++// Names that say which sound library or bridge plays, not which app.
++bool IsLibraryName(const std::string& name) {
++  const std::string lower = ToLower(name);
++  return lower.empty() || lower == "openal soft" || lower == "openal" ||
++         StartsWith(lower, "alsa plug-in") ||
++         StartsWith(lower, "pipewire alsa") || lower == "sdl application" ||
++         lower == "playback" || lower == "audio stream" ||
++         lower == "webrtc voiceengine" || lower == "fmod" ||
++         lower == "libcanberra" || lower == "portaudio" ||
++         lower == "pulseaudio" || lower == "java" || lower == "wine";
++}
++
++struct AppInfo {
++  std::string id;
++  std::string name;
++  std::string program;
++};
++
++// What an app is recognised by, and what it's called.
++AppInfo Describe(const pa_sink_input_info* info) {
++  AppInfo app;
++  const std::string binary =
++      Property(info->proplist, PA_PROP_APPLICATION_PROCESS_BINARY);
++  const std::string name = Property(info->proplist, PA_PROP_APPLICATION_NAME);
++  app.program = binary;
++  app.id = binary.empty() ? name : binary;
++  app.name = IsLibraryName(name) ? binary : name;
++  if (!binary.empty() && IsRunner(binary)) {
++    const std::string target = RunnerTarget(
++        binary, CommandLine(Property(info->proplist,
++                                     PA_PROP_APPLICATION_PROCESS_ID)));
++    if (!target.empty()) {
++      app.id = binary + ":" + target;
++      app.name = target;
++    }
++  }
++  if (app.name.empty()) {
++    app.name = app.id;
++  }
++  return app;
++}
++
++std::string AppId(const pa_sink_input_info* info) {
++  return Describe(info).id;
 +}
 +
 +// A threaded main loop with a context connected to the sound server, or
@@ -403,22 +447,35 @@ missing, and s-comm shares the screen without sound.
 +        if (IsOwnStream(info)) {
 +          return;
 +        }
-+        const std::string id = AppId(info);
-+        if (id.empty()) {
++        const AppInfo described = Describe(info);
++        if (described.id.empty()) {
 +          return;
 +        }
-+        for (const auto& app : list->apps) {
-+          if (app.id == id) {
++        // What the stream is called, if that says more than the app's
++        // name, like a browser tab's title.
++        std::string stream = Property(info->proplist, PA_PROP_MEDIA_NAME);
++        if (IsLibraryName(stream) || stream == described.name) {
++          stream.clear();
++        }
++        for (auto& app : list->apps) {
++          if (app.id == described.id) {
++            if (!stream.empty() &&
++                app.detail.find(stream) == std::string::npos) {
++              app.detail = stream + (app.detail.empty() ? "" : " · ") +
++                           app.detail;
++            }
 +            return;
 +          }
 +        }
 +        SCommAudioApp app;
-+        app.id = id;
-+        app.name = Property(info->proplist, PA_PROP_APPLICATION_NAME);
-+        if (app.name.empty()) {
-+          app.name = id;
-+        }
++        app.id = described.id;
++        app.name = described.name;
 +        app.icon = Property(info->proplist, PA_PROP_APPLICATION_ICON_NAME);
++        app.detail = stream;
++        if (!described.program.empty() &&
++            ToLower(described.program) != ToLower(described.name)) {
++          app.detail += (app.detail.empty() ? "" : " · ") + described.program;
++        }
 +        list->apps.push_back(app);
 +      },
 +      &list);
@@ -539,7 +596,8 @@ missing, and s-comm shares the screen without sound.
 +  if (stopping_) {
 +    return;
 +  }
-+  const bool wanted = !IsOwnStream(info) && AppId(info) == app_id_;
++  const bool wanted = !IsOwnStream(info) &&
++                      (app_id_ == kSCommAllApps || AppId(info) == app_id_);
 +  auto it = inputs_.find(info->index);
 +  if (it != inputs_.end()) {
 +    if (wanted && it->second->sink == info->sink) {
@@ -730,3 +788,123 @@ missing, and s-comm shares the screen without sound.
 +}  // namespace flutter_webrtc_plugin
 +
 +#endif  // __linux__ && HAVE_LIBPULSE
+--- a/linux/s_comm_app_audio.h
++++ b/linux/s_comm_app_audio.h
+@@ -0,0 +1,117 @@
++// s-comm: the sound of one app, for screen sharing with sound on Linux.
++//
++// Records only what one app plays, not everything the speakers play, so the
++// call's own sound (the others' voices) isn't sent back to them. Works
++// through libpulse, which PipeWire also speaks: each of the app's playback
++// streams (sink inputs) is recorded on its own from its sink's monitor, and
++// the streams are mixed into one track. Streams the app opens later are
++// picked up as they come.
++//
++// Built only with libpulse (HAVE_LIBPULSE, see CMakeLists.txt).
++
++#ifndef S_COMM_APP_AUDIO_H_
++#define S_COMM_APP_AUDIO_H_
++
++#if defined(__linux__) && defined(HAVE_LIBPULSE)
++
++#include <atomic>
++#include <cstdint>
++#include <deque>
++#include <map>
++#include <memory>
++#include <mutex>
++#include <string>
++#include <thread>
++#include <vector>
++
++#include "rtc_audio_source.h"
++
++struct pa_context;
++struct pa_sink_input_info;
++struct pa_stream;
++struct pa_threaded_mainloop;
++
++namespace flutter_webrtc_plugin {
++
++using namespace libwebrtc;
++
++struct SCommAudioApp {
++  // What a capture is asked for: the program's file name, or the app's name
++  // when the stream doesn't say. A program that runs others (java, python,
++  // wine...) gets the one it runs after a colon, like "java:Minecraft".
++  // kSCommAllApps is every app but s-comm.
++  std::string id;
++  // The name to show: the program it runs, or the app's own name where
++  // that is a real one, not a sound library's ("OpenAL Soft").
++  std::string name;
++  std::string icon;
++  // What its streams are called (often what plays, like a tab's title), and
++  // which program it is, for telling apps apart.
++  std::string detail;
++};
++
++constexpr const char* kSCommAllApps = "*";
++
++// The apps that have a playback stream now, other than s-comm itself, each
++// once, even when it plays nothing at the moment. Empty when none, or when
++// the sound server can't be reached in time.
++std::vector<SCommAudioApp> SCommListAudioApps();
++
++class SCommAppAudioCapture {
++ public:
++  // Starts recording the app with this id into `source`. nullptr when the
++  // sound server can't be reached.
++  static std::unique_ptr<SCommAppAudioCapture> Start(
++      const std::string& app_id,
++      scoped_refptr<RTCAudioSource> source);
++  ~SCommAppAudioCapture();
++
++  SCommAppAudioCapture(const SCommAppAudioCapture&) = delete;
++  SCommAppAudioCapture& operator=(const SCommAppAudioCapture&) = delete;
++
++ private:
++  struct Input {
++    SCommAppAudioCapture* owner = nullptr;
++    uint32_t index = 0;
++    uint32_t sink = 0;
++    pa_stream* stream = nullptr;
++    std::deque<int16_t> samples;  // Guarded by mutex_.
++    bool primed = false;           // Guarded by mutex_.
++  };
++
++  SCommAppAudioCapture(const std::string& app_id,
++                       scoped_refptr<RTCAudioSource> source);
++
++  // On the sound server's thread.
++  void Consider(const pa_sink_input_info* info);
++  void Attach(uint32_t index, uint32_t sink, const std::string& monitor);
++  void Detach(uint32_t index);
++  void ReadInput(Input* input);
++  static void OnSubscription(pa_context* context, int type, uint32_t index,
++                             void* data);
++  static void OnSinkInput(pa_context* context, const pa_sink_input_info* info,
++                          int eol, void* data);
++  static void OnRead(pa_stream* stream, size_t bytes, void* data);
++
++  // Sends one 10 ms frame every 10 ms, mixed from what the inputs recorded.
++  void Clock();
++
++  const std::string app_id_;
++  scoped_refptr<RTCAudioSource> source_;
++  pa_threaded_mainloop* loop_ = nullptr;
++  pa_context* context_ = nullptr;
++  // Created and removed on the sound server's thread; their samples are
++  // also read by the clock, under mutex_.
++  std::map<uint32_t, std::unique_ptr<Input>> inputs_;
++  std::mutex mutex_;
++  std::atomic<bool> running_{false};
++  // Set on the sound server's thread's lock once stopping, so that no
++  // stream is added after that.
++  bool stopping_ = false;
++  std::thread clock_;
++};
++
++}  // namespace flutter_webrtc_plugin
++
++#endif  // __linux__ && HAVE_LIBPULSE
++#endif  // S_COMM_APP_AUDIO_H_

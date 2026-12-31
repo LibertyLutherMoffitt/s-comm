@@ -3,8 +3,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/screen_share_quality.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart'
+    as rtc
+    show DesktopCapturerSource, SourceType;
 import 'package:flutter_webrtc/flutter_webrtc.dart' show WebRTC;
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
@@ -16,11 +20,18 @@ import 'screen_share_sound_stream.dart'
 /// An app that plays sound now, which a screen share can take the sound of.
 class SCommSoundApp {
   /// Its program (like `firefox`), or its name where the sound server
-  /// doesn't say.
+  /// doesn't say. A program that runs another has it after a colon, like
+  /// `java:Minecraft`. [all] is every app but s-comm.
   final String id;
   final String name;
 
-  const SCommSoundApp(this.id, this.name);
+  /// What its streams are called and which program it is, if that says
+  /// more than [name].
+  final String detail;
+
+  const SCommSoundApp(this.id, this.name, [this.detail = '']);
+
+  static const all = '*';
 }
 
 /// Screen sharing with the sound of one app, on Linux.
@@ -45,7 +56,11 @@ abstract class SCommScreenShareSound {
       );
       return [
         for (final app in (list ?? const []).whereType<Map<Object?, Object?>>())
-          SCommSoundApp(app['id'] as String, app['name'] as String),
+          SCommSoundApp(
+            app['id'] as String,
+            app['name'] as String,
+            app['detail'] as String? ?? '',
+          ),
       ];
     } on MissingPluginException {
       return null;
@@ -74,8 +89,30 @@ abstract class SCommScreenShareSound {
   }
 
   /// Starts or stops sharing the screen. Starting on Linux first asks whose
-  /// sound to send with it, when an app plays any.
+  /// sound to send with it, when an app plays any. On Windows it first asks
+  /// what to share, which nothing else does there, and whether with sound.
+  /// What goes wrong is said, as the button would otherwise do nothing.
   static Future<void> toggle(
+    BuildContext context,
+    lk.LocalParticipant participant,
+    bool sharing,
+  ) async {
+    try {
+      await _toggle(context, participant, sharing);
+    } catch (e, s) {
+      Logs().w('Unable to share the screen', e, s);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to share your screen: $e')),
+        );
+      }
+    }
+  }
+
+  static bool get _windows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  static Future<void> _toggle(
     BuildContext context,
     lk.LocalParticipant participant,
     bool sharing,
@@ -85,9 +122,11 @@ abstract class SCommScreenShareSound {
       await participant.setScreenShareEnabled(false);
       return;
     }
+    if (_windows) return _startOnWindows(context, participant);
     final apps = await SCommScreenShareSound.apps();
     String? appId;
-    if (apps != null && apps.isNotEmpty) {
+    // Also when none plays yet: "Every sound" takes the ones that start.
+    if (apps != null) {
       if (!context.mounted) return;
       final choice = await _ask(context, apps);
       if (choice == null) return;
@@ -113,22 +152,87 @@ abstract class SCommScreenShareSound {
           await participant.removePublishedTrack(publication.sid);
         }
       });
-      await participant.publishAudioTrack(
-        sound,
-        publishOptions: const lk.AudioPublishOptions(
-          name: 'screen_share_audio',
-          encoding: lk.AudioEncoding.presetMusicHighQuality,
-          dtx: false,
-          red: false,
-        ),
-      );
+      await participant.publishAudioTrack(sound, publishOptions: _soundOptions);
     } catch (e, s) {
       Logs().w('Unable to share the sound of $appId', e, s);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Your screen is shared, but its sound isn\'t'),
+            content: Text("Your screen is shared, but its sound isn't"),
           ),
+        );
+      }
+    }
+  }
+
+  static const _soundOptions = lk.AudioPublishOptions(
+    name: 'screen_share_audio',
+    encoding: lk.AudioEncoding.presetMusicHighQuality,
+    dtx: false,
+    red: false,
+  );
+
+  static const _windowsSoundKey = 'top.ws42.scomm.call.share_sound_windows';
+
+  /// flutter_webrtc on Windows shares nothing without a screen or window,
+  /// and records the sound of a window's app, or of everything but s-comm
+  /// for a screen.
+  static Future<void> _startOnWindows(
+    BuildContext context,
+    lk.LocalParticipant participant,
+  ) async {
+    final source = await showDialog<rtc.DesktopCapturerSource>(
+      context: context,
+      builder: (context) => lk.ScreenSelectDialog(),
+    );
+    if (source == null || !context.mounted) return;
+    final window = source.type == rtc.SourceType.Window;
+    final last = AppSettings.store.getBool(_windowsSoundKey) ?? true;
+    final withSound = await showDialog<bool>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Share sound too?'),
+        children: [
+          ListTile(
+            leading: const Icon(Icons.volume_up_outlined),
+            title: Text(window ? 'The sound of ${source.name}' : 'Every sound'),
+            subtitle: Text(
+              window
+                  ? 'Only what that app plays'
+                  : 'All that plays, but not this call',
+            ),
+            selected: last,
+            onTap: () => Navigator.of(context).pop(true),
+          ),
+          ListTile(
+            leading: const Icon(Icons.volume_off_outlined),
+            title: const Text('No sound'),
+            selected: !last,
+            onTap: () => Navigator.of(context).pop(false),
+          ),
+        ],
+      ),
+    );
+    if (withSound == null) return;
+    await AppSettings.store.setBool(_windowsSoundKey, withSound);
+    // As the call's own default (call_view_model.dart), with the source.
+    final options = lk.ScreenShareCaptureOptions(
+      sourceId: source.id,
+      captureScreenAudio: withSound,
+      maxFrameRate: SCommScreenShareQuality.full.encoding!.maxFramerate
+          .toDouble(),
+      params: SCommScreenShareQuality.full,
+    );
+    final tracks = withSound
+        ? await lk.LocalVideoTrack.createScreenShareTracksWithAudio(options)
+        : [await lk.LocalVideoTrack.createScreenShareTrack(options)];
+    for (final track in tracks) {
+      if (track is lk.LocalVideoTrack) {
+        await participant.publishVideoTrack(track);
+      } else if (track is lk.LocalAudioTrack) {
+        await participant.publishAudioTrack(
+          track,
+          publishOptions: _soundOptions,
         );
       }
     }
@@ -149,12 +253,17 @@ abstract class SCommScreenShareSound {
             ListTile(
               leading: const Icon(Icons.volume_up_outlined),
               title: Text(app.name),
-              subtitle: app.name.toLowerCase() == app.id.toLowerCase()
-                  ? null
-                  : Text(app.id),
+              subtitle: app.detail.isEmpty ? null : Text(app.detail),
               selected: app.id == last,
               onTap: () => Navigator.of(context).pop(app.id),
             ),
+          ListTile(
+            leading: const Icon(Icons.surround_sound_outlined),
+            title: const Text('Every sound'),
+            subtitle: const Text('All apps, but not this call'),
+            selected: last == SCommSoundApp.all,
+            onTap: () => Navigator.of(context).pop(SCommSoundApp.all),
+          ),
           ListTile(
             leading: const Icon(Icons.volume_off_outlined),
             title: const Text('No sound'),

@@ -72,43 +72,39 @@ class _SCommCallPositionedState extends State<SCommCallPositioned> {
     );
   }
 
+  // One tree in both sizes: a different one would unmount the call under it
+  // (it has no key to move with), which left the call and joined it again on
+  // every switch between full screen and the small window.
   @override
   Widget build(BuildContext context) {
     final mini = widget.mini && widget.width != null && widget.height != null;
-    if (!mini) {
-      return AnimatedPositioned(
-        duration: widget.duration,
-        curve: widget.curve,
-        top: widget.top,
-        left: widget.left,
-        right: widget.right,
-        bottom: widget.bottom,
-        width: widget.width,
-        height: widget.height,
-        child: widget.child,
-      );
-    }
     final screen = MediaQuery.sizeOf(context);
     return ValueListenableBuilder(
       valueListenable: SCommCallPositioned.placed,
       builder: (context, _, _) {
-        final at = _topLeft(screen);
+        final at = mini ? _topLeft(screen) : null;
         return AnimatedPositioned(
           duration: _dragging ? Duration.zero : widget.duration,
           curve: widget.curve,
-          top: at.dy,
-          left: at.dx,
+          top: at?.dy ?? widget.top,
+          left: at?.dx ?? widget.left,
+          right: at == null ? widget.right : null,
+          bottom: at == null ? widget.bottom : null,
           width: widget.width,
           height: widget.height,
           child: MouseRegion(
-            cursor: _dragging
+            cursor: !mini
+                ? MouseCursor.defer
+                : _dragging
                 ? SystemMouseCursors.grabbing
                 : SystemMouseCursors.grab,
             child: GestureDetector(
-              onPanStart: (_) => setState(() => _dragging = true),
-              onPanUpdate: (details) => _drag(details, screen),
-              onPanEnd: (_) => setState(() => _dragging = false),
-              onPanCancel: () => setState(() => _dragging = false),
+              onPanStart: mini ? (_) => setState(() => _dragging = true) : null,
+              onPanUpdate: mini ? (details) => _drag(details, screen) : null,
+              onPanEnd: mini ? (_) => setState(() => _dragging = false) : null,
+              onPanCancel: mini
+                  ? () => setState(() => _dragging = false)
+                  : null,
               child: widget.child,
             ),
           ),

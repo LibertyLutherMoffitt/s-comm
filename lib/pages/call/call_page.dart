@@ -228,7 +228,11 @@ class CallPage extends StatelessWidget {
                               ? Axis.vertical
                               : Axis.horizontal;
 
-                          final tiles = liveKitRoom.getCallTiles(room);
+                          final tiles = liveKitRoom.getCallTiles(
+                            room,
+                            // s-comm
+                            others: viewModel.remoteSfus?.rooms.values ?? [],
+                          );
                           SCommCallVolume.applyAll(tiles); // s-comm
 
                           final focused =
