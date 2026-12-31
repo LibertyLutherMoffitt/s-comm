@@ -201,7 +201,7 @@ class _SCommKeyboardState extends State<SCommKeyboard> {
           return KeyEventResult.handled;
         }
         if (key == LogicalKeyboardKey.keyS) {
-          chat.scheduleSend();
+          chat.sComm.scheduleSend();
           return KeyEventResult.handled;
         }
         if (key == LogicalKeyboardKey.equal) {

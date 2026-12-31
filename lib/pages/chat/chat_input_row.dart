@@ -9,7 +9,8 @@ import 'package:fluffychat/pages/chat/recording_input_row.dart';
 import 'package:fluffychat/pages/chat/recording_view_model.dart';
 import 'package:fluffychat/s_comm/emoji_set.dart';
 import 'package:fluffychat/s_comm/extras_menu.dart';
-import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/go_secure/message_field.dart';
+import 'package:fluffychat/s_comm/right_click.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
 import 'package:fluffychat/s_comm/wait_for_keys.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
@@ -34,28 +35,22 @@ class ChatInputRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final goSecure = GoSecure.of(controller.room.client); // s-comm
     final textMessageOnly =
         controller.sendController.text.isNotEmpty ||
         controller.replyEvent != null ||
         controller.editEvent != null;
 
     if (!controller.room.otherPartyCanReceiveMessages) {
-      // s-comm: their keys can arrive after the chat was last drawn.
-      return WaitForKeys(
-        room: controller.room,
-        onKnown: controller.updateView,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Text(
-              L10n.of(context).otherPartyNotLoggedIn,
-              style: theme.textTheme.bodySmall,
-              textAlign: TextAlign.center,
-            ),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Text(
+            L10n.of(context).otherPartyNotLoggedIn,
+            style: theme.textTheme.bodySmall,
+            textAlign: TextAlign.center,
           ),
         ),
-      );
+      ).untilSCommKeysKnown(controller); // s-comm
     }
 
     final selectedTextButtonStyle = TextButton.styleFrom(
@@ -151,107 +146,90 @@ class ChatInputRow extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(),
                     clipBehavior: Clip.hardEdge,
-                    // s-comm: Builder, to open our submenu in its place.
-                    child: Builder(
-                      builder: (buttonContext) =>
-                          PopupMenuButton<AddPopupMenuActions>(
-                            useRootNavigator: true,
-                            icon: const Icon(Icons.add_circle_outline),
-                            iconColor: theme.colorScheme.onPrimaryContainer,
-                            onSelected: (choice) =>
-                                choice == AddPopupMenuActions.extras
-                                ? SCommExtrasMenu.open(
-                                    buttonContext,
-                                    controller.onAddPopupMenuButtonSelected,
-                                  )
-                                : controller.onAddPopupMenuButtonSelected(
-                                    choice,
-                                  ),
-                            itemBuilder: (BuildContext context) => [
-                              // s-comm: location, polls and our own.
-                              SCommExtrasMenu.entry(context),
-                              PopupMenuDivider(),
-                              if (PlatformInfos.isMobile) ...[
-                                PopupMenuItem(
-                                  value: AddPopupMenuActions.videoCamera,
-                                  child: ListTile(
-                                    leading: CircleAvatar(
-                                      backgroundColor:
-                                          theme.colorScheme.onPrimaryContainer,
-                                      foregroundColor:
-                                          theme.colorScheme.primaryContainer,
-                                      child: const Icon(
-                                        Icons.videocam_outlined,
-                                      ),
-                                    ),
-                                    title: Text(L10n.of(context).recordAVideo),
-                                    contentPadding: const EdgeInsets.all(0),
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: AddPopupMenuActions.photoCamera,
-                                  child: ListTile(
-                                    leading: CircleAvatar(
-                                      backgroundColor:
-                                          theme.colorScheme.onPrimaryContainer,
-                                      foregroundColor:
-                                          theme.colorScheme.primaryContainer,
-                                      child: const Icon(
-                                        Icons.camera_alt_outlined,
-                                      ),
-                                    ),
-                                    title: Text(L10n.of(context).takeAPhoto),
-                                    contentPadding: const EdgeInsets.all(0),
-                                  ),
-                                ),
-                                PopupMenuDivider(),
-                              ],
-                              PopupMenuItem(
-                                value: AddPopupMenuActions.video,
-                                child: ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor:
-                                        theme.colorScheme.onPrimaryContainer,
-                                    foregroundColor:
-                                        theme.colorScheme.primaryContainer,
-                                    child: const Icon(Icons.movie_outlined),
-                                  ),
-                                  title: Text(L10n.of(context).sendVideo),
-                                  contentPadding: const EdgeInsets.all(0),
-                                ),
+                    child: PopupMenuButton<AddPopupMenuActions>(
+                      useRootNavigator: true,
+                      key: controller.sComm.addButtonKey, // s-comm
+                      icon: const Icon(Icons.add_circle_outline),
+                      iconColor: theme.colorScheme.onPrimaryContainer,
+                      onSelected: controller.onAddPopupMenuButtonSelected,
+                      itemBuilder: (BuildContext context) => [
+                        // s-comm: location, polls and our own.
+                        SCommExtrasMenu.entry(context),
+                        PopupMenuDivider(),
+                        if (PlatformInfos.isMobile) ...[
+                          PopupMenuItem(
+                            value: AddPopupMenuActions.videoCamera,
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    theme.colorScheme.onPrimaryContainer,
+                                foregroundColor:
+                                    theme.colorScheme.primaryContainer,
+                                child: const Icon(Icons.videocam_outlined),
                               ),
-                              PopupMenuItem(
-                                value: AddPopupMenuActions.image,
-                                child: ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor:
-                                        theme.colorScheme.onPrimaryContainer,
-                                    foregroundColor:
-                                        theme.colorScheme.primaryContainer,
-                                    child: const Icon(Icons.image_outlined),
-                                  ),
-                                  title: Text(L10n.of(context).sendImage),
-                                  contentPadding: const EdgeInsets.all(0),
-                                ),
-                              ),
-                              PopupMenuItem(
-                                value: AddPopupMenuActions.file,
-                                child: ListTile(
-                                  leading: CircleAvatar(
-                                    backgroundColor:
-                                        theme.colorScheme.onPrimaryContainer,
-                                    foregroundColor:
-                                        theme.colorScheme.primaryContainer,
-                                    child: const Icon(
-                                      Icons.attachment_outlined,
-                                    ),
-                                  ),
-                                  title: Text(L10n.of(context).sendFile),
-                                  contentPadding: const EdgeInsets.all(0),
-                                ),
-                              ),
-                            ],
+                              title: Text(L10n.of(context).recordAVideo),
+                              contentPadding: const EdgeInsets.all(0),
+                            ),
                           ),
+                          PopupMenuItem(
+                            value: AddPopupMenuActions.photoCamera,
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    theme.colorScheme.onPrimaryContainer,
+                                foregroundColor:
+                                    theme.colorScheme.primaryContainer,
+                                child: const Icon(Icons.camera_alt_outlined),
+                              ),
+                              title: Text(L10n.of(context).takeAPhoto),
+                              contentPadding: const EdgeInsets.all(0),
+                            ),
+                          ),
+                          PopupMenuDivider(),
+                        ],
+                        PopupMenuItem(
+                          value: AddPopupMenuActions.video,
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor:
+                                  theme.colorScheme.onPrimaryContainer,
+                              foregroundColor:
+                                  theme.colorScheme.primaryContainer,
+                              child: const Icon(Icons.movie_outlined),
+                            ),
+                            title: Text(L10n.of(context).sendVideo),
+                            contentPadding: const EdgeInsets.all(0),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: AddPopupMenuActions.image,
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor:
+                                  theme.colorScheme.onPrimaryContainer,
+                              foregroundColor:
+                                  theme.colorScheme.primaryContainer,
+                              child: const Icon(Icons.image_outlined),
+                            ),
+                            title: Text(L10n.of(context).sendImage),
+                            contentPadding: const EdgeInsets.all(0),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: AddPopupMenuActions.file,
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor:
+                                  theme.colorScheme.onPrimaryContainer,
+                              foregroundColor:
+                                  theme.colorScheme.primaryContainer,
+                              child: const Icon(Icons.attachment_outlined),
+                            ),
+                            title: Text(L10n.of(context).sendFile),
+                            contentPadding: const EdgeInsets.all(0),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   // s-comm: translate the draft.
@@ -300,70 +278,47 @@ class ChatInputRow extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2.0),
-                      // s-comm: the hint follows Go Secure.
-                      child: ListenableBuilder(
-                        listenable: goSecure.changes,
-                        builder: (context, _) => InputBar(
-                          room: controller.room,
-                          minLines: 1,
-                          maxLines: 8,
-                          // s-comm: not under another page, like search, which
-                          // would then type into the chat.
-                          autofocus:
-                              !PlatformInfos.hasOnScreenKeyboard &&
-                              (ModalRoute.of(context)?.isCurrent ?? true),
-                          keyboardType: TextInputType.multiline,
-                          textInputAction:
-                              AppSettings.sendOnEnter.value == true &&
-                                  PlatformInfos.isMobile
-                              ? TextInputAction.send
-                              : null,
-                          onSubmitted: controller.onInputBarSubmitted,
-                          onSubmitImage: controller.sendImageFromClipBoard,
-                          focusNode: controller.inputFocus,
-                          controller: controller.sendController,
-                          decoration: InputDecoration(
-                            contentPadding: const EdgeInsets.only(
-                              left: 6.0,
-                              right: 6.0,
-                              bottom: 6.0,
-                              top: 3.0,
-                            ),
-                            counter: const SizedBox.shrink(),
-                            // s-comm: Go Secure seals it, encrypted room or not.
-                            hintText:
-                                goSecure.activeIn(
-                                      controller.room.id,
-                                      controller.activeThreadId,
-                                    ) !=
-                                    null
-                                ? 'Go Secure message'
-                                : controller.room.encrypted
-                                ? L10n.of(context).encryptedMessage
-                                : L10n.of(context).unencryptedMessage,
-                            hintMaxLines: 1,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            filled: false,
+                      child: InputBar(
+                        room: controller.room,
+                        minLines: 1,
+                        maxLines: 8,
+                        // s-comm: not under another page, like search, which
+                        // would then type into the chat.
+                        autofocus:
+                            !PlatformInfos.hasOnScreenKeyboard &&
+                            (ModalRoute.of(context)?.isCurrent ?? true),
+                        keyboardType: TextInputType.multiline,
+                        textInputAction:
+                            AppSettings.sendOnEnter.value == true &&
+                                PlatformInfos.isMobile
+                            ? TextInputAction.send
+                            : null,
+                        onSubmitted: controller.onInputBarSubmitted,
+                        onSubmitImage: controller.sendImageFromClipBoard,
+                        focusNode: controller.inputFocus,
+                        controller: controller.sendController,
+                        decoration: InputDecoration(
+                          contentPadding: const EdgeInsets.only(
+                            left: 6.0,
+                            right: 6.0,
+                            bottom: 6.0,
+                            top: 3.0,
                           ),
-                          onChanged: controller.onInputBarChanged,
-                          // s-comm: with the emojis the package leaves out.
-                          suggestionEmojis:
-                              sCommEmojiSet(
-                                AppSettings
-                                        .emojiSuggestionLocale
-                                        .value
-                                        .isNotEmpty
-                                    ? Locale(
-                                        AppSettings.emojiSuggestionLocale.value,
-                                      )
-                                    : Localizations.localeOf(context),
-                              ).fold(
-                                [],
-                                (emojis, category) =>
-                                    emojis..addAll(category.emoji),
-                              ),
+                          counter: const SizedBox.shrink(),
+                          // s-comm: Go Secure seals it, encrypted or not.
+                          hintText: goesSecure(controller)
+                              ? 'Go Secure message'
+                              : controller.room.encrypted
+                              ? L10n.of(context).encryptedMessage
+                              : L10n.of(context).unencryptedMessage,
+                          hintMaxLines: 1,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          filled: false,
                         ),
+                        onChanged: controller.onInputBarChanged,
+                        // s-comm: with the emojis the package leaves out.
+                        suggestionEmojis: sCommSuggestionEmojis(context),
                       ),
                     ),
                   ),
@@ -410,24 +365,18 @@ class ChatInputRow extends StatelessWidget {
                               ),
                             ),
                           )
-                        // s-comm: right-click or long-press sends later.
-                        : GestureDetector(
-                            onSecondaryTap: controller.scheduleSend,
-                            child: IconButton(
-                              key: Key('send_button'),
-                              tooltip: controller.editEvent != null
-                                  ? L10n.of(context).send
-                                  : '${L10n.of(context).send} '
-                                        '(${PlatformInfos.isMobile ? 'hold' : 'right-click'}: send later)',
-                              onPressed: controller.send,
-                              onLongPress: controller.scheduleSend,
-                              style: IconButton.styleFrom(
-                                backgroundColor: theme.bubbleColor,
-                                foregroundColor: theme.onBubbleColor,
-                              ),
-                              icon: const Icon(Icons.send_outlined),
+                        : IconButton(
+                            key: Key('send_button'),
+                            // s-comm: right-click or long-press sends later.
+                            tooltip: controller.sComm.sendTooltip,
+                            onLongPress: controller.sComm.scheduleSend,
+                            onPressed: controller.send,
+                            style: IconButton.styleFrom(
+                              backgroundColor: theme.bubbleColor,
+                              foregroundColor: theme.onBubbleColor,
                             ),
-                          ),
+                            icon: const Icon(Icons.send_outlined),
+                          ).onSCommRightClick(controller.sComm.scheduleSend),
                   ),
                 ],
         );

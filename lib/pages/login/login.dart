@@ -207,7 +207,7 @@ class LoginController extends State<Login> {
       message: l10n.chooseAStrongPassword,
       okLabel: l10n.ok,
       cancelLabel: l10n.cancel,
-      hintText: l10n.password,
+      hintText: l10n.password, // s-comm: not ******
       obscureText: true,
       minLines: 1,
       maxLines: 1,

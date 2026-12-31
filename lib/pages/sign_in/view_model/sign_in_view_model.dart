@@ -43,6 +43,7 @@ class SignInViewModel extends ValueNotifier<SignInState> {
             .toList() ??
         [];
     if (filterText.length >= 3 &&
+        // s-comm: localhost with a port too.
         (filterText.contains('.') || filterText.contains('localhost')) &&
         Uri.tryParse(filterText) != null &&
         !filteredPublicHomeservers.any(

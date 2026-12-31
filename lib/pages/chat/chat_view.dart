@@ -20,6 +20,7 @@ import 'package:fluffychat/s_comm/formatting/maths.dart';
 import 'package:fluffychat/s_comm/game_cards/game_bar.dart';
 import 'package:fluffychat/s_comm/go_secure/banner.dart';
 import 'package:fluffychat/s_comm/go_secure/ceremony.dart';
+import 'package:fluffychat/s_comm/go_secure/message_field.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/message_effects.dart';
@@ -660,7 +661,8 @@ class ChatView extends StatelessWidget {
                                                         .sendController,
                                                     thread: activeThreadId,
                                                     onOpen: controller
-                                                        .sCommSetThread,
+                                                        .sComm
+                                                        .setThread,
                                                     onEnded:
                                                         controller.closeThread,
                                                   ),
@@ -678,7 +680,12 @@ class ChatView extends StatelessWidget {
                                                     timeline:
                                                         controller.timeline,
                                                   ),
-                                                  ChatInputRow(controller),
+                                                  GoSecureMessageField(
+                                                    controller, // s-comm
+                                                    (_) => ChatInputRow(
+                                                      controller,
+                                                    ),
+                                                  ),
                                                   ChatEmojiPicker(controller),
                                                 ],
                                               ),

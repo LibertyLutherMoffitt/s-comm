@@ -153,6 +153,7 @@ class AdaptiveIconTextButton extends StatelessWidget {
           mainAxisSize: .min,
           children: [
             Icon(icon, color: color),
+            // s-comm: shrinks instead of being cut off.
             SCommFittedText(
               label,
               style: TextStyle(fontSize: 12, color: color),

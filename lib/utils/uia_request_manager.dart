@@ -40,7 +40,7 @@ extension UiaRequestManager on MatrixState {
                 minLines: 1,
                 maxLines: 1,
                 obscureText: true,
-                hintText: l10n.password,
+                hintText: l10n.password, // s-comm: not ******
               ));
           if (input == null || input.isEmpty) {
             return uiaRequest.cancel();

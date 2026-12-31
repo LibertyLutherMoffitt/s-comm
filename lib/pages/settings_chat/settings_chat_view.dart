@@ -96,6 +96,7 @@ class SettingsChatView extends StatelessWidget {
                         ),
                         body: SizedBox(
                           height: double.infinity,
+                          // s-comm
                           child: SCommEmojiPicker(
                             onEmojiSelected: (_, emoji) =>
                                 Navigator.of(context).pop(emoji.emoji),
