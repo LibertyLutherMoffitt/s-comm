@@ -50,6 +50,8 @@ extension on FluffyChatTester {
     // Mute a channel inside the space:
     await longPressOn('Space Channel');
     await tapOn('Mute chat');
+    // s-comm: asks for how long.
+    await tapOn('Until I unmute it');
     await waitFor(Icons.notifications_off_outlined);
     await longPressOn('Space Channel');
     await tapOn('Unmute chat');

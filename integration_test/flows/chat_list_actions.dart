@@ -32,6 +32,8 @@ extension on FluffyChatTester {
     // Mute and unmute:
     await longPressOn(chat);
     await tapOn('Mute chat');
+    // s-comm: asks for how long.
+    await tapOn('Until I unmute it');
     await waitFor(Icons.notifications_off_outlined);
     await longPressOn(chat);
     await tapOn('Unmute chat');
