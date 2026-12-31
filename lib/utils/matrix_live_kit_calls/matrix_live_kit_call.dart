@@ -370,12 +370,13 @@ extension MatrixRtcRoomExtension on Room {
     );
   }
 
-  /// MSC4140: Schedules our leave on the homeserver, which sends it unless the
-  /// returned timer keeps restarting it, so a crashed client leaves the call.
-  /// Returns null if the homeserver does not support delayed events.
+  /// s-comm: where the ID of the scheduled leave is kept.
   String get _delayedLeaveKey =>
       'top.ws42.scomm.call.delayed_leave.${client.deviceID}';
 
+  /// MSC4140: Schedules our leave on the homeserver, which sends it unless the
+  /// returned timer keeps restarting it, so a crashed client leaves the call.
+  /// Returns null if the homeserver does not support delayed events.
   Future<DelayedMatrixRtcLeave?> scheduleDelayedMatrixRtcLeave({
     // Same timings as Element Call uses by default.
     int delayMs = 18000,
