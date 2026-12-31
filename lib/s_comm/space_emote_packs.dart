@@ -31,15 +31,34 @@ class SCommSpaceEmotePacks {
   final Client client;
   static final _running = <Client, SCommSpaceEmotePacks>{};
   Timer? _later;
+  StreamSubscription<SyncUpdate>? _sub;
+  bool _enabled = SCommSettings.spaceEmotePacks.value;
+  bool _busy = false;
+  bool _again = false;
 
   static void start(Client client) {
     if (_running.containsKey(client)) return;
     final packs = _running[client] = SCommSpaceEmotePacks._(client);
-    client.onSync.stream
+    packs._sub = client.onSync.stream
         .where(packs._touchesPacks)
         .listen((_) => packs._schedule());
-    SCommSettings.changes.addListener(packs._schedule);
+    SCommSettings.changes.addListener(packs._onSettings);
     packs._schedule();
+  }
+
+  void _stop() {
+    _later?.cancel();
+    _sub?.cancel();
+    SCommSettings.changes.removeListener(_onSettings);
+    _running.remove(client);
+  }
+
+  /// Any setting may have changed, and only one matters here.
+  void _onSettings() {
+    final enabled = SCommSettings.spaceEmotePacks.value;
+    if (enabled == _enabled) return;
+    _enabled = enabled;
+    _schedule();
   }
 
   /// A sync that changes a pack or a space's rooms, or the user's own
@@ -86,7 +105,26 @@ class SCommSpaceEmotePacks {
     client.accountData[type] = BasicEvent(type: type, content: content);
   }
 
+  /// One at a time, or two could write over each other's changes.
   Future<void> update() async {
+    if (_busy) {
+      _again = true;
+      return;
+    }
+    _busy = true;
+    try {
+      do {
+        _again = false;
+        await _update();
+      } while (_again);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _update() async {
+    // Signed out. Signing in again starts anew.
+    if (!client.isLogged()) return _stop();
     try {
       if (client.prevBatch == null) {
         await client.onSync.stream.first.timeout(const Duration(minutes: 2));

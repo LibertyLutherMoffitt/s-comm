@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/emoji_additions.dart';
 import 'package:flutter/widgets.dart';
 
@@ -34,6 +35,20 @@ List<CategoryEmoji> _withAdditions(List<CategoryEmoji> set) {
   return [
     for (final category in set)
       CategoryEmoji(category.category, lists[category.category]!),
+  ];
+}
+
+final _suggestions = <Locale, List<Emoji>>{};
+
+/// All of [sCommEmojiSet] in one list, in the language that emojis are
+/// suggested in while typing.
+List<Emoji> sCommSuggestionEmojis(BuildContext context) {
+  final chosen = AppSettings.emojiSuggestionLocale.value;
+  final locale = chosen.isNotEmpty
+      ? Locale(chosen)
+      : Localizations.localeOf(context);
+  return _suggestions[locale] ??= [
+    for (final category in sCommEmojiSet(locale)) ...category.emoji,
   ];
 }
 
