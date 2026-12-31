@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:collection/collection.dart';
+import 'package:fluffychat/s_comm/wallpaper.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/flutter_matrix_dart_sdk_database/builder.dart';
 import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart';
@@ -83,6 +84,8 @@ class StorageUsage {
       for (final client in clients.where((c) => c.isLogged())) {
         await client.roomsLoading;
         for (final room in client.rooms.toList()) {
+          final wallpaper = SCommWallpaper.of(room)?.url;
+          if (wallpaper != null) roomOfName[_nameOf(wallpaper)] ??= room;
           for (final event in await client.database.getEventList(room)) {
             for (final uri in _addresses(event)) {
               roomOfName[_nameOf(uri)] ??= room;

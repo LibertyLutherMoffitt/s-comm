@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/code_editor/code_page.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/wallpaper_sheet.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:go_router/go_router.dart';
@@ -16,7 +17,15 @@ import 'package:matrix/matrix.dart';
 
 import 'matrix.dart';
 
-enum ChatPopupMenuActions { details, encryption, leave, search, gallery, code }
+enum ChatPopupMenuActions {
+  details,
+  encryption,
+  leave,
+  search,
+  gallery,
+  wallpaper,
+  code,
+}
 
 class ChatSettingsPopupMenu extends StatefulWidget {
   final Room room;
@@ -88,6 +97,10 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
               case ChatPopupMenuActions.gallery:
                 context.go('/rooms/${widget.room.id}/search?tab=gallery');
                 break;
+              // s-comm
+              case ChatPopupMenuActions.wallpaper:
+                await showSCommWallpaperSheet(context, widget.room);
+                break;
               // s-comm: a file to edit together, a test.
               case ChatPopupMenuActions.code:
                 context.go('/rooms/${widget.room.id}/code');
@@ -140,6 +153,18 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
                     const Icon(Icons.lock_outlined),
                     const SizedBox(width: 12),
                     Flexible(child: Text(L10n.of(context).encryption)),
+                  ],
+                ),
+              ),
+            // s-comm
+            if (widget.room.membership == .join)
+              const PopupMenuItem<ChatPopupMenuActions>(
+                value: ChatPopupMenuActions.wallpaper,
+                child: Row(
+                  children: [
+                    Icon(Icons.wallpaper_outlined),
+                    SizedBox(width: 12),
+                    Flexible(child: Text('Wallpaper')),
                   ],
                 ),
               ),

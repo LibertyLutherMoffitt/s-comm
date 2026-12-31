@@ -13,6 +13,7 @@ import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/message_context_menu.dart';
 import 'package:fluffychat/s_comm/photo_album.dart';
 import 'package:fluffychat/s_comm/read_markers.dart';
+import 'package:fluffychat/s_comm/wallpaper.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
@@ -39,7 +40,9 @@ class ChatEventListItem extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = [theme.secondaryBubbleColor, theme.bubbleColor];
     final hasWallpaper =
-        controller.room.client.applicationAccountConfig.wallpaperUrl != null;
+        controller.room.client.applicationAccountConfig.wallpaperUrl != null ||
+        // s-comm: or the chat's own.
+        SCommWallpaper.of(controller.room) != null;
 
     // The message at this index:
     final event = events[i];

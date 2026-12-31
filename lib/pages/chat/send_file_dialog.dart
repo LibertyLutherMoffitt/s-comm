@@ -17,6 +17,9 @@ import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/s_comm/enter_to_confirm.dart';
 import 'package:fluffychat/s_comm/go_secure/banner.dart';
 import 'package:fluffychat/s_comm/photo_album.dart';
+import 'package:fluffychat/s_comm/picture_editor/edited_picture.dart';
+import 'package:fluffychat/s_comm/picture_editor/editor_tools.dart';
+import 'package:fluffychat/s_comm/picture_editor/marks.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
@@ -78,11 +81,13 @@ class SendFileDialogState extends State<SendFileDialog> {
     final original = _files[index];
     final dot = original.name.lastIndexOf('.');
     final baseName = dot > 0 ? original.name.substring(0, dot) : original.name;
+    // s-comm: photos stay JPEGs.
+    final type = SCommEditedPicture.typeOf(result);
     setState(() {
       _files[index] = XFile.fromData(
         result,
-        mimeType: 'image/png',
-        name: '$baseName.png',
+        mimeType: type.mimeType,
+        name: '$baseName.${type.extension}',
         length: result.length,
       );
     });
@@ -596,6 +601,9 @@ class _ImageEditPageState extends State<_ImageEditPage> {
   bool _eraser = false;
   bool _saving = false;
 
+  /// s-comm: arrows, boxes, hiding and text.
+  final SCommEditorTools _sComm = SCommEditorTools();
+
   /// View transform for the draw surface (two-finger pinch to zoom). Drawing
   /// happens with one finger; two fingers zoom via [InteractiveViewer].
   final TransformationController _drawTransform = TransformationController();
@@ -716,10 +724,10 @@ class _ImageEditPageState extends State<_ImageEditPage> {
       staged.dispose();
     }
 
-    // 4. Encode to PNG.
-    final data = await output.toByteData(format: ui.ImageByteFormat.png);
+    // 4. Encode. s-comm: photos as JPEGs, not PNGs.
+    final data = await SCommEditedPicture.encode(output, widget.bytes);
     output.dispose();
-    return data?.buffer.asUint8List();
+    return data;
   }
 
   Future<void> _save() async {
@@ -868,6 +876,9 @@ class _ImageEditPageState extends State<_ImageEditPage> {
                                 color: _color,
                                 strokeWidth: _strokeWidth,
                                 eraser: _eraser,
+                                sComm: _sComm
+                                  ..quarterTurns = _quarterTurns
+                                  ..mirror = _mirror,
                                 transformController: _drawTransform,
                                 onStrokesChanged: () => setState(() {}),
                               ),
@@ -905,15 +916,22 @@ class _ImageEditPageState extends State<_ImageEditPage> {
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            // s-comm
+                            SCommEditorToolbar(
+                              tools: _sComm,
+                              onChanged: () => setState(() => _eraser = false),
+                            ),
                             Row(
                               children: [
                                 IconButton(
                                   tooltip: l10n.draw,
-                                  isSelected: !_eraser,
+                                  isSelected: !_eraser && _sComm.tool == null,
                                   icon: const Icon(Icons.brush_outlined),
                                   selectedIcon: const Icon(Icons.brush),
-                                  onPressed: () =>
-                                      setState(() => _eraser = false),
+                                  onPressed: () => setState(() {
+                                    _eraser = false;
+                                    _sComm.select(null);
+                                  }),
                                 ),
                                 IconButton(
                                   tooltip: l10n.eraser,
@@ -924,16 +942,20 @@ class _ImageEditPageState extends State<_ImageEditPage> {
                                   selectedIcon: const Icon(
                                     Icons.cleaning_services,
                                   ),
-                                  onPressed: () =>
-                                      setState(() => _eraser = true),
+                                  onPressed: () => setState(() {
+                                    _eraser = true;
+                                    _sComm.select(null);
+                                  }),
                                 ),
                                 Expanded(
                                   child: Slider(
                                     min: 1,
                                     max: 30,
                                     value: _strokeWidth,
-                                    onChanged: (v) =>
-                                        setState(() => _strokeWidth = v),
+                                    onChanged: (v) => setState(() {
+                                      _strokeWidth = v;
+                                      _sComm.resize(v);
+                                    }),
                                   ),
                                 ),
                                 IconButton(
@@ -968,6 +990,7 @@ class _ImageEditPageState extends State<_ImageEditPage> {
                                       child: GestureDetector(
                                         onTap: () => setState(() {
                                           _color = color;
+                                          _sComm.recolor(color);
                                           _eraser = false;
                                         }),
                                         child: Container(
@@ -1044,6 +1067,7 @@ class _DrawSurface extends StatefulWidget {
   final Color color;
   final double strokeWidth;
   final bool eraser;
+  final SCommEditorTools sComm;
   final TransformationController transformController;
   final VoidCallback onStrokesChanged;
 
@@ -1054,6 +1078,7 @@ class _DrawSurface extends StatefulWidget {
     required this.color,
     required this.strokeWidth,
     required this.eraser,
+    required this.sComm,
     required this.transformController,
     required this.onStrokesChanged,
   });
@@ -1080,6 +1105,12 @@ class _DrawSurfaceState extends State<_DrawSurface> {
   /// released so a fresh single touch can draw again.
   void _endPointer(int pointer) {
     _pointers.remove(pointer);
+    // s-comm: a tap is no arrow or box.
+    final active = _activeStroke;
+    if (active?.sCommMark != null && active!.points.length < 2) {
+      widget.strokes.remove(active);
+      widget.onStrokesChanged();
+    }
     if (_pointers.isEmpty) {
       setState(() {
         _multiTouch = false;
@@ -1124,12 +1155,14 @@ class _DrawSurfaceState extends State<_DrawSurface> {
                   }
                   return;
                 }
-                if (_multiTouch) return;
+                // s-comm: nor for text, which has its own layer.
+                if (_multiTouch || widget.sComm.isText) return;
                 final stroke = _Stroke(
                   color: widget.color,
                   width: widget.strokeWidth * (cropPx.width / size.width),
                   eraser: widget.eraser,
                   points: [toImagePx(e.localPosition)],
+                  sCommMark: widget.sComm.markFor(widget.image),
                 );
                 widget.strokes.add(stroke);
                 setState(() => _activeStroke = stroke);
@@ -1165,6 +1198,37 @@ class _DrawSurfaceState extends State<_DrawSurface> {
                         sourceRect: cropPx,
                       ),
                     ),
+                    // s-comm
+                    if (widget.sComm.isText)
+                      SCommTextLayer(
+                        tools: widget.sComm,
+                        cropPx: cropPx,
+                        color: widget.color,
+                        brush: widget.strokeWidth,
+                        texts: widget.strokes
+                            .map((stroke) => stroke.sCommMark)
+                            .whereType<SCommTextMark>()
+                            .toList(),
+                        onAdd: (text) {
+                          widget.strokes.add(
+                            _Stroke(
+                              color: text.color,
+                              width: 0,
+                              eraser: false,
+                              points: const [],
+                              sCommMark: text,
+                            ),
+                          );
+                          widget.onStrokesChanged();
+                        },
+                        onRemove: (text) {
+                          widget.strokes.removeWhere(
+                            (stroke) => identical(stroke.sCommMark, text),
+                          );
+                          widget.onStrokesChanged();
+                        },
+                        onChanged: widget.onStrokesChanged,
+                      ),
                   ],
                 ),
               ),
@@ -1186,7 +1250,11 @@ class _Stroke {
   /// Points, in source-image pixel coordinates.
   final List<Offset> points;
 
+  /// s-comm: what to draw instead of a line.
+  final SCommMark? sCommMark;
+
   _Stroke({
+    this.sCommMark,
     required this.color,
     required this.width,
     required this.eraser,
@@ -1236,6 +1304,11 @@ class _StrokePainter extends CustomPainter {
     canvas.translate(-sourceRect.left * scale, -sourceRect.top * scale);
     canvas.scale(scale);
     for (final stroke in strokes) {
+      // s-comm
+      if (stroke.sCommMark case final mark?) {
+        mark.paint(canvas, stroke.points, stroke.color, stroke.width);
+        continue;
+      }
       if (stroke.points.isEmpty) continue;
       final paint = Paint()
         ..strokeWidth = stroke.width

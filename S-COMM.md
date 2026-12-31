@@ -120,8 +120,9 @@ and `sCommPickerConfig` gives the picker it, no tab of recent emojis (s-comm's o
 row is the one that counts) and more columns in a wide window.
 
 Also done, not tested on a phone yet: timed mutes ([6o](#6o-timed-mutes)),
-nicknames ([6p](#6p-nicknames)), photo albums ([6q](#6q-photo-albums)) and the storage
-page ([6r](#6r-storage)).
+nicknames ([6p](#6p-nicknames)), photo albums ([6q](#6q-photo-albums)), the storage
+page ([6r](#6r-storage)), the picture editor's tools ([6s](#6s-picture-editor)) and
+wallpapers per chat ([6t](#6t-wallpapers-per-chat)).
 
 Still open: auto-translating whole rooms, Muninn.
 
@@ -723,6 +724,33 @@ end
   the messages on the device. The rest is "Everything else": profile pictures, emojis,
   and files whose message is no longer on the device. If the SDK changes how it names
   files, all of them end up there, and `test/s_comm_storage_test.dart` fails.
+
+### 6s. Picture editor
+
+- FluffyChat's editor (the pencil in the send dialog) crops, rotates, mirrors and draws.
+  s-comm adds arrows, boxes, filled boxes, hiding and text
+  (`lib/s_comm/picture_editor/`). They're strokes that draw something else, so undo,
+  crop and rotate work for them too.
+- **Hiding uses coarse pixels, not a blur**, which can sometimes be undone: at most 12
+  across. For something short that must stay secret, like a password, a filled box is
+  the safe choice.
+- Text can be tapped to change it, dragged, and resized with two fingers or the slider.
+  It is never in rune letters, which others couldn't read.
+- **Edited photos are saved as JPEGs.** FluffyChat saves a PNG, several times as big. A
+  PNG (screenshots) or anything transparent stays a PNG.
+
+### 6t. Wallpapers per chat
+
+- "Wallpaper" in a chat's menu (`lib/s_comm/wallpaper.dart`), over the one for all chats
+  in FluffyChat's settings. Only you see it.
+- It's in the room's account data (`top.ws42.scomm.wallpaper`), so it follows the
+  account. The picture is shrunk to 1920 pixels and uploaded encrypted.
+- **The key is encrypted with the chat backup's key.** Account data is readable by the
+  homeserver, so a plain key there would protect nothing. Every verified device has the
+  backup's key. Without a chat backup, the menu entry explains that one is needed, and
+  after a reset of the recovery key wallpapers have to be set again.
+- Matrix has no dependable way to delete an upload, so replaced pictures can stay on the
+  homeserver.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 
