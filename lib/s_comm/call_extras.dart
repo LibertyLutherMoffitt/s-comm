@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
@@ -131,7 +132,7 @@ Future<void> showCallVolumeDialog(
     var volume = SCommCallVolume.of(user.id);
     return StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: Text('Volume for ${user.calcDisplayname()}'),
+        title: Text('Volume for ${user.sCommName}'),
         // A fixed size: in a dialog, the slider would otherwise take all of
         // the window's height on desktop.
         content: SizedBox(
@@ -328,11 +329,8 @@ class SCommCallTileButtons extends StatelessWidget {
             style: style,
             tooltip: 'Full screen',
             icon: const Icon(Icons.fullscreen_outlined),
-            onPressed: () => showStreamFullscreen(
-              context,
-              videoTrack,
-              user.calcDisplayname(),
-            ),
+            onPressed: () =>
+                showStreamFullscreen(context, videoTrack, user.sCommName),
           ),
         if (remoteAudio)
           IconButton(

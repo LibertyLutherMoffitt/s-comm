@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -42,7 +43,7 @@ class SCommReactorStack extends StatelessWidget {
                 ring: ring,
                 child: Avatar(
                   mxContent: user.avatarUrl,
-                  name: user.calcDisplayname(),
+                  name: user.sCommName,
                   size: size - 2,
                   borderRadius: BorderRadius.circular(size),
                 ),

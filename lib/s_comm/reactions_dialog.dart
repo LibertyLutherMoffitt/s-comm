@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
@@ -128,10 +129,10 @@ class _ReactionsDialog extends StatelessWidget {
                               dense: true,
                               leading: Avatar(
                                 mxContent: user.avatarUrl,
-                                name: user.calcDisplayname(),
+                                name: user.sCommName,
                                 size: 32,
                               ),
-                              title: Text(user.calcDisplayname()),
+                              title: Text(user.sCommName),
                               subtitle: Text(user.id),
                             ),
                         ],
@@ -188,10 +189,10 @@ Future<void> showSCommSeenByDialog(BuildContext context, List<User> users) =>
                   contentPadding: EdgeInsets.zero,
                   leading: Avatar(
                     mxContent: user.avatarUrl,
-                    name: user.calcDisplayname(),
+                    name: user.sCommName,
                     size: 32,
                   ),
-                  title: Text(user.calcDisplayname()),
+                  title: Text(user.sCommName),
                   subtitle: Text(user.id),
                 ),
             ],
@@ -218,7 +219,7 @@ class SCommSeenByTap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (users.isEmpty) return child;
-    final names = users.map((u) => u.calcDisplayname()).toList();
+    final names = users.map((u) => u.sCommName).toList();
     return Tooltip(
       message:
           'Read by ${names.take(10).join(', ')}'

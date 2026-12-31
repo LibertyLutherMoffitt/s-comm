@@ -6,6 +6,7 @@
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/s_comm/call_extras.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
@@ -69,7 +70,7 @@ class CallTile extends StatelessWidget {
                       child: Avatar(
                         size: 64,
                         mxContent: user.avatarUrl,
-                        name: user.calcDisplayname(),
+                        name: user.sCommName,
                       ),
                     ),
               Positioned.fill(
@@ -138,7 +139,7 @@ class CallTile extends StatelessWidget {
                             Icon(Icons.screen_share_outlined, size: 12),
                           Flexible(
                             child: Text(
-                              user.calcDisplayname(),
+                              user.sCommName,
                               maxLines: 1,
                               overflow: .ellipsis,
                               style: TextStyle(fontSize: 12),

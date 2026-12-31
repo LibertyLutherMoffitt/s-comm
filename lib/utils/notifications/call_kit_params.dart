@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/notifications/notification_avatar_extension.dart';
@@ -34,7 +35,7 @@ Future<CallKitParams> buildFluffyChatCallKitParams(
       'intent': intent.name,
     },
     appName: AppSettings.applicationName.value,
-    nameCaller: room.getLocalizedDisplayname(),
+    nameCaller: room.sCommDisplayname(),
     avatar: avatarUrl?.toString(),
     handle: switch (intent) {
       MatrixRtcCallIntent.voice => l10n.voiceCall,

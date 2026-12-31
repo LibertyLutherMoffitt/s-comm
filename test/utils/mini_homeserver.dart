@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -84,7 +85,26 @@ class MiniHomeserver {
     'content': content,
   });
 
+  /// Uploaded files, by the ID in their address.
+  final media = <String, Uint8List>{};
+
+  /// What rooms' account data was set to: user, room, type, content.
+  final roomAccountData = <(String, String, String), Map<String, Object?>>{};
+
   Future<http.Response> _handle(http.Request request) async {
+    switch (request.url.pathSegments) {
+      case ['_matrix', 'media', _, 'upload']:
+        final id = 'media${media.length}';
+        media[id] = request.bodyBytes;
+        return http.Response(
+          jsonEncode({'content_uri': 'mxc://localhost/$id'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      case [..., 'media', 'download' || 'thumbnail', _, final id]
+          when media.containsKey(id):
+        return http.Response.bytes(media[id]!, 200);
+    }
     final (status, body) = _respond(request);
     return http.Response(
       jsonEncode(body),
@@ -259,6 +279,10 @@ class MiniHomeserver {
         return (200, _profiles[user] ?? <String, Object?>{});
       case ['rooms', _, 'messages']:
         return (200, {'chunk': <Object?>[], 'start': 'start'});
+      case ['user', final user, 'rooms', final room, 'account_data', final type]
+          when request.method == 'PUT':
+        roomAccountData[(user, room, type)] = body;
+        return (200, <String, Object?>{});
       case ['rooms', _, 'read_markers'] ||
               ['rooms', _, 'receipt', ...] ||
               ['rooms', _, 'typing', _] ||

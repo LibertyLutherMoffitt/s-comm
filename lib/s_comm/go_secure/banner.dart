@@ -10,6 +10,7 @@ import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/rotors.dart';
 import 'package:fluffychat/s_comm/go_secure/style.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -72,11 +73,7 @@ class _GoSecureBannerState extends State<GoSecureBanner> {
 
   String _names(Iterable<String> userIds) => userIds
       .where((id) => id != room.client.userID)
-      .map(
-        (id) => room
-            .unsafeGetUserFromMemoryOrFallback(UserId(id))
-            .calcDisplayname(),
-      )
+      .map((id) => room.unsafeGetUserFromMemoryOrFallback(UserId(id)).sCommName)
       .join(', ');
 
   Future<void> _end() async {

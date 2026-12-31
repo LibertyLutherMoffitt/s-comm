@@ -10,6 +10,7 @@ import 'package:fluffychat/pages/chat_list/active_call_indicator.dart';
 import 'package:fluffychat/pages/chat_list/space_list_item.dart';
 import 'package:fluffychat/pages/chat_list/unread_bubble.dart';
 import 'package:fluffychat/s_comm/keys/room_list.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
@@ -131,7 +132,7 @@ class SCommSpaceChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = L10n.of(context);
-    final displayname = room.getLocalizedDisplayname(MatrixLocals(l10n));
+    final displayname = room.sCommDisplayname(MatrixLocals(l10n));
     final lastEvent = room.lastEvent;
     final typing = room.getLocalizedTypingText(context);
     final unread = room.isUnreadOrInvited || room.hasNewMessages;
@@ -163,7 +164,7 @@ class SCommSpaceChatRow extends StatelessWidget {
           : l10n.senderMessage(
               lastEvent.senderId == room.client.userID
                   ? l10n.you
-                  : lastEvent.senderFromMemoryOrFallback.calcDisplayname(),
+                  : lastEvent.senderFromMemoryOrFallback.sCommName,
               body,
             );
     }

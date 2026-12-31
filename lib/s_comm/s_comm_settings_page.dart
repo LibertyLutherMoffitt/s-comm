@@ -103,6 +103,13 @@ class SCommSettingsPage extends StatelessWidget {
                         'the send dialog.',
                   ),
                   SCommSwitchListTile(
+                    setting: SCommSettings.photoAlbums,
+                    title: 'Photo albums',
+                    subtitle:
+                        'Shows pictures that were sent together as one grid. '
+                        'Off: one below the other.',
+                  ),
+                  SCommSwitchListTile(
                     setting: SCommSettings.gifSearch,
                     title: 'GIFs',
                     subtitle:
@@ -228,6 +235,17 @@ class SCommSettingsPage extends StatelessWidget {
                 subtitle: 'Shortcuts, vim mode and macros',
                 children: [SCommKeyboardSettings()],
               ),
+              // A browser keeps its downloads to itself.
+              if (!kIsWeb)
+                ListTile(
+                  leading: const Icon(Icons.storage_outlined),
+                  title: const Text('Storage'),
+                  subtitle: const Text(
+                    'Which chats take up space on this device',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_outlined),
+                  onTap: () => context.go('$route/storage'),
+                ),
               if (SCommUpdater.supported) ...[
                 Divider(color: theme.dividerColor),
                 const SCommUpdateTile(),

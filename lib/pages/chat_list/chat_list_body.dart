@@ -13,6 +13,7 @@ import 'package:fluffychat/pages/chat_list/search_title.dart';
 import 'package:fluffychat/pages/chat_list/space_view.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/s_comm/keys/room_list.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -88,9 +89,7 @@ class ChatListViewBody extends StatelessWidget {
               : rooms
                     .where(
                       (room) => room
-                          .getLocalizedDisplayname(
-                            MatrixLocals(L10n.of(context)),
-                          )
+                          .sCommDisplayname(MatrixLocals(L10n.of(context)))
                           .toLowerCase()
                           .contains(filter),
                     )

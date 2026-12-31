@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/search/search_query.dart';
 import 'package:fluffychat/s_comm/search/search_suggestions.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -57,6 +58,7 @@ class SearchTextController extends TextEditingController {
 /// The search field, with a button for each filter under it and, on top of
 /// the page's [child], suggestions while typing.
 class SearchField extends StatefulWidget {
+  final bool autofocus;
   final SearchTextController controller;
   final FocusNode focusNode;
   final Client client;
@@ -68,6 +70,7 @@ class SearchField extends StatefulWidget {
   final Widget child;
 
   const SearchField({
+    this.autofocus = true,
     required this.controller,
     required this.focusNode,
     required this.client,
@@ -135,7 +138,7 @@ class _SearchFieldState extends State<SearchField> {
   });
 
   String _nameOf(Room room) =>
-      room.getLocalizedDisplayname(MatrixLocals(L10n.of(context)));
+      room.sCommDisplayname(MatrixLocals(L10n.of(context)));
 
   List<SearchSuggestion> get _suggestions =>
       !widget.focusNode.hasFocus || _dismissed == widget.controller.text
@@ -221,7 +224,7 @@ class _SearchFieldState extends State<SearchField> {
             child: TextField(
               controller: widget.controller,
               focusNode: widget.focusNode,
-              autofocus: true,
+              autofocus: widget.autofocus,
               autocorrect: false,
               textInputAction: TextInputAction.search,
               // Not onSubmitted, which would take the focus away.

@@ -19,6 +19,7 @@ import 'package:fluffychat/s_comm/keys/room_switcher.dart';
 import 'package:fluffychat/s_comm/keys/vim_macros.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/peek.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
@@ -888,7 +889,7 @@ class _VimEngine {
     final room = client.rooms.firstWhereOrNull(
       (r) =>
           r.membership == Membership.join &&
-          r.getLocalizedDisplayname().toLowerCase().contains(query),
+          r.sCommDisplayname().toLowerCase().contains(query),
     );
     if (room == null) {
       _say('No room matching $arg');

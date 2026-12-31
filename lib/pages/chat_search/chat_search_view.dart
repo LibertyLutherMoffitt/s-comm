@@ -58,6 +58,7 @@ class ChatSearchView extends StatelessWidget {
               child: SearchField(
                 controller: controller.searchController,
                 focusNode: controller.searchFocusNode,
+                autofocus: !controller.widget.gallery,
                 client: controller.client,
                 rooms: controller.typedRooms,
                 problem: controller.problem,

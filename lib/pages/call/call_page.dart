@@ -15,6 +15,7 @@ import 'package:fluffychat/pages/call/start_time.dart';
 import 'package:fluffychat/pages/call/utils/get_call_tiles.dart';
 import 'package:fluffychat/s_comm/call_error.dart';
 import 'package:fluffychat/s_comm/call_extras.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/screen_share_sound.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -148,7 +149,7 @@ class CallPage extends StatelessWidget {
                   mainAxisSize: .min,
                   children: [
                     Text(
-                      room.getLocalizedDisplayname(),
+                      room.sCommDisplayname(),
                       maxLines: 1,
                       overflow: .ellipsis,
                       style: mini
