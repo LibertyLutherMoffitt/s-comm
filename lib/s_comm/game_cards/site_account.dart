@@ -3,9 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
-import 'dart:math';
 
-import 'package:crypto/crypto.dart';
+import 'package:fluffychat/s_comm/browser_sign_in.dart';
 import 'package:fluffychat/s_comm/game_cards/game_api.dart';
 import 'package:fluffychat/s_comm/game_cards/game_snapshot.dart';
 import 'package:fluffychat/s_comm/sign_in_storage.dart';
@@ -20,28 +19,19 @@ class SiteSignInNeeded implements Exception {
   const SiteSignInNeeded({required this.possible});
 }
 
-/// Signing in failed; [message] is short enough to show.
-class SiteSignInException implements Exception {
-  final String message;
-
-  const SiteSignInException(this.message);
-
-  @override
-  String toString() => message;
-}
-
-/// Opens [url] in a browser and returns the address the site sent it back to,
-/// which starts with [redirectUrl].
-typedef BrowserSignIn = Future<Uri> Function(Uri url, Uri redirectUrl);
-
 /// Your rhysfuller.com account, for what needs one. You sign in once in
-/// the browser (OAuth authorization code with PKCE); after that the access
-/// token is renewed by itself. It's only good for playing and
-/// for your feed.
+/// the browser ([BrowserSignInFlow]); after that the access token is renewed
+/// by itself. It's only good for playing and for your feed.
 abstract class SiteAccount {
   static final _oauth = Uri.parse('https://rhysfuller.com/o/');
-  static const _clientId = 's-comm';
-  static const _scope = 'play feed';
+
+  static BrowserSignInFlow get _flow => BrowserSignInFlow(
+    tokenUrl: _oauth.resolve('token/'),
+    revokeUrl: _oauth.resolve('revoke_token/'),
+    clientId: 's-comm',
+    client: GameApi.client,
+    timeout: GameApi.timeout,
+  );
 
   static Future<GameJson> get(Uri url) async => GameApi.read(
     await _request((headers) => GameApi.client.get(url, headers: headers)),
@@ -105,82 +95,34 @@ abstract class SiteAccount {
   }
 
   static Future<_Tokens?> _askForNew(_Tokens old) async {
-    final response = await _post('token/', {
-      'grant_type': 'refresh_token',
-      'refresh_token': old.refresh,
-    });
+    final SignInTokens? tokens;
+    try {
+      tokens = await _flow.renew(old.refresh);
+    } on RenewalFailed catch (e) {
+      // With the site's own words for why, if it has any.
+      GameApi.read(e.response);
+      rethrow;
+    }
     final signedOut = (await _load())?.refresh != old.refresh;
     if (signedOut) return null;
-    // Only a clear "no" signs you out, not a site having a bad moment.
-    if (response.statusCode == 400 || response.statusCode == 401) {
-      await _save(null);
-      return null;
-    }
-    final tokens = _Tokens.parse(GameApi.read(response), old.refresh);
-    await _save(tokens);
-    return tokens;
+    final renewed = tokens == null ? null : _Tokens.of(tokens);
+    await _save(renewed);
+    return renewed;
   }
 
-  static Future<http.Response> _post(String path, Map<String, String> body) =>
-      GameApi.client
-          .post(_oauth.resolve(path), body: {...body, 'client_id': _clientId})
-          .timeout(GameApi.timeout);
-
-  /// Throws a [SiteSignInException] when it doesn't work out.
+  /// Throws a [BrowserSignInException] when it doesn't work out.
   static Future<void> signIn({
     required Uri redirectUrl,
     required BrowserSignIn openBrowser,
   }) async {
-    final verifier = _randomString();
-    final state = _randomString();
-    final result = await openBrowser(
-      _oauth
-          .resolve('authorize/')
-          .replace(
-            queryParameters: {
-              'response_type': 'code',
-              'client_id': _clientId,
-              'redirect_uri': redirectUrl.toString(),
-              'scope': _scope,
-              'state': state,
-              'code_challenge': _base64(
-                sha256.convert(ascii.encode(verifier)).bytes,
-              ),
-              'code_challenge_method': 'S256',
-            },
-          ),
-      redirectUrl,
+    final tokens = await _flow.signIn(
+      authorizeUrl: _oauth.resolve('authorize/'),
+      scope: 'play feed',
+      redirectUrl: redirectUrl,
+      openBrowser: openBrowser,
     );
-    final answer = result.queryParameters;
-    if (answer['state'] != state) {
-      throw const SiteSignInException('Unexpected answer from the site');
-    }
-    final code = answer['code'];
-    if (code == null) {
-      throw SiteSignInException(
-        answer['error'] == 'access_denied'
-            ? 'You declined access'
-            : 'The site refused (${answer['error']})',
-      );
-    }
-    final _Tokens tokens;
-    try {
-      tokens = _Tokens.parse(
-        GameApi.read(
-          await _post('token/', {
-            'grant_type': 'authorization_code',
-            'code': code,
-            'redirect_uri': redirectUrl.toString(),
-            'code_verifier': verifier,
-          }),
-        ),
-      );
-    } catch (e, s) {
-      Logs().w('Unable to finish signing in to the site', e, s);
-      throw const SiteSignInException("Couldn't finish signing in");
-    }
     await signOut();
-    await _save(tokens);
+    await _save(_Tokens.of(tokens));
     _changes++;
   }
 
@@ -192,21 +134,8 @@ abstract class SiteAccount {
     if (tokens == null) return;
     await _save(null);
     _changes++;
-    try {
-      await _post('revoke_token/', {'token': tokens.refresh});
-    } catch (e, s) {
-      // It's gone from this device either way.
-      Logs().w('Unable to tell the site about signing out', e, s);
-    }
+    await _flow.revoke(tokens.refresh);
   }
-
-  static String _randomString() {
-    final random = Random.secure();
-    return _base64(List.generate(32, (_) => random.nextInt(256)));
-  }
-
-  static String _base64(List<int> bytes) =>
-      base64UrlEncode(bytes).replaceAll('=', '');
 
   static const _key = 'top.ws42.scomm.games.account';
 
@@ -239,10 +168,10 @@ class _Tokens {
 
   const _Tokens(this.access, this.refresh);
 
-  factory _Tokens.parse(GameJson json, [String? oldRefresh]) => _Tokens(
-    json['access_token'] as String,
-    json['refresh_token'] as String? ?? oldRefresh!,
-  );
+  _Tokens.of(SignInTokens tokens) : this(tokens.access, tokens.refresh);
+
+  factory _Tokens.parse(GameJson json) =>
+      _Tokens(json['access_token'] as String, json['refresh_token'] as String);
 
   GameJson toJson() => {'access_token': access, 'refresh_token': refresh};
 }

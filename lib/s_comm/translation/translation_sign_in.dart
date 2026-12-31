@@ -3,12 +3,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/browser_sign_in.dart';
 import 'package:fluffychat/s_comm/translation/translation_server_account.dart';
 import 'package:fluffychat/s_comm/translation/translators.dart';
 import 'package:fluffychat/utils/sign_in_flows/calc_redirect_url.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Asks the user to sign in to [server] in the browser. Returns whether they
@@ -35,20 +35,13 @@ Future<bool> showTranslationSignIn(
       server,
       info,
       redirectUrl: redirectUrl,
-      openBrowser: (url, _) async => Uri.parse(
-        await FlutterWebAuth2.authenticate(
-          url: url.toString(),
-          callbackUrlScheme: urlScheme,
-          // The user's own browser, where they may already be signed in.
-          options: const FlutterWebAuth2Options(useWebview: false),
-        ),
-      ),
+      openBrowser: ownBrowser(urlScheme),
     );
     return true;
   } on PlatformException catch (e) {
     if (e.code == 'CANCELED') return false;
     reason = e.message ?? e.code;
-  } on TranslationSignInException catch (e) {
+  } on BrowserSignInException catch (e) {
     reason = e.message;
   }
   if (context.mounted) {

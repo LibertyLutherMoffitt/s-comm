@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/browser_sign_in.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/translation/android_os_translation_engine.dart';
 import 'package:fluffychat/s_comm/translation/libre_translate_engine.dart';
@@ -309,7 +310,7 @@ void main() {
           openBrowser: (_, _) async =>
               redirect.replace(queryParameters: answer),
         ),
-        throwsA(isA<TranslationSignInException>()),
+        throwsA(isA<BrowserSignInException>()),
       );
     }
     await expectLater(
@@ -325,10 +326,10 @@ void main() {
         ),
       ),
       throwsA(
-        isA<TranslationSignInException>().having(
+        isA<BrowserSignInException>().having(
           (e) => e.message,
           'message',
-          'access was not approved',
+          'You declined access',
         ),
       ),
     );

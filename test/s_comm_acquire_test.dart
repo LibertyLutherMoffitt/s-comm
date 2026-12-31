@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/s_comm/browser_sign_in.dart';
 import 'package:fluffychat/s_comm/game_cards/acquire_game.dart';
 import 'package:fluffychat/s_comm/game_cards/acquire_sheet.dart';
 import 'package:fluffychat/s_comm/game_cards/game_api.dart';
@@ -152,12 +153,12 @@ void main() {
       answer = (_) => fail('nothing should be sent');
       await expectLater(
         signIn(state: 'forged'),
-        throwsA(isA<SiteSignInException>()),
+        throwsA(isA<BrowserSignInException>()),
       );
       await expectLater(
         signIn(error: 'access_denied'),
         throwsA(
-          isA<SiteSignInException>().having(
+          isA<BrowserSignInException>().having(
             (e) => e.message,
             'message',
             'You declined access',
