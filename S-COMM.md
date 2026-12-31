@@ -327,6 +327,11 @@ Translate is in the right-click menu since the third bug batch.
   (Element Call counts to 255; s-comm wraps at 254).
 - **Calls don't end by themselves** (2026-12-31): a two-person call stays open when
   the other one drops out, so they can rejoin. Only a declined ring ends it.
+- **Switching between full screen and the small window** (fixed 2026-12-31,
+  `lib/s_comm/call_window.dart`): the two built different widget trees, so the
+  call page was unmounted, which left the call and joined it again (drops on Dec 30,
+  from #34). One tree now, with a regression test. A call's leaving is also awaited
+  by the next join, so an old connection or leave can't land after it.
 - **Screen sharing on Windows:** flutter_webrtc shares nothing there without a chosen
   screen or window, so s-comm shows LiveKit's picker, then asks about sound: a
   window's app only, or every sound but s-comm's for a screen.

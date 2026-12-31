@@ -53,6 +53,9 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   Set<String> _lastSharedParticipants = {};
 
+  /// s-comm: the last call's leaving, which joining waits for.
+  static Future<void> _lastTeardown = Future.value();
+
   /// s-comm: the SFUs of those from other homeservers, which we listen on.
   SCommRemoteSfus? remoteSfus;
 
@@ -518,6 +521,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       _closed = false;
       notifyListeners();
       await _setUp;
+      // s-comm: after the last call has left, see dispose.
+      await _lastTeardown.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {},
+      );
       if (_hungUp) return;
       final playWaitingSound =
           room.getOtherMatrixRtcMembers().isEmpty && room.isDirectChat;
@@ -775,7 +783,6 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   @override
   void dispose() {
     _disposed = true;
-    remoteSfus?.close(); // s-comm
     _onDecline?.cancel();
     _onCallEncryptionKeysSub?.cancel();
     _onCallMembersChanged?.cancel();
@@ -788,18 +795,24 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       FlutterCallkitIncoming.endCall(callKitId);
     }
     final liveKitRoom = value.room;
-    if (liveKitRoom != null) {
-      liveKitRoom.removeListener(notifyListeners);
-      if (liveKitRoom.connectionState != lk.ConnectionState.disconnected) {
-        liveKitRoom.disconnect();
-      }
-      liveKitRoom.dispose();
-    }
-    if (!_closed) {
-      _leaveCall().catchError((e, s) {
-        Logs().w('Unable to leave the call', e, s);
-      });
-    }
+    liveKitRoom?.removeListener(notifyListeners);
+    // s-comm: the next call waits for this, or our old connection and leave
+    // can come after its join and take it off the call.
+    final remoteSfus = this.remoteSfus;
+    _lastTeardown =
+        () async {
+          await remoteSfus?.close();
+          if (liveKitRoom != null) {
+            if (liveKitRoom.connectionState !=
+                lk.ConnectionState.disconnected) {
+              await liveKitRoom.disconnect();
+            }
+            await liveKitRoom.dispose();
+          }
+          if (!_closed) await _leaveCall();
+        }().catchError((Object e, StackTrace s) {
+          Logs().w('Unable to leave the call', e, s);
+        });
     _audioPlayer.dispose();
     WakelockPlus.disable();
     super.dispose();
