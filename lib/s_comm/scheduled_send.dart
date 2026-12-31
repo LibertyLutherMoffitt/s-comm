@@ -334,8 +334,10 @@ abstract class SCommScheduledSend {
     if (_all.isEmpty) return;
     final tried = <String>{};
     while (true) {
-      // On the web, another tab may have sent or deleted some.
-      await AppSettings.store.reload();
+      // Another tab may have sent or deleted some. Only in browsers: elsewhere
+      // nothing else changes them, and reloading takes long enough to undo a
+      // setting that is saved in the meantime.
+      if (kIsWeb) await AppSettings.store.reload();
       final now = DateTime.now();
       final message = _all.firstWhereOrNull(
         (m) =>

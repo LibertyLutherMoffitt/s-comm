@@ -38,9 +38,43 @@ abstract class SCommLinkPreviews {
   );
 
   static final Map<String, Future<Map<String, Object?>?>> _cache = {};
+  static const _cacheSize = 50;
+
+  // What sign-in, reset and confirmation links carry in their address.
+  static final _secretParameter = RegExp(
+    r'token|secret|passw|signature|^(?:sig|code|otp|ticket|auth|key|nonce)$|'
+    r'api_?key|auth_?key|magic|confirmation|verification',
+    caseSensitive: false,
+  );
+  static final _secretPath = RegExp(
+    r'/(?:(?:password|passwort)[-_]?reset|reset[-_]?password|magic[-_]?(?:link|'
+    r'login)|verify(?:[-_]?e?mail)?|confirm(?:[-_]?e?mail)?|activate|'
+    r'one[-_]?time[^/]*|unsubscribe)/.',
+    caseSensitive: false,
+  );
+  static const _secretHosts = {
+    'onetimesecret.com',
+    'eu.onetimesecret.com',
+    'us.onetimesecret.com',
+    'privnote.com',
+    'pwpush.com',
+  };
+
+  /// Whether [link] looks like it works only once, or lets whoever has it in.
+  /// Opening it for a preview could use it up before the person it's for gets
+  /// it, and the preview could show what's behind it.
+  static bool _isSecret(Uri link) =>
+      link.userInfo.isNotEmpty ||
+      _secretHosts.contains(link.host.replaceFirst('www.', '')) ||
+      _secretPath.hasMatch(link.path) ||
+      _parameters(link).any(_secretParameter.hasMatch);
+
+  static Iterable<String> _parameters(Uri link) =>
+      link.query.split('&').map((parameter) => parameter.split('=').first);
 
   /// The links in [text] worth a preview: at most three, without the
-  /// punctuation that ends a sentence, and not inside `code`.
+  /// punctuation that ends a sentence, not inside `code`, and none that
+  /// [_isSecret].
   static List<String> linksIn(String text) {
     // They're part of a live message's code.
     if (text.trimLeft().startsWith(LiveMessages.start)) return const [];
@@ -60,7 +94,7 @@ abstract class SCommLinkPreviews {
       if (link.toLowerCase().startsWith('www.')) link = 'https://$link';
       final uri = Uri.tryParse(link);
       if (uri == null || uri.host.isEmpty) continue;
-      if (uri.host == 'matrix.to') continue;
+      if (uri.host == 'matrix.to' || _isSecret(uri)) continue;
       if (!links.contains(link)) links.add(link);
       if (links.length == 3) break;
     }
@@ -140,6 +174,10 @@ abstract class SCommLinkPreviews {
 
   static Future<Map<String, Object?>?> _preview(Room room, String link) {
     final key = '${room.encrypted}|$link';
+    // The oldest first.
+    if (!_cache.containsKey(key) && _cache.length >= _cacheSize) {
+      _cache.remove(_cache.keys.first);
+    }
     return _cache[key] ??= _make(room, link)
         .catchError((Object e) {
           Logs().w('s-comm: no link preview for $link', e);
