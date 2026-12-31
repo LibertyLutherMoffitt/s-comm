@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_search/chat_search_view.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/search/search_field.dart';
 import 'package:fluffychat/s_comm/search/search_filter.dart';
 import 'package:fluffychat/s_comm/search/search_query.dart';
@@ -92,7 +93,7 @@ class ChatSearchController extends State<ChatSearchPage>
   bool get showsRooms => _scope.rooms.any((r) => r != room);
 
   String nameOf(Room room) =>
-      room.getLocalizedDisplayname(MatrixLocals(L10n.of(context)));
+      room.sCommDisplayname(MatrixLocals(L10n.of(context)));
 
   /// The rooms that the search, as typed so far, is about.
   List<Room> typedRooms() => SearchScope.of(

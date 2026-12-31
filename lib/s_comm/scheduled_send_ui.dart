@@ -5,6 +5,7 @@
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
@@ -17,7 +18,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 /// The next time the clock shows [hour]:00, today or tomorrow.
-@visibleForTesting
 DateTime nextTimeAt(int hour, DateTime now) {
   final today = DateTime(now.year, now.month, now.day, hour);
   return today.isAfter(now)
@@ -62,7 +62,7 @@ Future<bool> scheduleMessage(
     ).showSnackBar(SnackBar(content: Text(problem)));
     return false;
   }
-  final roomName = room.getLocalizedDisplayname(MatrixLocals(L10n.of(context)));
+  final roomName = room.sCommDisplayname(MatrixLocals(L10n.of(context)));
   final time = await _pickSendTime(context);
   if (time == null) return false;
   await SCommScheduledSend.save(

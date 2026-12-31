@@ -7,6 +7,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/s_comm/live_messages/live_message.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
@@ -75,8 +76,8 @@ Future<void> showLocalNotification(
       ? event.senderFromMemoryOrFallback
       : await event.fetchSenderUser() ?? event.senderFromMemoryOrFallback;
   final hooked = applyNotificationHooks(event, (
-    title: event.room.getLocalizedDisplayname(MatrixLocals(l10n)),
-    sender: senderUser.calcDisplayname(),
+    title: event.room.sCommDisplayname(MatrixLocals(l10n)),
+    sender: senderUser.sCommName,
     body:
         // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
         LiveMessages.previewOf(event) ??

@@ -6,6 +6,7 @@
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/fluffy_share.dart';
@@ -91,11 +92,11 @@ class UserDialog extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: .start,
                       children: [
-                        Text(
-                          displayname,
-                          maxLines: 1,
-                          overflow: .ellipsis,
-                          style: TextStyle(fontSize: 16),
+                        // s-comm: with your nickname for them.
+                        SCommProfileName(
+                          client: client,
+                          userId: profile.userId,
+                          ownName: displayname,
                         ),
                         const SizedBox(height: 8),
                         HoverBuilder(

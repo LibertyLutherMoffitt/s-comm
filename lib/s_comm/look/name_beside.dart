@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/utils/string_color.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -35,8 +36,8 @@ class SCommNameBeside extends StatelessWidget {
       child: FutureBuilder<User?>(
         future: event.fetchSenderUser(),
         builder: (context, snapshot) {
-          final name = (snapshot.data ?? event.senderFromMemoryOrFallback)
-              .calcDisplayname();
+          final name =
+              (snapshot.data ?? event.senderFromMemoryOrFallback).sCommName;
           final color = SCommLook.whiteText(theme.brightness)
               ? theme.colorScheme.onSurface
               : theme.brightness == Brightness.light

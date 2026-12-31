@@ -119,6 +119,9 @@ from emojibase-data (see the script for how to run it again; newer emojis wait f
 and `sCommPickerConfig` gives the picker it, no tab of recent emojis (s-comm's own
 row is the one that counts) and more columns in a wide window.
 
+Also done, not tested on a phone yet: timed mutes ([6o](#6o-timed-mutes)) and
+nicknames ([6p](#6p-nicknames)).
+
 Still open: auto-translating whole rooms, Muninn.
 
 **Settings:** everything s-comm adds is in Settings > s-comm
@@ -656,6 +659,36 @@ end
   together; Klipy's Partner Panel gives production access.
 - Not done: Klipy's share-count endpoint (it ranks GIFs by use), stickers and clips
   from Klipy, and a content rating filter.
+
+### 6o. Timed mutes
+
+- "Mute chat" asks for how long: for good, 1 or 8 hours, until 8:00, or any time
+  (`lib/s_comm/timed_mute.dart`). Mentions still notify, as with any mute here. The menu
+  says when a mute ends.
+- **Decision:** it's Matrix's own push rule, so it counts in every app on the account. The
+  other way, s-comm keeping quiet by itself, would end on time without help, but Element
+  would go on notifying, and Android gives less priority to an app that is woken and shows
+  nothing.
+- The server can't end a push rule, so the time is in the room's account data
+  (`top.ws42.scomm.muted_until`), and whichever s-comm gets there first takes the rule
+  away. It uses the timer and Android alarm of scheduled messages. A mute set on a desktop
+  that is then closed lasts until some s-comm that has synced since is there to end it.
+- "Mute" in a notification mutes for good, as before.
+- Unmuted in another app and muted there again before the time is up: s-comm still ends it.
+
+### 6p. Nicknames
+
+- Your own name for someone, which only you see (`lib/s_comm/nicknames.dart`): "Nickname"
+  in a member's menu, or the pencil in their profile, which also shows their own name.
+- They're in account data (`top.ws42.scomm.nicknames`), so they follow the account, and
+  the homeserver's admins could read them. The dialog says so.
+- **Never sent:** only what is drawn on the device uses `sCommName` and
+  `sCommDisplayname`. Mentions, forwarded messages and live messages keep the SDK's
+  `calcDisplayname`. A place that was missed therefore shows the real name, and doesn't
+  leak the nickname. Use the s-comm ones for anything new that is only shown.
+- Search, `@` and Ctrl+K find people by either name.
+- Their own name stays in texts the Matrix SDK writes ("Robert joined the chat"), and when
+  checking someone's keys, where it matters who they really are.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 

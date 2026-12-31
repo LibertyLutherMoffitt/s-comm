@@ -14,6 +14,7 @@ import 'package:fluffychat/s_comm/formatting/maths.dart';
 import 'package:fluffychat/s_comm/formatting/timestamps.dart';
 import 'package:fluffychat/s_comm/line_breaks.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/code_highlight_theme.dart';
 import 'package:fluffychat/utils/event_checkbox_extension.dart';
@@ -244,7 +245,7 @@ class HtmlMessage extends StatelessWidget {
             return SCommWidgetSpan(
               child: MatrixPill(
                 key: Key('user_pill_$matrixId'),
-                name: user.calcDisplayname(),
+                name: user.sCommName,
                 avatar: user.avatarUrl,
                 uri: href,
                 outerContext: context,

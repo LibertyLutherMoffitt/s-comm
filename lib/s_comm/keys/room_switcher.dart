@@ -6,6 +6,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/keys/history.dart';
 import 'package:fluffychat/s_comm/keys/room_list.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:flutter/services.dart';
@@ -98,7 +99,7 @@ class _RoomSwitcherState extends State<_RoomSwitcher> {
     final query = _query.text.toLowerCase().trim();
     final rooms = widget.client.rooms
         .where((r) => r.membership == Membership.join && _matchesFilter(r))
-        .map((r) => (r, r.getLocalizedDisplayname(MatrixLocals(l10n))))
+        .map((r) => (r, r.sCommDisplayname(MatrixLocals(l10n))))
         .where(
           (entry) =>
               query.isEmpty ||

@@ -12,6 +12,7 @@ import 'package:fluffychat/s_comm/compact_suggestions.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/message_effects.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
 import 'package:fluffychat/utils/markdown_context_builder.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -177,12 +178,14 @@ class InputBar extends StatelessWidget {
                     slugify(
                       user.displayName!.toLowerCase(),
                     ).contains(userSearch))) ||
-            user.id.localpart.toLowerCase().contains(userSearch)) {
+            user.id.localpart.toLowerCase().contains(userSearch) ||
+            // s-comm: what's inserted is still their own name.
+            user.sCommName.toLowerCase().contains(userSearch)) {
           ret.add({
             'type': 'user',
             'mxid': user.id,
             'mention': user.mention,
-            'displayname': user.displayName,
+            'displayname': user.sCommName,
             'avatar_url': user.avatarUrl?.toString(),
           });
         }

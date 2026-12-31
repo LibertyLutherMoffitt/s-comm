@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/search/search_query.dart';
 import 'package:fluffychat/s_comm/search/search_suggestions.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -135,7 +136,7 @@ class _SearchFieldState extends State<SearchField> {
   });
 
   String _nameOf(Room room) =>
-      room.getLocalizedDisplayname(MatrixLocals(L10n.of(context)));
+      room.sCommDisplayname(MatrixLocals(L10n.of(context)));
 
   List<SearchSuggestion> get _suggestions =>
       !widget.focusNode.hasFocus || _dismissed == widget.controller.text

@@ -9,13 +9,14 @@ import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/pages/chat_details/participant_list_item.dart';
 import 'package:fluffychat/pages/settings/settings.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/text_size.dart';
+import 'package:fluffychat/s_comm/timed_mute.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/verified_room_extension.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
-import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
@@ -77,7 +78,7 @@ class ChatDetailsView extends StatelessWidget {
             (room.summary.mJoinedMemberCount ?? 0);
         final canRequestMoreMembers = members.length < actualMembersCount;
         final iconColor = theme.textTheme.bodyLarge!.color;
-        final displayname = room.getLocalizedDisplayname(
+        final displayname = room.sCommDisplayname(
           MatrixLocals(L10n.of(context)),
         );
         return Scaffold(
@@ -293,23 +294,15 @@ class ChatDetailsView extends StatelessWidget {
                               ),
                               if (room.pushRuleState == PushRuleState.notify)
                                 _MainChatDetailsButton(
-                                  onPressed: () => showFutureLoadingDialog(
-                                    context: context,
-                                    future: () => room.setPushRuleState(
-                                      PushRuleState.mentionsOnly,
-                                    ),
-                                  ),
+                                  onPressed: () =>
+                                      sCommToggleMute(context, room), // s-comm
                                   label: L10n.of(context).mute,
                                   icon: Icons.notifications_on_outlined,
                                 )
                               else
                                 _MainChatDetailsButton(
-                                  onPressed: () => showFutureLoadingDialog(
-                                    context: context,
-                                    future: () => room.setPushRuleState(
-                                      PushRuleState.notify,
-                                    ),
-                                  ),
+                                  onPressed: () =>
+                                      sCommToggleMute(context, room), // s-comm
                                   label: L10n.of(context).unmuteChat,
                                   icon: Icons.notifications_off_outlined,
                                 ),

@@ -13,6 +13,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/space_list_item.dart';
 import 'package:fluffychat/s_comm/keys/room_list.dart';
 import 'package:fluffychat/s_comm/space_rooms_as_chats.dart';
+import 'package:fluffychat/s_comm/timed_mute.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/position_from_build_context.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
@@ -329,7 +330,7 @@ class _SpaceViewState extends State<SpaceView> {
                     child: Text(
                       room.pushRuleState == PushRuleState.notify
                           ? L10n.of(context).muteChat
-                          : L10n.of(context).unmuteChat,
+                          : room.sCommUnmuteLabel(context), // s-comm
                     ),
                   ),
                 ],
@@ -435,15 +436,9 @@ class _SpaceViewState extends State<SpaceView> {
         _loadHierarchy(spaceId);
         return;
       case SpaceChildAction.mute:
-        await showFutureLoadingDialog(
-          context: context,
-          future: () => room!.setPushRuleState(PushRuleState.mentionsOnly),
-        );
+        await sCommToggleMute(context, room!); // s-comm: also for a while
       case SpaceChildAction.unmute:
-        await showFutureLoadingDialog(
-          context: context,
-          future: () => room!.setPushRuleState(PushRuleState.notify),
-        );
+        await sCommToggleMute(context, room!); // s-comm
       case SpaceChildAction.markAsUnread:
         await showFutureLoadingDialog(
           context: context,

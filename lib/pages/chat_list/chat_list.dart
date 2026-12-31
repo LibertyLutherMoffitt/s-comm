@@ -19,6 +19,7 @@ import 'package:fluffychat/s_comm/keys/history.dart';
 import 'package:fluffychat/s_comm/nix_updates.dart';
 import 'package:fluffychat/s_comm/settings_sync.dart';
 import 'package:fluffychat/s_comm/space_emote_packs.dart';
+import 'package:fluffychat/s_comm/timed_mute.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -589,7 +590,7 @@ class ChatListController extends State<ChatList>
                   child: Text(
                     room.pushRuleState == PushRuleState.notify
                         ? L10n.of(context).muteChat
-                        : L10n.of(context).unmuteChat,
+                        : room.sCommUnmuteLabel(context), // s-comm
                   ),
                 ),
               ],
@@ -762,14 +763,7 @@ class ChatListController extends State<ChatList>
         );
         return;
       case ChatContextAction.mute:
-        await showFutureLoadingDialog(
-          context: context,
-          future: () => room.setPushRuleState(
-            room.pushRuleState == PushRuleState.notify
-                ? PushRuleState.mentionsOnly
-                : PushRuleState.notify,
-          ),
-        );
+        await sCommToggleMute(context, room); // s-comm: also for a while
         return;
       case ChatContextAction.block:
         final inviteEvent = await room.requestUser(room.client.userID!);

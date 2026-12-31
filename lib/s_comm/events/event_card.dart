@@ -7,6 +7,7 @@ import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/events/event_sheet.dart';
 import 'package:fluffychat/s_comm/events/known_events.dart';
 import 'package:fluffychat/s_comm/events/reminder_ui.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -151,7 +152,7 @@ class _ChatEventCardState extends State<ChatEventCard> {
                 if ([
                       for (final (given, reaction) in answers.values)
                         if (given == answer)
-                          reaction.senderFromMemoryOrFallback.calcDisplayname(),
+                          reaction.senderFromMemoryOrFallback.sCommName,
                     ]
                     case final names when names.isNotEmpty)
                   Text(
