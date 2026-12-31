@@ -299,6 +299,30 @@ Translate is in the right-click menu since the third bug batch.
 
   lk-jwt-service runs as a Synapse application service, and Synapse forwards token
   requests at `/rtc/livekit/*` to it.
+- **Calls with Element Call** (fixed 2026-12-31, `lib/s_comm/rtc_interop.dart`):
+  Element Call 0.30 (in Element 1.12.38) differs from what FluffyChat expected in
+  five ways, and s-comm now follows it:
+  - its membership names the SFU itself (`{"type":"livekit","url":"wss://…"}`), not a
+    JWT service, so s-comm joined with an empty service URL and failed. s-comm now
+    publishes on its own homeserver's SFU first, with a token from the homeserver
+    (`/_matrix/client/v1/rtc/livekit/get_token`), as Element Call does, and falls
+    back to `/sfu/get`;
+  - its LiveKit identity is a hash (`sha256(["@user", "member id"])`, unpadded
+    base64), not `@user:server:DEVICE`. Keys and tiles are looked up under every
+    identity a member can have;
+  - its key events have `media_key` and `member_id` and no `session`, which s-comm
+    failed to read, so it never had Element's keys;
+  - it only rings for a notification that refers to the caller's membership event
+    (`m.relates_to`), with `slot_id`;
+  - a voice call is `"audio"`, not `"voice"`.
+  Calls with people on another homeserver's SFU still need one LiveKit connection per
+  SFU, which s-comm doesn't do yet. Matrix 2.0 sticky memberships (Element Call's
+  `matrix_2_0` mode, off by default) aren't read either.
+- **Calls don't end by themselves** (2026-12-31): a two-person call stays open when
+  the other one drops out, so they can rejoin. Only a declined ring ends it.
+- **Screen sharing on Windows:** flutter_webrtc shares nothing there without a chosen
+  screen or window, so s-comm shows LiveKit's picker, then asks about sound: a
+  window's app only, or every sound but s-comm's for a screen.
 - **Screen sharing on Linux (Nix build):** two patches to flutter_webrtc in `nix/`.
   - `flutter_webrtc-wayland-single-portal.patch`: one portal picker under Wayland
     instead of two. It also has to settle libwebrtc's kept answer to "does PipeWire
@@ -307,7 +331,9 @@ Translate is in the right-click menu since the third bug batch.
   - `flutter_webrtc-app-audio.patch`: screen share with the sound of one app. Before
     the portal, s-comm asks which app's sound to send (the last pick comes first),
     and records only that app's playback streams through libpulse, so the call's own
-    sound isn't echoed back. `S_COMM_APP_AUDIO_DEBUG=1` prints its level each second.
+    sound isn't echoed back. An app that runs another (java, python, wine) is named
+    by what it runs, like "Minecraft". "Every sound" takes all apps but s-comm.
+    `S_COMM_APP_AUDIO_DEBUG=1` prints its level each second.
     Other builds share without sound. The portal doesn't say which app owns the
     window you picked, so the app is asked for.
 

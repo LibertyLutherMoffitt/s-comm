@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:collection/collection.dart';
+import 'package:fluffychat/s_comm/rtc_interop.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:matrix/matrix.dart';
@@ -34,9 +35,10 @@ extension GetCallTiles on lk.Room {
         continue;
       }
 
-      final participant =
-          remoteParticipants[participantId] ??
-          remoteParticipants[member.membershipId];
+      // s-comm: under any identity it can have, as Element Call's is a hash.
+      final participant = SCommRtc.identitiesOf(
+        member,
+      ).map((id) => remoteParticipants[id]).nonNulls.firstOrNull;
       final matrixId = member.senderId ?? participant?.matrixId;
       if (matrixId == null) {
         Logs().wtf('No matrix ID found for this member!');

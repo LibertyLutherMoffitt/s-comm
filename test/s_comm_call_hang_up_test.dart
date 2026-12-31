@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:fluffychat/pages/call/call_view_model.dart';
+import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,7 +121,11 @@ void main() {
     ];
     final call = CallViewModel(room: room);
     // Let the call that starts by itself fail, as there is no server for it.
+    // That lists nobody, as it never got a token: find where we would be.
     await Future<void>.delayed(const Duration(seconds: 1));
+    FakeMatrixApi.calledEndpoints.clear();
+    // Which the fake server doesn't know yet.
+    await room.setMatrixRtcMembershipState(const []).catchError((_) => '');
     final path = FakeMatrixApi.calledEndpoints.keys.singleWhere(
       (path) => path.contains(MatrixRtcCallMember.eventType),
     );

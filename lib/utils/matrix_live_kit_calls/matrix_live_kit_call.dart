@@ -12,6 +12,7 @@ import 'package:async/async.dart';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
+import 'package:fluffychat/s_comm/rtc_interop.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
 import 'package:matrix/matrix.dart' hide Result;
@@ -74,9 +75,17 @@ extension MatrixRtcClientExtension on Client {
         ];
   }
 
-  Stream<CallKeysEvent> get onCallEncryptionKeys => onToDeviceEvent.stream
-      .where((event) => event.type == CallKeysEventContent.eventType)
-      .map(CallKeysEvent.fromToDeviceEvent);
+  // s-comm: read leniently, as Element Call's keys have no `session`, and
+  // also as Matrix 2.0 members send them.
+  Stream<SCommCallKey> get onCallEncryptionKeys => onToDeviceEvent.stream
+      .where(
+        (event) =>
+            event.type == CallKeysEventContent.eventType ||
+            event.type == SCommRtc.stableKeyEventType,
+      )
+      .map(SCommCallKey.fromToDevice)
+      .where((key) => key != null)
+      .cast<SCommCallKey>();
 }
 
 extension MatrixRtcRoomExtension on Room {
@@ -160,9 +169,13 @@ extension MatrixRtcRoomExtension on Room {
     }
   }
 
-  Future<void> setMatrixRtcMembershipState(
+  /// s-comm: returns the membership's event ID, which a ring refers to.
+  /// s-comm: [joinedAt] keeps the time we joined when sending it again, as
+  /// Element Call takes a new one for a new join.
+  Future<String> setMatrixRtcMembershipState(
     List<MatrixRtcFocusPreferred> fociPreferred, {
     MatrixRtcCallIntent intent = MatrixRtcCallIntent.video,
+    DateTime? joinedAt,
   }) => client.setRoomStateWithKey(
     id,
     MatrixRtcCallMember.eventType,
@@ -171,8 +184,13 @@ extension MatrixRtcRoomExtension on Room {
       application: 'm.call',
       callId: '',
       deviceId: client.deviceID,
-      expires: Duration(hours: 4),
-      createdAt: DateTime.now(),
+      // Valid until 4 hours from now, counted from when we joined.
+      expires:
+          Duration(hours: 4) +
+          (joinedAt == null
+              ? Duration.zero
+              : DateTime.now().difference(joinedAt)),
+      createdAt: joinedAt ?? DateTime.now(),
       fociPreferred: fociPreferred,
       focusActive: MatrixRtcFocusActive(
         focusSelection: 'oldest_membership',
@@ -276,7 +294,11 @@ extension MatrixRtcRoomExtension on Room {
           callId: '',
           scope: 'm.room',
         ),
-      ).toJson(),
+      ).toJson()..addAll({
+        // s-comm: what Element Call reads first.
+        'member_id': memberId,
+        'media_key': {'index': index, 'key': base64Encode(key)},
+      }),
     );
   }
 
@@ -296,78 +318,101 @@ extension MatrixRtcRoomExtension on Room {
     // s-comm: not if it's only our own leftover, or nobody would be rung.
     final hasActiveMatrixRtcCall = getOtherMatrixRtcMembers().isNotEmpty;
 
-    urls ??= getActiveMatrixRtcMembers()
-        .map(
-          (state) =>
-              state.fociPreferred.map((focus) => focus.livekitServiceUrl),
-        )
-        .fold<List<String>>([], (urls, foci) => [...urls, ...foci]);
+    // s-comm: our own homeserver's SFU first, as Element Call publishes on
+    // its own. The others' only use a JWT service URL: Element Call's
+    // memberships name the SFU itself, which this looked for in vain.
+    final options = urls != null
+        ? urls.map(SCommRtcOption.service).toList()
+        : await sCommRtcOptions();
 
-    if (urls.isEmpty) {
-      urls.addAll(await client.getLiveKitServiceUrls());
-    }
-
-    Logs().v('Available SFUs', urls);
-    if (urls.isEmpty) {
+    Logs().v('Available SFUs', options);
+    if (options.isEmpty) {
       throw Exception('This server does not support livekit calls!');
     }
 
-    Logs().d(
-      '[Join MatrixRtc Call] (2/5) Set "${MatrixRtcCallMember.eventType}" State event...',
-    );
-    final foci = urls
-        .map(
-          (url) => MatrixRtcFocusPreferred(
-            type: 'livekit',
-            livekitServiceUrl: url,
-            livekitAlias: id,
-          ),
-        )
-        .toList();
-    await setMatrixRtcMembershipState(foci, intent: intent);
+    Logs().v('[Join MatrixRtc Call] (2/5) Request OpenId Token...');
+    final memberId = '${client.userID}:${client.deviceID}';
+    OpenIdCredentials? openIdCredentials;
+    ({SCommRtcOption option, String url, String jwt})? found;
 
-    // s-comm: tells what kind of call it is, and can be declined.
-    if (!hasActiveMatrixRtcCall) {
-      onRing?.call(await SCommCallRing.start(this, intent));
-    }
-
-    Logs().v('[Join MatrixRtc Call] (3/5) Request OpenId Token...');
-    final openIdCredentials = await client.requestOpenIdToken(
-      client.userID!,
-      {},
-    );
-
-    for (final url in urls) {
+    for (final option in options) {
       try {
         Logs().d(
-          '[Join MatrixRtc Call] (4/5) Try authenticate to LiveKit instance $url...',
+          '[Join MatrixRtc Call] (3/5) Try authenticate to LiveKit instance $option...',
         );
-        final response = await client.httpClient.post(
-          Uri.parse('${url.replaceAll(RegExp(r'/+$'), '')}/sfu/get'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'room': id,
-            'openid_token': openIdCredentials.toJson(),
-            'device_id': client.deviceID,
-          }),
-        );
-        if (response.statusCode != 200) {
-          throw Exception(response.reasonPhrase ?? response.body);
+        final String url, jwt;
+        if (option.url case final String sfu) {
+          url = sfu;
+          jwt = await client.sCommLiveKitToken(
+            url: sfu,
+            roomId: id,
+            memberId: memberId,
+            serverName: option.serverName,
+          );
+        } else {
+          openIdCredentials ??= await client.requestOpenIdToken(
+            client.userID!,
+            {},
+          );
+          final response = await client.httpClient.post(
+            Uri.parse(
+              '${option.serviceUrl!.replaceAll(RegExp(r'/+$'), '')}/sfu/get',
+            ),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'room': id,
+              'openid_token': openIdCredentials.toJson(),
+              'device_id': client.deviceID,
+            }),
+          );
+          if (response.statusCode != 200) {
+            throw Exception(response.reasonPhrase ?? response.body);
+          }
+          final json =
+              jsonDecode(utf8.decode(response.bodyBytes))
+                  as Map<String, Object?>;
+          url = json['url'] as String;
+          jwt = json['jwt'] as String;
         }
-        final json =
-            jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, Object?>;
-        Logs().d('Use SFU', url);
-        return MatrixRtcCredentials.fromJson(json, foci);
+        Logs().d('Use SFU', option);
+        found = (option: option, url: url, jwt: jwt);
+        break;
       } catch (e) {
         Logs().v(
-          '[Join MatrixRtc Call] (4/4) Unable to authenticate to $url',
+          '[Join MatrixRtc Call] (3/5) Unable to authenticate to $option',
           e,
         );
       }
     }
-    throw Exception(
-      'Unable to authenticate to any of the visible LiveKit instances!\nSFU list: $urls\nActive Call: $hasActiveMatrixRtcCall',
+    if (found == null) {
+      throw Exception(
+        'Unable to authenticate to any of the visible LiveKit instances!\nSFU list: $options\nActive Call: $hasActiveMatrixRtcCall',
+      );
+    }
+    final foci = sCommFociFor(found.option, options);
+
+    Logs().d(
+      '[Join MatrixRtc Call] (4/5) Set "${MatrixRtcCallMember.eventType}" State event...',
     );
+    final membershipEventId = await setMatrixRtcMembershipState(
+      foci,
+      intent: intent,
+    );
+
+    // s-comm: tells what kind of call it is, and can be declined.
+    if (!hasActiveMatrixRtcCall) {
+      onRing?.call(
+        await SCommCallRing.start(
+          this,
+          intent,
+          membershipEventId: membershipEventId,
+        ).catchError((Object e) {
+          Logs().w('Unable to ring', e);
+          return null;
+        }),
+      );
+    }
+    return MatrixRtcCredentials(url: found.url, jwt: found.jwt, foci: foci);
   }
 
   /// s-comm: where the ID of the scheduled leave is kept.
@@ -455,6 +500,9 @@ class MatrixRtcCredentials {
 
   /// s-comm: what our membership says, to send it again.
   final List<MatrixRtcFocusPreferred> foci;
+
+  /// s-comm: our identity on the SFU, which our key is set for.
+  String? get identity => SCommRtc.identityInToken(jwt);
 
   const MatrixRtcCredentials({
     required this.url,

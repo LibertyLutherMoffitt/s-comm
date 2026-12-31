@@ -4,16 +4,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/call_error.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
+import 'package:fluffychat/s_comm/rtc_interop.dart';
 import 'package:fluffychat/s_comm/screen_share_quality.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
-import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
 import 'package:fluffychat/utils/notifications/call_kit_params.dart';
@@ -52,6 +51,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   String? callKitId;
 
   Set<String> _lastSharedParticipants = {};
+
+  /// s-comm: who we are on the SFU, which our key is set for: the identity
+  /// in the token, and the one older clients assume.
+  Set<String> _ownIdentities = {};
   DateTime? _keyCreatedAt;
   Uint8List? _lastKey;
 
@@ -105,23 +108,9 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   /// hung up or [declined] it.
   void Function({required bool declined})? onOver;
   StreamSubscription? _onDecline;
-  Timer? _leftAlone;
+  // s-comm: a call never ends by itself once the other one has joined. They
+  // may only have crashed or lost the connection, and rejoin.
   bool _hadCompany = false, _declined = false;
-
-  bool get _isAlone =>
-      value.room?.remoteParticipants.isEmpty != false &&
-      room.getOtherMatrixRtcMembers().isEmpty;
-
-  /// s-comm: ends a direct call once the other one has left. They may only have
-  /// lost the connection or reloaded, so wait whether they come back.
-  void _endIfLeftAlone() {
-    _leftAlone?.cancel();
-    if (!room.isDirectChat || !_hadCompany || !_isAlone) return;
-    _leftAlone = Timer(const Duration(seconds: 5), () {
-      if (!_isAlone || _closed || _disposed || callError != null) return;
-      onOver?.call(declined: false);
-    });
-  }
 
   String? _ringId;
 
@@ -154,8 +143,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     notifyListeners();
   }
 
-  Future<void> _onCallEncryptionKeys(CallKeysEvent event) async {
-    final callKeys = event.callKeysContent;
+  Future<void> _onCallEncryptionKeys(SCommCallKey callKeys) async {
     final keyProvider = _keyProvider;
     if (keyProvider == null) {
       ErrorReporter(
@@ -166,16 +154,22 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     }
     final knownCallId = room.ownMatrixRtcMembership?.callId;
     if (callKeys.roomId != room.id ||
-        (knownCallId != null && callKeys.session.callId != knownCallId)) {
+        (knownCallId != null &&
+            callKeys.callId != null &&
+            callKeys.callId != knownCallId)) {
       Logs().d('Received call key for wrong group call.');
       return;
     }
 
-    await keyProvider.setRawKey(
-      base64Decode(callKeys.keys.key),
-      participantId: '${event.sender}:${callKeys.member.claimedDeviceId}',
-      keyIndex: callKeys.keys.index,
-    );
+    // s-comm: for each identity the sender can have on the SFU, as Element
+    // Call's is a hash of its member ID.
+    for (final participantId in callKeys.identities(room)) {
+      await keyProvider.setRawKey(
+        callKeys.key,
+        participantId: participantId,
+        keyIndex: callKeys.index,
+      );
+    }
   }
 
   Future<void> _createKeyAndShare() async {
@@ -184,11 +178,12 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
     final ownMemberId = '${room.client.userID}:${room.client.deviceID}';
 
+    // s-comm: also those that don't say their member ID.
     final currentParticipants =
         room
             .getActiveMatrixRtcMembers()
-            .map((member) => member.membershipId)
-            .whereType<String>()
+            .map(SCommRtc.memberIdOf)
+            .where((id) => id.startsWith('@'))
             .toSet()
           ..remove(ownMemberId);
 
@@ -218,18 +213,23 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       key.setAll(0, Iterable.generate(key.length, (i) => rng.nextInt(256)));
       if (_lastKey != null) index = (index + 1) % 256;
 
-      await liveKitRoom.roomOptions.encryption!.keyProvider.setRawKey(
-        key,
-        keyIndex: index,
-        participantId: ownMemberId,
-      );
+      // s-comm: also for the identity the homeserver gave us on the SFU.
+      for (final participantId in _ownIdentities) {
+        await liveKitRoom.roomOptions.encryption!.keyProvider.setRawKey(
+          key,
+          keyIndex: index,
+          participantId: participantId,
+        );
+      }
       _keyCreatedAt = DateTime.now();
       _lastKey = key;
       if (_lastKey != null) {
-        await liveKitRoom.e2eeManager?.setKeyIndex(
-          index,
-          participantIdentity: ownMemberId,
-        );
+        for (final participantId in _ownIdentities) {
+          await liveKitRoom.e2eeManager?.setKeyIndex(
+            index,
+            participantIdentity: participantId,
+          );
+        }
       }
     } else {
       key = _lastKey!;
@@ -377,7 +377,6 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
     liveKitRoom.events.on<lk.ParticipantDisconnectedEvent>((event) {
       _playLeaveSound();
-      _endIfLeftAlone();
     });
 
     liveKitRoom.events.on<lk.TrackE2EEStateEvent>((event) {
@@ -535,6 +534,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         timeline?.cancelSubscriptions();
         return await _leaveCall(joined: true);
       }
+      _ownIdentities = {
+        '${room.client.userID}:${room.client.deviceID}',
+        ?credentials.identity,
+      };
       _onCallMembersChanged?.cancel();
       _onCallMembersChanged = room.client.onSync.stream
           .where(
@@ -546,7 +549,6 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           .listen((_) {
             notifyListeners();
             _createKeyAndShare();
-            _endIfLeftAlone();
             stayListed(intent, credentials.foci);
           });
       await _createKeyAndShare();
@@ -591,6 +593,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         room.setMatrixRtcMembershipState(
           ownMembership.fociPreferred,
           intent: intent,
+          joinedAt: ownMembership.createdAt, // s-comm
         );
       });
       startTime = DateTime.now();
@@ -741,7 +744,6 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   void dispose() {
     _disposed = true;
     _onDecline?.cancel();
-    _leftAlone?.cancel();
     _onCallEncryptionKeysSub?.cancel();
     _onCallMembersChanged?.cancel();
     _resendCallMemberState?.cancel();
