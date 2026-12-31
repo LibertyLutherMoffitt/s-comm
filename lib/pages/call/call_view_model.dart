@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/call_error.dart';
+import 'package:fluffychat/s_comm/call_remote_sfus.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/s_comm/rtc_interop.dart';
 import 'package:fluffychat/s_comm/screen_share_quality.dart';
@@ -51,6 +52,9 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   String? callKitId;
 
   Set<String> _lastSharedParticipants = {};
+
+  /// s-comm: the SFUs of those from other homeservers, which we listen on.
+  SCommRemoteSfus? remoteSfus;
 
   /// s-comm: who we are on the SFU, which our key is set for: the identity
   /// in the token, and the one older clients assume.
@@ -161,6 +165,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       return;
     }
 
+    // s-comm: libwebrtc keeps keys 0 to 254, and Element Call counts to 255.
+    if (callKeys.index >= 255) {
+      Logs().w('Unable to use call key ${callKeys.index}, the next one works');
+      return;
+    }
     // s-comm: for each identity the sender can have on the SFU, as Element
     // Call's is a hash of its member ID.
     for (final participantId in callKeys.identities(room)) {
@@ -174,7 +183,10 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   Future<void> _createKeyAndShare() async {
     final liveKitRoom = value.room;
-    if (liveKitRoom == null) return;
+    // s-comm: a call in an unencrypted room isn't encrypted (see _init).
+    if (liveKitRoom == null || liveKitRoom.roomOptions.encryption == null) {
+      return;
+    }
 
     final ownMemberId = '${room.client.userID}:${room.client.deviceID}';
 
@@ -211,7 +223,8 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       final rng = Random.secure();
       key = Uint8List(16);
       key.setAll(0, Iterable.generate(key.length, (i) => rng.nextInt(256)));
-      if (_lastKey != null) index = (index + 1) % 256;
+      // s-comm: libwebrtc keeps 255 keys, so 255 is no index.
+      if (_lastKey != null) index = (index + 1) % 255;
 
       // s-comm: also for the identity the homeserver gave us on the SFU.
       for (final participantId in _ownIdentities) {
@@ -350,7 +363,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           screenShareEncoding: SCommScreenShareQuality.full.encoding,
           screenShareSimulcastLayers: SCommScreenShareQuality.fallbacks,
         ),
-        encryption: lk.E2EEOptions(keyProvider: baseKeyProvider),
+        // s-comm: as Element Call, only in an encrypted room. Element Call
+        // sends unencrypted media in any other, which this couldn't read.
+        encryption: room.encrypted
+            ? lk.E2EEOptions(keyProvider: baseKeyProvider)
+            : null,
       ),
     );
 
@@ -549,6 +566,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           .listen((_) {
             notifyListeners();
             _createKeyAndShare();
+            remoteSfus?.update(); // s-comm
             stayListed(intent, credentials.foci);
           });
       await _createKeyAndShare();
@@ -597,6 +615,19 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         );
       });
       startTime = DateTime.now();
+      // s-comm: and listen on the others' SFUs.
+      await remoteSfus?.close();
+      remoteSfus = SCommRemoteSfus(
+        room: room,
+        keyProvider: _keyProvider!,
+        onChange: notifyListeners,
+        ownTransports: {
+          credentials.url,
+          for (final focus in credentials.foci)
+            focus.url.isNotEmpty ? focus.url : focus.livekitServiceUrl,
+        },
+      );
+      unawaited(remoteSfus!.update());
       // Or they were only listed still, and leave that list soon.
       if (liveKitRoom.remoteParticipants.isNotEmpty || !playWaitingSound) {
         _hadCompany = true;
@@ -717,6 +748,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   Future<void> close(BuildContext context) async {
     _closed = true;
+    unawaited(remoteSfus?.close()); // s-comm
     _playLeaveSound();
     final liveKitRoom = value.room;
     liveKitRoom?.removeListener(notifyListeners);
@@ -743,6 +775,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   @override
   void dispose() {
     _disposed = true;
+    remoteSfus?.close(); // s-comm
     _onDecline?.cancel();
     _onCallEncryptionKeysSub?.cancel();
     _onCallMembersChanged?.cancel();

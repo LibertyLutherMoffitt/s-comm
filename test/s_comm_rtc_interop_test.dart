@@ -219,16 +219,30 @@ void main() {
         ),
       );
       final options = await room.sCommRtcOptions();
+      // The JWT service first, which every client knows us by.
       expect(options.map((o) => '$o'), [
-        _sfu,
         _service,
+        _sfu,
         'wss://other.example/sfu',
       ]);
+      expect(options.map((o) => o.own), [true, true, false]);
       expect(options.last.serverName, 'ws42.top');
       // Not one with an empty service URL, as before.
       expect(options.map((o) => '$o'), isNot(contains('')));
 
+      // Both of ours, the SFU first, whichever we used.
       final foci = room.sCommFociFor(options.first, options);
+      expect(
+        room.sCommFociFor(options[1], options).map((f) => f.toJson()),
+        foci.map((f) => f.toJson()),
+      );
+      expect(room.sCommFociFor(options.last, options).map((f) => f.toJson()), [
+        {
+          'type': 'livekit',
+          'url': 'wss://other.example/sfu',
+          'server_name': 'ws42.top',
+        },
+      ]);
       expect(foci.map((f) => f.toJson()), [
         {'type': 'livekit', 'url': _sfu},
         {

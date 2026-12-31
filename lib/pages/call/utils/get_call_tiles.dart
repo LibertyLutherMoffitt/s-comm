@@ -22,7 +22,11 @@ extension GetCallTiles on lk.Room {
   /// Calculates all call tiles to be rendered for this call in this matrix
   /// room. For users without any camera track it adds a CallTile with a
   /// null video track at least.
-  List<TileData> getCallTiles(Room room) {
+  /// s-comm: [others] are the connections to others' SFUs.
+  List<TileData> getCallTiles(
+    Room room, {
+    Iterable<lk.Room> others = const [],
+  }) {
     final tiles = <TileData>[];
 
     for (final member in room.getActiveMatrixRtcMembers()) {
@@ -36,9 +40,15 @@ extension GetCallTiles on lk.Room {
       }
 
       // s-comm: under any identity it can have, as Element Call's is a hash.
-      final participant = SCommRtc.identitiesOf(
-        member,
-      ).map((id) => remoteParticipants[id]).nonNulls.firstOrNull;
+      // On ours first, then on theirs.
+      final participant = [this, ...others]
+          .expand(
+            (r) => SCommRtc.identitiesOf(
+              member,
+            ).map((id) => r.remoteParticipants[id]),
+          )
+          .nonNulls
+          .firstOrNull;
       final matrixId = member.senderId ?? participant?.matrixId;
       if (matrixId == null) {
         Logs().wtf('No matrix ID found for this member!');

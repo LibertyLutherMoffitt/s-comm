@@ -332,7 +332,6 @@ extension MatrixRtcRoomExtension on Room {
 
     Logs().v('[Join MatrixRtc Call] (2/5) Request OpenId Token...');
     final memberId = '${client.userID}:${client.deviceID}';
-    OpenIdCredentials? openIdCredentials;
     ({SCommRtcOption option, String url, String jwt})? found;
 
     for (final option in options) {
@@ -340,40 +339,7 @@ extension MatrixRtcRoomExtension on Room {
         Logs().d(
           '[Join MatrixRtc Call] (3/5) Try authenticate to LiveKit instance $option...',
         );
-        final String url, jwt;
-        if (option.url case final String sfu) {
-          url = sfu;
-          jwt = await client.sCommLiveKitToken(
-            url: sfu,
-            roomId: id,
-            memberId: memberId,
-            serverName: option.serverName,
-          );
-        } else {
-          openIdCredentials ??= await client.requestOpenIdToken(
-            client.userID!,
-            {},
-          );
-          final response = await client.httpClient.post(
-            Uri.parse(
-              '${option.serviceUrl!.replaceAll(RegExp(r'/+$'), '')}/sfu/get',
-            ),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'room': id,
-              'openid_token': openIdCredentials.toJson(),
-              'device_id': client.deviceID,
-            }),
-          );
-          if (response.statusCode != 200) {
-            throw Exception(response.reasonPhrase ?? response.body);
-          }
-          final json =
-              jsonDecode(utf8.decode(response.bodyBytes))
-                  as Map<String, Object?>;
-          url = json['url'] as String;
-          jwt = json['jwt'] as String;
-        }
+        final (url, jwt) = await sCommToken(option, memberId: memberId);
         Logs().d('Use SFU', option);
         found = (option: option, url: url, jwt: jwt);
         break;

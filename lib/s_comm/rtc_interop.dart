@@ -219,17 +219,82 @@ class SCommRtcOption {
   /// A JWT service that hands out tokens itself (`/sfu/get`).
   final String? serviceUrl;
 
-  const SCommRtcOption.sfu(this.url, {this.serverName}) : serviceUrl = null;
-  const SCommRtcOption.service(this.serviceUrl) : url = null, serverName = null;
+  /// Whether our own homeserver offers it, rather than someone in the call.
+  final bool own;
+
+  const SCommRtcOption.sfu(this.url, {this.serverName, this.own = false})
+    : serviceUrl = null;
+  const SCommRtcOption.service(this.serviceUrl, {this.own = false})
+    : url = null,
+      serverName = null;
 
   @override
   String toString() => url ?? serviceUrl ?? '';
 }
 
 extension SCommRtcRoom on Room {
-  /// Our own homeserver's SFUs and JWT services first, as each member
-  /// publishes on its own homeserver's SFU. Then those that others in the
-  /// call use, for a homeserver without one.
+  /// The SFU's address and a token for it, for this room's call: through
+  /// the homeserver for an SFU, or from a JWT service with `/sfu/get`.
+  Future<(String, String)> sCommToken(
+    SCommRtcOption option, {
+    required String memberId,
+  }) async {
+    if (option.url case final String sfu) {
+      return (
+        sfu,
+        await client.sCommLiveKitToken(
+          url: sfu,
+          roomId: id,
+          memberId: memberId,
+          serverName: option.serverName,
+        ),
+      );
+    }
+    final openId = await client.requestOpenIdToken(client.userID!, {});
+    final response = await client.httpClient.post(
+      Uri.parse('${option.serviceUrl!.replaceAll(RegExp(r'/+$'), '')}/sfu/get'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'room': id,
+        'openid_token': openId.toJson(),
+        'device_id': client.deviceID,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(response.reasonPhrase ?? response.body);
+    }
+    final json =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, Object?>;
+    return (json['url'] as String, json['jwt'] as String);
+  }
+
+  /// Where [member] publishes: the first LiveKit transport it names, as
+  /// Element Call picks it.
+  static SCommRtcOption? publishedBy(MatrixRtcCallMember member) {
+    final focus = member.fociPreferred.firstWhereOrNull(
+      (f) => f.url.isNotEmpty || f.livekitServiceUrl.isNotEmpty,
+    );
+    if (focus == null) return null;
+    if (focus.url.isNotEmpty) {
+      return SCommRtcOption.sfu(
+        focus.url,
+        serverName: focus.serverName.isNotEmpty
+            ? focus.serverName
+            : member.senderId?.domain,
+      );
+    }
+    return SCommRtcOption.service(focus.livekitServiceUrl);
+  }
+
+  /// Our own homeserver's first, as each member publishes on its own
+  /// homeserver's SFU. Then those that others in the call use, for a
+  /// homeserver without one.
+  ///
+  /// Of our own, a JWT service (`/sfu/get`) comes before the SFU itself:
+  /// both lead to the same LiveKit room, but a token from `/sfu/get` makes
+  /// us `@user:server:DEVICE` there, which every client finds, older
+  /// FluffyChat and Element Call included. Through the homeserver we'd be a
+  /// hash that only current Element Call and s-comm know.
   Future<List<SCommRtcOption>> sCommRtcOptions() async {
     final options = <SCommRtcOption>[];
     void add(SCommRtcOption option) {
@@ -238,6 +303,7 @@ extension SCommRtcRoom on Room {
       }
     }
 
+    final sfus = <SCommRtcOption>[];
     for (final transport in await client.sCommRtcTransports()) {
       if (!const {'m.livekit', 'livekit'}.contains(transport['type'])) continue;
       final url = transport.tryGet<String>('url', TryGet.silent);
@@ -246,21 +312,23 @@ extension SCommRtcRoom on Room {
         TryGet.silent,
       );
       if (url != null && url.startsWith(RegExp('wss?://'))) {
-        add(
+        sfus.add(
           SCommRtcOption.sfu(
             url,
             serverName: transport.tryGet<String>('server_name', TryGet.silent),
+            own: true,
           ),
         );
       } else if ((service ?? url) case final String s
           when s.startsWith(RegExp('https?://'))) {
-        add(SCommRtcOption.service(s));
+        add(SCommRtcOption.service(s, own: true));
       }
     }
+    sfus.forEach(add);
     // The well-known file and the fallback setting, for older homeservers.
     if (options.isEmpty) {
       for (final url in await client.getLiveKitServiceUrls()) {
-        if (url.isNotEmpty) add(SCommRtcOption.service(url));
+        if (url.isNotEmpty) add(SCommRtcOption.service(url, own: true));
       }
     }
     for (final member in getOtherMatrixRtcMembers()) {
@@ -282,32 +350,33 @@ extension SCommRtcRoom on Room {
     return options;
   }
 
-  /// The transports our membership names: the one we publish on first, as
-  /// clients connect to a member's first one. With a JWT service behind it,
-  /// that comes second, so that older clients, which only know those, find
-  /// the call too.
+  /// The transports our membership names. On our own homeserver both its
+  /// SFU and its JWT service, which lead to the same LiveKit room: the SFU
+  /// first, which current Element Call connects to (once, as it is the one
+  /// it publishes on itself), then the service, which older clients only
+  /// know. On someone else's, the one we used.
   List<MatrixRtcFocusPreferred> sCommFociFor(
     SCommRtcOption used,
     List<SCommRtcOption> all,
-  ) => [
-    if (used.url != null)
-      MatrixRtcFocusPreferred(
-        type: 'livekit',
-        url: used.url!,
-        serverName: used.serverName ?? '',
-      )
-    else
-      MatrixRtcFocusPreferred(
-        type: 'livekit',
-        livekitServiceUrl: used.serviceUrl!,
-        livekitAlias: id,
-      ),
-    if (used.url != null)
-      if (all.firstWhereOrNull((o) => o.serviceUrl != null) case final o?)
-        MatrixRtcFocusPreferred(
-          type: 'livekit',
-          livekitServiceUrl: o.serviceUrl!,
-          livekitAlias: id,
-        ),
-  ];
+  ) {
+    MatrixRtcFocusPreferred focus(SCommRtcOption o) => o.url != null
+        ? MatrixRtcFocusPreferred(
+            type: 'livekit',
+            url: o.url!,
+            serverName: o.serverName ?? '',
+          )
+        : MatrixRtcFocusPreferred(
+            type: 'livekit',
+            livekitServiceUrl: o.serviceUrl!,
+            livekitAlias: id,
+          );
+    if (!used.own) return [focus(used)];
+    final own = all.where((o) => o.own);
+    return [
+      ?(used.url != null ? used : own.firstWhereOrNull((o) => o.url != null)),
+      ?(used.serviceUrl != null
+          ? used
+          : own.firstWhereOrNull((o) => o.serviceUrl != null)),
+    ].map(focus).toList();
+  }
 }
