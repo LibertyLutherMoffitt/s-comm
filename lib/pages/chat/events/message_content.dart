@@ -77,7 +77,8 @@ class MessageContent extends StatelessWidget {
     if (sCommResult != null) return sCommResult;
     // s-comm: something to do together, and a message that describes a card.
     final sCommCard =
-        ChatEventCard.cardFor(event, timeline) ?? SCommCardView.cardFor(event);
+        ChatEventCard.cardFor(event, timeline, original: sCommOriginal) ??
+        SCommCardView.cardFor(event);
     if (sCommCard != null) return sCommCard;
     // s-comm: pictures that were sent together.
     final sCommAlbum = SCommAlbumGrid.cardFor(

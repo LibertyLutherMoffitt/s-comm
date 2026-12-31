@@ -132,14 +132,23 @@ void main() {
     final text = TextEditingController(text: 'At !')
       ..selection = const TextSelection.collapsed(offset: 3);
     addTearDown(text.dispose);
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => SCommTimestamps.insert(context, text),
-            child: const Text('Insert'),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Column(
+              children: [
+                TextField(controller: text, focusNode: focus),
+                TextButton(
+                  onPressed: () => SCommTimestamps.insert(context, text, focus),
+                  child: const Text('Insert'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -147,6 +156,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Insert'));
     await tester.pumpAndSettle();
+    // "2 days ago" is a time too.
+    final picker = tester.widget<DatePickerDialog>(
+      find.byType(DatePickerDialog),
+    );
+    expect(picker.firstDate.isBefore(DateTime(2000)), isTrue);
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
@@ -154,6 +168,8 @@ void main() {
     await tester.tap(find.text('Keeps itself up to date'));
     await tester.pumpAndSettle();
     expect(text.text, matches(r'^At <t:\d+:R>!$'));
+    // To go on typing.
+    expect(focus.hasFocus, isTrue);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 11));
   });

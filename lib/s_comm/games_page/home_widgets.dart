@@ -52,6 +52,8 @@ abstract class SCommHomeWidgets {
       }
     });
     MyGames.instance.addListener(_send);
+    // The manifest has them on, see there.
+    _call('setEnabled', SCommSettings.homeWidgets.value);
   }
 
   /// The pages may not be there yet when s-comm was just started.

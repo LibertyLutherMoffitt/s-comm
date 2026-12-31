@@ -304,6 +304,9 @@ abstract class SCommLook {
   static TextStyle? get exactText =>
       exactFont == null ? null : TextStyle(fontFamily: exactFont);
 
+  /// For code in messages, where columns have to line up.
+  static const codeText = TextStyle(fontFamily: SCommFonts.jetBrainsMono);
+
   /// Colour emoji first where we bring them, then the text font.
   static String? get fontFamily =>
       SCommFonts.emojiLoaded ? SCommFonts.emojiFamily : textFontFamily;

@@ -29,6 +29,7 @@ import 'package:fluffychat/s_comm/keys/composer_vim.dart';
 import 'package:fluffychat/s_comm/rtc_interop.dart';
 import 'package:fluffychat/s_comm/spell/spell.dart';
 import 'package:fluffychat/s_comm/swipe_to_edit.dart';
+import 'package:fluffychat/s_comm/timeline_catch_up.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/file_selector.dart';
@@ -634,10 +635,14 @@ class ChatController extends State<ChatPageWithRoom>
       timeline?.cancelSubscriptions();
       timeline =
           widget.timeline ??
-          await room.getTimeline(
-            onUpdate: updateView,
-            onInsert: _insert,
-            eventContextId: eventContextId,
+          // s-comm: with what comes in meanwhile.
+          await sCommLoadTimeline(
+            room,
+            () => room.getTimeline(
+              onUpdate: updateView,
+              onInsert: _insert,
+              eventContextId: eventContextId,
+            ),
           );
     } catch (e, s) {
       Logs().w('Unable to load timeline on event ID $eventContextId', e, s);

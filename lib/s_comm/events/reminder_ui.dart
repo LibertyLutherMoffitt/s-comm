@@ -8,6 +8,7 @@ import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/nicknames.dart';
+import 'package:fluffychat/s_comm/plain_preview.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -45,7 +46,7 @@ Future<void> sCommRemindOfMessage(
   final text = GoSecure.isSignal(shown)
       ? 'A Go Secure message'
       : sCommCardPreview(shown) ??
-            shown.calcLocalizedBody(
+            shown.sCommPlain.calcLocalizedBody(
               locals,
               hideReply: true,
               hideEdit: true,
@@ -91,18 +92,31 @@ Future<void> sCommNewReminder(BuildContext context) async {
 
 Future<void> _save(BuildContext context, SCommReminder reminder) async {
   // Android and browsers ask the first time.
+  var allowed = true;
   if (kIsWeb) {
     await WebFlutterLocalNotificationsPlugin().requestNotificationsPermission();
   } else if (PlatformInfos.isAndroid) {
-    await FlutterLocalNotificationsPlugin()
+    final answer = await FlutterLocalNotificationsPlugin()
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.requestNotificationsPermission();
+    allowed = answer ?? true;
   }
+  allowed = allowed && SCommReminders.mayNotify;
   await SCommReminders.save(reminder);
   if (!context.mounted) return;
-  _say(context, 'Reminder set for ${sCommWhen(context, reminder.at)}');
+  final set = 'Reminder set for ${sCommWhen(context, reminder.at)}';
+  _say(
+    context,
+    allowed
+        ? set
+        : PlatformInfos.isAndroid
+        ? "$set. Notifications are off for s-comm in Android's settings, so "
+              "you won't see it until you turn them on."
+        : '$set. Your browser blocks notifications from s-comm, so it only '
+              'shows here, while s-comm is open.',
+  );
 }
 
 /// Asks when to be reminded of [about], the event in the message [event].

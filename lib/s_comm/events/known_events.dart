@@ -154,6 +154,11 @@ abstract class KnownEvents {
       return;
     }
     final events = _load();
+    // Cards once took a change for an event of its own.
+    if (shown.eventId != eventId && events.remove(shown.eventId) != null) {
+      await _save(events);
+      await SCommReminders.eventMoved(shown.eventId, eventId);
+    }
     final before = events[eventId];
     final version = shown.originServerTs.millisecondsSinceEpoch;
     if (before != null) {

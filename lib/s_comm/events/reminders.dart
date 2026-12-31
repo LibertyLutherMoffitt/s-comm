@@ -8,9 +8,12 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/events/chat_event.dart';
+import 'package:fluffychat/s_comm/linux_notifications.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
+import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -71,17 +74,21 @@ class SCommReminder {
     'before': ?before?.inMinutes,
   };
 
-  SCommReminder changed({String? title, String? text, DateTime? at}) =>
-      SCommReminder(
-        id: id,
-        clientName: clientName,
-        roomId: roomId,
-        eventId: eventId,
-        title: title ?? this.title,
-        text: text ?? this.text,
-        at: at ?? this.at,
-        before: before,
-      );
+  SCommReminder changed({
+    String? eventId,
+    String? title,
+    String? text,
+    DateTime? at,
+  }) => SCommReminder(
+    id: id,
+    clientName: clientName,
+    roomId: roomId,
+    eventId: eventId ?? this.eventId,
+    title: title ?? this.title,
+    text: text ?? this.text,
+    at: at ?? this.at,
+    before: before,
+  );
 
   /// Never one of a chat's notifications, which come from hash codes: those
   /// go when the chat is read.
@@ -204,6 +211,14 @@ abstract class SCommReminders {
     }
   }
 
+  /// The reminders of the event in [from] belong to the one in [to].
+  static Future<void> eventMoved(String from, String to) async {
+    for (final reminder in all) {
+      if (reminder.eventId != from) continue;
+      await save(reminder.changed(eventId: to));
+    }
+  }
+
   static String textFor(ChatEvent event) {
     String two(int number) => '$number'.padLeft(2, '0');
     final start = event.start;
@@ -233,6 +248,12 @@ abstract class SCommReminders {
       if (missing &&
           PlatformInfos.isAndroid &&
           now.difference(reminder.at) < const Duration(minutes: 2)) {
+        continue;
+      }
+      if (missing && !mayNotify) {
+        // Kept until there's a page to show it on.
+        if (!_showInApp(reminder)) continue;
+        await _forget(reminder);
         continue;
       }
       await _forget(reminder);
@@ -334,16 +355,34 @@ abstract class SCommReminders {
     }
   }
 
+  /// Whether the browser lets s-comm show notifications. Elsewhere there's
+  /// no asking right now, so it's true.
+  static bool get mayNotify =>
+      !kIsWeb ||
+      WebFlutterLocalNotificationsPlugin().permissionStatus == .granted;
+
+  /// Instead of a notification, where there can't be any. Returns whether
+  /// there was a page for it.
+  static bool _showInApp(SCommReminder reminder) {
+    final context =
+        FluffyChatApp.router.routerDelegate.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return false;
+    unawaited(
+      showOkAlertDialog(
+        context: context,
+        title: reminder.title,
+        message: reminder.text,
+      ),
+    );
+    return true;
+  }
+
   static Future<void> _show(SCommReminder reminder) async {
-    if (kIsWeb &&
-        WebFlutterLocalNotificationsPlugin().permissionStatus != .granted) {
-      return;
-    }
     try {
       await _notifications.show(
         id: reminder.notificationId,
         title: reminder.title,
-        body: reminder.text,
+        body: await sCommNotificationBody(reminder.text),
         notificationDetails: _details,
         payload: _payload(reminder),
       );

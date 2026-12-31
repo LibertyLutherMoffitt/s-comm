@@ -11,6 +11,7 @@ import 'package:fluffychat/pages/chat_list/space_list_item.dart';
 import 'package:fluffychat/pages/chat_list/unread_bubble.dart';
 import 'package:fluffychat/s_comm/keys/room_list.dart';
 import 'package:fluffychat/s_comm/nicknames.dart';
+import 'package:fluffychat/s_comm/plain_preview.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
@@ -152,12 +153,11 @@ class SCommSpaceChatRow extends StatelessWidget {
       final body =
           sCommPollPreview(lastEvent) ??
           picture?.text ??
-          lastEvent.calcLocalizedBody(
+          lastEvent.sCommPlain.calcLocalizedBody(
             MatrixLocals(l10n),
             hideReply: true,
             hideEdit: true,
             plaintextBody: true,
-            removeMarkdown: true,
           );
       preview = directChatMatrixId == lastEvent.senderId
           ? body

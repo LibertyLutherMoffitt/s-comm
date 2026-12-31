@@ -418,7 +418,7 @@ class HtmlMessage extends StatelessWidget {
 
         final codeText = Text.rich(
           TextSpan(children: [_renderCodeBlockNode(element)]),
-          style: SCommLook.exactText,
+          style: SCommLook.codeText, // s-comm
           selectionColor: hightlightTextColor.withAlpha(128),
         );
         return SCommWidgetSpan(

@@ -95,8 +95,8 @@ object SCommHomeWidgets {
             }
     }
 
-    // The manifest has the widgets off, so they aren't in Android's list until
-    // somebody wants them.
+    // Off, the widgets aren't in Android's list. The manifest has them on, so Dart
+    // calls this at every start.
     private fun setEnabled(context: Context, on: Boolean) {
         for (widget in widgets) {
             context.packageManager.setComponentEnabledSetting(

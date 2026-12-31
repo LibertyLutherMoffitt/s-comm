@@ -110,6 +110,7 @@ class _GamesPageState extends State<GamesPage> {
                             padding: const EdgeInsets.all(16),
                             child: SiteSignInPrompt(
                               what: 'Acquire, Hnefatafl and Senet',
+                              several: true,
                               possible: signIn.possible,
                               onSignedIn: _refresh,
                             ),

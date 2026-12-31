@@ -3,7 +3,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/s_comm/live_messages/live_message.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/plain_preview.dart';
+import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/search/search_filter.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
@@ -77,10 +80,14 @@ class _SearchResultTextState extends State<SearchResultText> {
     }
     final poll = searched.pollTexts;
     if (poll.isNotEmpty) return '📊 ${poll.first}\n${poll.skip(1).join(' · ')}';
-    return event
+    // The same as in the chat list, not the source of a card or live message.
+    if (LiveMessages.previewOf(event) ?? sCommPollPreview(event)
+        case final text?) {
+      return text;
+    }
+    return event.sCommPlain
         .calcLocalizedBody(
           plaintextBody: true,
-          removeMarkdown: true,
           hideReply: true,
           MatrixLocals(L10n.of(context)),
         )

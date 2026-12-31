@@ -24,6 +24,7 @@ import 'package:fluffychat/s_comm/go_secure/phrases.dart';
 import 'package:fluffychat/s_comm/keys/chat_target.dart';
 import 'package:fluffychat/s_comm/keys/composer_vim.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
+import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -365,6 +366,12 @@ class SCommComposer {
         'send later)';
   }
 
+  /// The + menu can put a time in what's being written, so it stays.
+  bool get keepsAddButton =>
+      SCommSettings.timestamps.value &&
+      _chat.replyEvent == null &&
+      _chat.editEvent == null;
+
   /// The choices that s-comm adds to the + menu.
   void onMenu(AddPopupMenuActions choice) {
     final context = _chat.context;
@@ -373,7 +380,7 @@ class SCommComposer {
       case .game:
         StartGameSheet.start(context, _room, threadRootEventId: thread);
       case .time:
-        SCommTimestamps.insert(context, _text);
+        SCommTimestamps.insert(context, _text, _chat.inputFocus);
       case .event:
         EventSheet.create(context, _room, threadRootEventId: thread);
       case .article:

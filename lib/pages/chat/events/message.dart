@@ -16,6 +16,7 @@ import 'package:fluffychat/s_comm/go_secure/thread_button.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/name_beside.dart';
 import 'package:fluffychat/s_comm/nicknames.dart';
+import 'package:fluffychat/s_comm/plain_preview.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -966,7 +967,7 @@ class Message extends StatelessWidget {
                               onPressed: () => enterThread(event.eventId),
                               icon: const Icon(Icons.message),
                               label: Text(
-                                '${L10n.of(context).countReplies(threadChildren.length)} | ${L10n.of(context).senderMessage(threadChildren.first.senderId == event.room.client.userID ? L10n.of(context).you : threadChildren.first.senderFromMemoryOrFallback.sCommName, threadChildren.first.calcLocalizedBody(MatrixLocals(L10n.of(context)), plaintextBody: true))}', // s-comm: no spoilers
+                                '${L10n.of(context).countReplies(threadChildren.length)} | ${L10n.of(context).senderMessage(threadChildren.sCommNewest.senderId == event.room.client.userID ? L10n.of(context).you : threadChildren.sCommNewest.senderFromMemoryOrFallback.sCommName, threadChildren.sCommNewest.sCommPlain.calcLocalizedBody(MatrixLocals(L10n.of(context)), plaintextBody: true))}', // s-comm: no spoilers
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
