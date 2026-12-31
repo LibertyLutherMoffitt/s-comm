@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_search/search_footer.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/search/search_result_text.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -109,9 +110,7 @@ class _MessageSearchResultListTile extends StatelessWidget {
                 '',
                 event.originServerTs.localizedTimeShort(context),
                 if (showRoom)
-                  event.room.getLocalizedDisplayname(
-                    MatrixLocals(L10n.of(context)),
-                  ),
+                  event.room.sCommDisplayname(MatrixLocals(L10n.of(context))),
               ].join(' | '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

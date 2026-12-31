@@ -8,6 +8,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/active_call_indicator.dart';
 import 'package:fluffychat/pages/chat_list/unread_bubble.dart';
 import 'package:fluffychat/s_comm/live_messages/live_message.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/plain_preview.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -58,9 +59,7 @@ class ChatListItem extends StatelessWidget {
     final backgroundColor = activeChat
         ? theme.colorScheme.secondaryContainer
         : null;
-    final displayname = room.getLocalizedDisplayname(
-      MatrixLocals(L10n.of(context)),
-    );
+    final displayname = room.sCommDisplayname(MatrixLocals(L10n.of(context)));
     final filter = this.filter;
     if (filter != null && !displayname.toLowerCase().contains(filter)) {
       return const SizedBox.shrink();
@@ -123,7 +122,7 @@ class ChatListItem extends StatelessWidget {
                               ),
                               mxContent: space.avatar,
                               size: Avatar.defaultSize * 0.75,
-                              name: space.getLocalizedDisplayname(),
+                              name: space.sCommDisplayname(),
                             ),
                           ),
                         ),
@@ -345,10 +344,10 @@ class ChatListItem extends StatelessWidget {
                                   body = L10n.of(context).senderMessage(
                                     lastEvent.senderId == room.client.userID
                                         ? L10n.of(context).you
-                                        : snapshot.data?.calcDisplayname() ??
+                                        : snapshot.data?.sCommName ??
                                               lastEvent
                                                   .senderFromMemoryOrFallback
-                                                  .calcDisplayname(),
+                                                  .sCommName,
                                     body,
                                   );
                                 }

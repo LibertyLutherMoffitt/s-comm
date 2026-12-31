@@ -7,6 +7,7 @@ import 'package:fluffychat/s_comm/cards/card.dart';
 import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -57,7 +58,7 @@ Future<void> sCommRemindOfMessage(
       clientName: event.room.client.clientName,
       roomId: event.room.id,
       eventId: event.eventId,
-      title: 'Reminder · ${event.room.getLocalizedDisplayname(locals)}',
+      title: 'Reminder · ${event.room.sCommDisplayname(locals)}',
       text: text.characters.take(300).toString(),
       at: at,
     ),

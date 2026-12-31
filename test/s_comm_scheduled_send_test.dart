@@ -286,6 +286,8 @@ void main() {
 
 class _FakeClient extends Fake implements Client {
   @override
+  final accountData = <String, BasicEvent>{};
+  @override
   String get clientName => 'test';
   @override
   String generateUniqueTransactionId() => 'txid';

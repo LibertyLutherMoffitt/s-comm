@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -186,7 +187,7 @@ class _ReactorsCard extends StatelessWidget {
         ? null
         : SCommShortcodes.nameFor(key);
     final (shown, others) = SCommReactorsTooltip._split(
-      reactors.map((u) => u.calcDisplayname()).toList(),
+      reactors.map((u) => u.sCommName).toList(),
     );
     final textStyle = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurface,

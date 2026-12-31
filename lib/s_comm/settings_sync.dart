@@ -108,6 +108,7 @@ final Map<String, Object> sCommSyncedSettings = {
     // Synced so that two devices don't keep turning the packs on and off.
     SCommSettings.spaceEmotePacks,
     SCommSettings.gifSearch,
+    SCommSettings.photoAlbums,
     SCommSettings.spaceRoomsAsChats,
   ])
     s.key: s.defaultValue,

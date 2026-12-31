@@ -7,6 +7,7 @@ import 'package:async/async.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/text_direction.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
@@ -181,9 +182,7 @@ class PollWidget extends StatelessWidget {
                                     ),
                                     child: Avatar(
                                       mxContent: user?.avatarUrl,
-                                      name:
-                                          user?.calcDisplayname() ??
-                                          userId.localpart,
+                                      name: user?.sCommName ?? userId.localpart,
                                       size: 12,
                                     ),
                                   );

@@ -16,6 +16,7 @@ import 'package:fluffychat/s_comm/call_ring.dart';
 import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/late_decryption.dart';
 import 'package:fluffychat/s_comm/live_messages/live_message.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
 import 'package:fluffychat/s_comm/plain_preview.dart';
 import 'package:fluffychat/s_comm/push_awake.dart';
@@ -270,7 +271,7 @@ Future<void> _tryPushHelper(
 
   final matrixLocals = MatrixLocals(l10n);
 
-  final roomName = event.room.getLocalizedDisplayname(matrixLocals);
+  final roomName = event.room.sCommDisplayname(matrixLocals);
 
   // s-comm: the user's notification hooks can change or hide the text.
   final originalBody =
@@ -289,7 +290,7 @@ Future<void> _tryPushHelper(
             ));
   final hooked = applyNotificationHooks(event, (
     title: roomName,
-    sender: event.senderFromMemoryOrFallback.calcDisplayname(),
+    sender: event.senderFromMemoryOrFallback.sCommName,
     body: originalBody,
   ));
   if (hooked == null) {
@@ -386,7 +387,7 @@ Future<void> _tryPushHelper(
               )) ??
         MessagingStyleInformation(
           Person(
-            name: ownUser.calcDisplayname(),
+            name: ownUser.sCommName,
             icon: userAvatarFile == null
                 ? null
                 : ByteArrayAndroidIcon(userAvatarFile),

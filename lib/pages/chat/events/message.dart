@@ -15,6 +15,7 @@ import 'package:fluffychat/s_comm/forwarded.dart';
 import 'package:fluffychat/s_comm/go_secure/thread_button.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/name_beside.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/plain_preview.dart';
 import 'package:fluffychat/s_comm/quick_reactions.dart';
 import 'package:fluffychat/s_comm/s_comm_emoji_picker.dart';
@@ -346,7 +347,7 @@ class Message extends StatelessWidget {
                             final user = snapshot.data ?? sender;
                             return Avatar(
                               mxContent: user.avatarUrl,
-                              name: user.calcDisplayname(),
+                              name: user.sCommName,
                               onTap: () => showMemberActionsPopupMenu(
                                 context: context,
                                 user: user,
@@ -398,8 +399,8 @@ class Message extends StatelessWidget {
                                       future: event.fetchSenderUser(),
                                       builder: (context, snapshot) {
                                         final displayname =
-                                            snapshot.data?.calcDisplayname() ??
-                                            sender.calcDisplayname();
+                                            snapshot.data?.sCommName ??
+                                            sender.sCommName;
                                         return ConstrainedBox(
                                           constraints: BoxConstraints(
                                             maxWidth: 200,
@@ -966,7 +967,7 @@ class Message extends StatelessWidget {
                               onPressed: () => enterThread(event.eventId),
                               icon: const Icon(Icons.message),
                               label: Text(
-                                '${L10n.of(context).countReplies(threadChildren.length)} | ${L10n.of(context).senderMessage(threadChildren.sCommNewest.senderId == event.room.client.userID ? L10n.of(context).you : threadChildren.sCommNewest.senderFromMemoryOrFallback.calcDisplayname(), threadChildren.sCommNewest.sCommPlain.calcLocalizedBody(MatrixLocals(L10n.of(context)), plaintextBody: true))}', // s-comm: no spoilers
+                                '${L10n.of(context).countReplies(threadChildren.length)} | ${L10n.of(context).senderMessage(threadChildren.sCommNewest.senderId == event.room.client.userID ? L10n.of(context).you : threadChildren.sCommNewest.senderFromMemoryOrFallback.sCommName, threadChildren.sCommNewest.sCommPlain.calcLocalizedBody(MatrixLocals(L10n.of(context)), plaintextBody: true))}', // s-comm: no spoilers
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),

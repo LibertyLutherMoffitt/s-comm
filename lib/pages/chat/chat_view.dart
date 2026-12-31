@@ -26,6 +26,7 @@ import 'package:fluffychat/s_comm/look/peek.dart';
 import 'package:fluffychat/s_comm/message_effects.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
 import 'package:fluffychat/s_comm/translation/chat_translation_actions.dart';
+import 'package:fluffychat/s_comm/wallpaper.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
@@ -75,7 +76,9 @@ class ChatView extends StatelessWidget {
       child: StreamBuilder(
         stream: controller.room.client.onRoomState.stream
             .where((update) => update.roomId == controller.room.id)
-            .rateLimit(const Duration(seconds: 1)),
+            .rateLimit(const Duration(seconds: 1))
+            // s-comm: the chat's own wallpaper.
+            .orSCommWallpaperOf(controller.room),
         builder: (context, snapshot) => FutureBuilder(
           future: controller.loadTimelineFuture,
           builder: (BuildContext context, snapshot) {
@@ -420,7 +423,14 @@ class ChatView extends StatelessWidget {
                     top: false,
                     child: Stack(
                       children: <Widget>[
-                        if (accountConfig.wallpaperUrl != null)
+                        // s-comm: the chat's own, or the one for all.
+                        if (SCommWallpaper.of(controller.room)
+                            case final wallpaper?)
+                          SCommWallpaperView(
+                            wallpaper,
+                            client: controller.room.client,
+                          )
+                        else if (accountConfig.wallpaperUrl != null)
                           Opacity(
                             opacity: accountConfig.wallpaperOpacity ?? 0.5,
                             child: ImageFiltered(

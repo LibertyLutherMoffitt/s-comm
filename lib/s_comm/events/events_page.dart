@@ -8,6 +8,7 @@ import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/events/known_events.dart';
 import 'package:fluffychat/s_comm/events/reminder_ui.dart';
 import 'package:fluffychat/s_comm/events/reminders.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/rail_item.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/scheduled_send_ui.dart';
@@ -43,7 +44,7 @@ class EventsPage extends StatelessWidget {
         .firstOrNull
         ?.getRoomById(RoomId(roomId));
     String nameOf(Room? room) =>
-        room?.getLocalizedDisplayname(MatrixLocals(L10n.of(context))) ??
+        room?.sCommDisplayname(MatrixLocals(L10n.of(context))) ??
         "A chat you're no longer in";
     return Scaffold(
       appBar: AppBar(

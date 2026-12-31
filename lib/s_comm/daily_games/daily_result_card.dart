@@ -6,6 +6,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_game.dart';
 import 'package:fluffychat/s_comm/daily_games/daily_result.dart';
 import 'package:fluffychat/s_comm/daily_games/wordle_round.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -80,10 +81,7 @@ class DailyResultCard extends StatelessWidget {
                 runSpacing: 12,
                 children: [
                   for (final (event, result) in all)
-                    _Person(
-                      event.senderFromMemoryOrFallback.calcDisplayname(),
-                      result,
-                    ),
+                    _Person(event.senderFromMemoryOrFallback.sCommName, result),
                 ],
               ),
               if (result.game.isOn)

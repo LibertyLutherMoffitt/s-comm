@@ -5,6 +5,7 @@
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/message_bar.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
@@ -35,9 +36,7 @@ class SCommCallError extends StatelessWidget {
     if (!context.mounted) return;
     final activeCall = Matrix.of(context).activeCallRoomId;
     if (activeCall.value != room.id) return;
-    final text = L10n.of(
-      context,
-    ).userDeclinedCall(room.getLocalizedDisplayname());
+    final text = L10n.of(context).userDeclinedCall(room.sCommDisplayname());
     activeCall.value = null;
     if (declined) sCommShowMessage(text);
   };

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/s_comm/seen_by.dart';
 import 'package:fluffychat/utils/room_status_extension.dart';
@@ -67,7 +68,7 @@ class SCommReadMarkers extends StatelessWidget {
                   for (final user in users.take(maxAvatars))
                     Avatar(
                       mxContent: user.avatarUrl,
-                      name: user.calcDisplayname(),
+                      name: user.sCommName,
                       size: 16,
                     ),
                   if (users.length > maxAvatars)

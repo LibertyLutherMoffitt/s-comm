@@ -2,10 +2,15 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
+import 'dart:io';
+
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
+import 'package:fluffychat/s_comm/storage/storage_page.dart';
+import 'package:fluffychat/s_comm/storage/storage_usage.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +31,7 @@ void main() {
       ..physicalSize = const Size(500, 4000);
     addTearDown(tester.view.reset);
     FlutterLocalNotificationsPlatform.instance = _NoNotifications();
+    final server = MiniHomeserver();
     late final Client client;
     late final SharedPreferences store;
     await tester.runAsync(() async {
@@ -35,7 +41,7 @@ void main() {
       store = await SharedPreferences.getInstance();
       client = Client(
         'settings_page',
-        httpClient: MiniHomeserver().client(),
+        httpClient: server.client(),
         database: await MatrixSdkDatabase.init(
           'settings_page',
           database: await databaseFactoryFfi.openDatabase(
@@ -122,6 +128,44 @@ void main() {
     expect(find.byType(NotificationHooksSettings), findsOneWidget);
     await tap(find.byType(BackButton));
     expect(find.text('Go Secure and encryption'), findsOneWidget);
+
+    // Storage: a chat's downloads and the rest, and deleting one of them.
+    final folder = Directory.systemTemp.createTempSync('s_comm_storage_page');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    for (final (name, size) in [
+      ('localhost_p_', 2000),
+      ('localhost_x_', 500),
+    ]) {
+      File('${folder.path}/$name').writeAsBytesSync(List.filled(size, 0));
+    }
+    await tester.runAsync(() async {
+      final room = await client.createRoom();
+      server.add(room, client.userID!, 'm.room.name', {
+        'name': 'Trip',
+      }, stateKey: '');
+      server.add(room, client.userID!, 'm.room.message', {
+        'msgtype': 'm.image',
+        'body': 'p.jpg',
+        'url': 'mxc://localhost/p',
+      });
+      await client.oneShotSync(timeout: Duration.zero);
+    });
+    // Outside the test's clock, which holds up reading files.
+    SCommStoragePage.measure = (clients) => Zone.root.run(
+      () => StorageUsage.measureIn(clients, downloads: folder, temporary: null),
+    );
+    addTearDown(() => SCommStoragePage.measure = StorageUsage.measure);
+    await tap(find.text('Storage'));
+    expect(find.text('2.5 KB'), findsOneWidget);
+    expect(find.text('2.0 KB, 1 file'), findsOneWidget);
+    expect(find.text('Everything else'), findsOneWidget);
+    await tap(find.byTooltip('Delete the downloads from Trip?'));
+    expect(folder.listSync(), hasLength(2));
+    await tap(find.text('Delete'));
+    expect(folder.listSync().single.path, endsWith('localhost_x_'));
+    expect(find.text('2.0 KB, 1 file'), findsNothing);
+    expect(find.text('Everything else'), findsOneWidget);
+    await tap(find.byType(BackButton));
 
     // Look is also in Settings > Style, and each shows what the other set.
     bool runesSwitch() => tester

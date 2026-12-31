@@ -119,6 +119,11 @@ from emojibase-data (see the script for how to run it again; newer emojis wait f
 and `sCommPickerConfig` gives the picker it, no tab of recent emojis (s-comm's own
 row is the one that counts) and more columns in a wide window.
 
+Also done, not tested on a phone yet: timed mutes ([6o](#6o-timed-mutes)),
+nicknames ([6p](#6p-nicknames)), photo albums ([6q](#6q-photo-albums)), the storage
+page ([6r](#6r-storage)), the picture editor's tools ([6s](#6s-picture-editor)) and
+wallpapers per chat ([6t](#6t-wallpapers-per-chat)).
+
 Still open: auto-translating whole rooms, Muninn.
 
 **Settings:** everything s-comm adds is in Settings > s-comm
@@ -664,6 +669,96 @@ end
   together; Klipy's Partner Panel gives production access.
 - Not done: Klipy's share-count endpoint (it ranks GIFs by use), stickers and clips
   from Klipy, and a content rating filter.
+
+### 6o. Timed mutes
+
+- "Mute chat" asks for how long: for good, 1 or 8 hours, until 8:00, or any time
+  (`lib/s_comm/timed_mute.dart`). Mentions still notify, as with any mute here. The menu
+  says when a mute ends.
+- **Decision:** it's Matrix's own push rule, so it counts in every app on the account. The
+  other way, s-comm keeping quiet by itself, would end on time without help, but Element
+  would go on notifying, and Android gives less priority to an app that is woken and shows
+  nothing.
+- The server can't end a push rule, so the time is in the room's account data
+  (`top.ws42.scomm.muted_until`), and whichever s-comm gets there first takes the rule
+  away. It uses the timer and Android alarm of scheduled messages. A mute set on a desktop
+  that is then closed lasts until some s-comm that has synced since is there to end it.
+- "Mute" in a notification mutes for good, as before.
+- Unmuted in another app and muted there again before the time is up: s-comm still ends it.
+
+### 6p. Nicknames
+
+- Your own name for someone, which only you see (`lib/s_comm/nicknames.dart`): "Nickname"
+  in a member's menu, or the pencil in their profile, which also shows their own name.
+- They're in account data (`top.ws42.scomm.nicknames`), so they follow the account, and
+  the homeserver's admins could read them. The dialog says so.
+- **Never sent:** only what is drawn on the device uses `sCommName` and
+  `sCommDisplayname`. Mentions, forwarded messages and live messages keep the SDK's
+  `calcDisplayname`. A place that was missed therefore shows the real name, and doesn't
+  leak the nickname. Use the s-comm ones for anything new that is only shown.
+- Search, `@` and Ctrl+K find people by either name.
+- Their own name stays in texts the Matrix SDK writes ("Robert joined the chat"), and when
+  checking someone's keys, where it matters who they really are.
+
+### 6q. Photo albums
+
+- Pictures sent together show as one grid (`lib/s_comm/photo_album.dart`), of nine at
+  most, with "+3" on the last. Off in Settings > s-comm > Messages.
+- **Each picture is still its own message**, so other apps show them one below the other.
+  They carry the same ID under `top.ws42.scomm.album`. The caption goes on the first one
+  only, where FluffyChat repeats it on each.
+- Pictures without that ID, from other apps, are an album if the same person sent them
+  within a minute of each other with nothing in between. GIFs aren't, unless they were
+  sent together.
+- Spoilers, replies and pictures with a thread stay out of the grid, as it has no place
+  for what belongs to them.
+- **The timeline keeps every message.** The oldest picture draws the album and the others
+  have no height, because jumping to a message goes by its place in the list.
+- Tap, long press and right-click are for the picture that was pressed. Reactions to the
+  first picture are below the album, the others' are on the picture.
+- "Pictures and videos" in a chat's menu opens the search's pictures tab, which
+  FluffyChat has by month.
+
+### 6r. Storage
+
+- Settings > s-comm > Storage (`lib/s_comm/storage/`): how much each chat's downloaded
+  pictures and files take up on the device, for all accounts, and buttons to delete them.
+  Not on the web, where the browser has the files.
+- Only copies are deleted. They're downloaded again when they're needed, as long as the
+  homeserver has them.
+- **Files that wait to be sent are never listed or deleted.** The Matrix SDK has them in
+  the same folder, and there is no other copy.
+- The SDK doesn't record which chat a file is from. s-comm works out the file names from
+  the messages on the device. The rest is "Everything else": profile pictures, emojis,
+  and files whose message is no longer on the device. If the SDK changes how it names
+  files, all of them end up there, and `test/s_comm_storage_test.dart` fails.
+
+### 6s. Picture editor
+
+- FluffyChat's editor (the pencil in the send dialog) crops, rotates, mirrors and draws.
+  s-comm adds arrows, boxes, filled boxes, hiding and text
+  (`lib/s_comm/picture_editor/`). They're strokes that draw something else, so undo,
+  crop and rotate work for them too.
+- **Hiding uses coarse pixels, not a blur**, which can sometimes be undone: at most 12
+  across. For something short that must stay secret, like a password, a filled box is
+  the safe choice.
+- Text can be tapped to change it, dragged, and resized with two fingers or the slider.
+  It is never in rune letters, which others couldn't read.
+- **Edited photos are saved as JPEGs.** FluffyChat saves a PNG, several times as big. A
+  PNG (screenshots) or anything transparent stays a PNG.
+
+### 6t. Wallpapers per chat
+
+- "Wallpaper" in a chat's menu (`lib/s_comm/wallpaper.dart`), over the one for all chats
+  in FluffyChat's settings. Only you see it.
+- It's in the room's account data (`top.ws42.scomm.wallpaper`), so it follows the
+  account. The picture is shrunk to 1920 pixels and uploaded encrypted.
+- **The key is encrypted with the chat backup's key.** Account data is readable by the
+  homeserver, so a plain key there would protect nothing. Every verified device has the
+  backup's key. Without a chat backup, the menu entry explains that one is needed, and
+  after a reset of the recovery key wallpapers have to be set again.
+- Matrix has no dependable way to delete an upload, so replaced pictures can stay on the
+  homeserver.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 

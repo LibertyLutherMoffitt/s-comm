@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/search/search_query.dart';
 import 'package:matrix/matrix.dart';
 
@@ -290,7 +291,8 @@ class SearchPerson {
     return {
       for (final user in room.getParticipants(Membership.values))
         if (user.id.localpart.toLowerCase() == partOfName ||
-            user.displayName?.toLowerCase() == partOfName)
+            user.displayName?.toLowerCase() == partOfName ||
+            user.sCommName.toLowerCase() == partOfName)
           user.id,
     };
   });
@@ -314,7 +316,8 @@ class SearchPerson {
       (part.contains(':') ? user.id : user.id.localpart).toLowerCase().contains(
         part,
       ) ||
-      user.calcDisplayname().toLowerCase().contains(part);
+      user.calcDisplayname().toLowerCase().contains(part) ||
+      user.sCommName.toLowerCase().contains(part);
 }
 
 /// A message as the search sees it: with its last edit applied.

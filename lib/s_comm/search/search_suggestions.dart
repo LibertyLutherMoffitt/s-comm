@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/search/search_filter.dart';
 import 'package:fluffychat/s_comm/search/search_query.dart';
 import 'package:flutter/services.dart';
@@ -152,15 +153,15 @@ class SearchSuggestion {
     }
     bool starts(User user) =>
         user.id.localpart.toLowerCase().startsWith(name) ||
-        user.calcDisplayname().toLowerCase().startsWith(name);
+        user.sCommName.toLowerCase().startsWith(name);
     final found =
         people.values
             .where((user) => SearchPerson.isCalled(user, name))
             .toList()
           ..sort((a, b) {
             if (starts(a) != starts(b)) return starts(a) ? -1 : 1;
-            return a.calcDisplayname().toLowerCase().compareTo(
-              b.calcDisplayname().toLowerCase(),
+            return a.sCommName.toLowerCase().compareTo(
+              b.sCommName.toLowerCase(),
             );
           });
     return [
@@ -179,7 +180,7 @@ class SearchSuggestion {
           insert: localparts[user.id.localpart] == 1
               ? user.id.localpart
               : user.id,
-          title: user.calcDisplayname(),
+          title: user.sCommName,
           subtitle: user.id,
           user: user,
           range: range,

@@ -43,6 +43,7 @@ import 'package:fluffychat/s_comm/games_page/games_page.dart';
 import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
 import 'package:fluffychat/s_comm/page_route.dart';
 import 'package:fluffychat/s_comm/s_comm_settings_page.dart';
+import 'package:fluffychat/s_comm/storage/storage_page.dart';
 import 'package:fluffychat/widgets/config_viewer.dart';
 import 'package:fluffychat/widgets/layouts/empty_page.dart';
 import 'package:fluffychat/widgets/layouts/two_column_layout.dart';
@@ -270,6 +271,15 @@ abstract class AppRoutes {
                           ),
                           redirect: loggedOutRedirect,
                         ),
+                        GoRoute(
+                          path: 'storage',
+                          pageBuilder: (context, state) => defaultPageBuilder(
+                            context,
+                            state,
+                            const SCommStoragePage(),
+                          ),
+                          redirect: loggedOutRedirect,
+                        ),
                       ],
                     ),
                     GoRoute(
@@ -487,6 +497,8 @@ abstract class AppRoutes {
                     ChatSearchPage(
                       roomId: state.pathParameters['roomid'],
                       query: ChatSearchPage.queryOf(state.extra),
+                      // s-comm: from Pictures and videos in the chat's menu.
+                      gallery: state.uri.queryParameters['tab'] == 'gallery',
                     ),
                   ),
                   redirect: loggedOutRedirect,

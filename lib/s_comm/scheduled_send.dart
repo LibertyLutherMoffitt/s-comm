@@ -12,7 +12,9 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/go_secure/phrases.dart';
 import 'package:fluffychat/s_comm/link_previews.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/system_l10n.dart';
+import 'package:fluffychat/s_comm/timed_mute.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -296,7 +298,11 @@ abstract class SCommScheduledSend {
     _timer = null;
     // Not started, e.g. in tests. A run in progress arms when it is done.
     if (_lifecycle == null || _running != null) return;
-    final next = _all.where((m) => !m.refused).map((m) => m.due).minOrNull;
+    // Timed mutes need the same: something done here at a certain time.
+    final next = [
+      ..._all.where((m) => !m.refused).map((m) => m.due),
+      ?SCommTimedMute.next(_clients),
+    ].minOrNull;
     if (PlatformInfos.isAndroid && next != _alarm) {
       _alarm = next;
       _channel
@@ -320,13 +326,20 @@ abstract class SCommScheduledSend {
     );
   }
 
-  /// Sends everything whose time has come. With [retryNow], also what waits
+  /// Sends everything whose time has come, and ends the timed mutes that are
+  /// over. With [retryNow], also what waits
   /// for its next attempt.
-  static Future<void> sendDue({bool retryNow = false}) =>
-      _running ??= _sendDue(retryNow).whenComplete(() {
+  static Future<void> sendDue({bool retryNow = false}) => _running ??=
+      Future.wait([
+        _sendDue(retryNow),
+        SCommTimedMute.endDue(_clients, retryNow: retryNow),
+      ]).whenComplete(() {
         _running = null;
         _arm();
       });
+
+  /// Sets the timer and alarm anew, after a change to a timed mute.
+  static void rearm() => _arm();
 
   static Future<void> _sendDue(bool retryNow) async {
     // Always async, so that _running is set before it can complete.
@@ -413,7 +426,7 @@ abstract class SCommScheduledSend {
       await FlutterLocalNotificationsPlugin().show(
         id: message.id.hashCode & 0x7fffffff,
         title:
-            room?.getLocalizedDisplayname(MatrixLocals(l10n)) ??
+            room?.sCommDisplayname(MatrixLocals(l10n)) ??
             message.roomName ??
             AppSettings.applicationName.value,
         body: "A scheduled message couldn't be sent",

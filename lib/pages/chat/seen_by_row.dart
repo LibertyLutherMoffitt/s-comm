@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/s_comm/reactions_dialog.dart';
 import 'package:fluffychat/s_comm/seen_by.dart';
 import 'package:fluffychat/utils/room_status_extension.dart';
@@ -69,7 +70,7 @@ class SeenByRow extends StatelessWidget {
                     .map(
                       (user) => Avatar(
                         mxContent: user.avatarUrl,
-                        name: user.calcDisplayname(),
+                        name: user.sCommName,
                         size: 16,
                       ),
                     ),

@@ -5,6 +5,7 @@
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/await_echo.dart';
+import 'package:fluffychat/s_comm/nicknames.dart';
 import 'package:fluffychat/widgets/permission_slider_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -23,7 +24,7 @@ Future<void> showMemberActionsPopupMenu({
   final l10n = L10n.of(context);
   final scaffoldMessenger = ScaffoldMessenger.of(context);
   final theme = Theme.of(context);
-  final displayname = user.calcDisplayname();
+  final displayname = user.sCommName;
   final isMe = user.room.client.userID == user.id;
 
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
@@ -72,6 +73,17 @@ Future<void> showMemberActionsPopupMenu({
               const Icon(Icons.alternate_email_outlined),
               const SizedBox(width: 18),
               Flexible(child: Text(L10n.of(context).mention)),
+            ],
+          ),
+        ),
+      if (!isMe)
+        PopupMenuItem(
+          value: _MemberActions.nickname, // s-comm
+          child: const Row(
+            children: [
+              Icon(Icons.badge_outlined),
+              SizedBox(width: 18),
+              Flexible(child: Text('Nickname')),
             ],
           ),
         ),
@@ -230,6 +242,14 @@ Future<void> showMemberActionsPopupMenu({
     case _MemberActions.mention:
       onMention?.call();
       return;
+    case _MemberActions.nickname: // s-comm
+      await showSCommNicknameDialog(
+        context,
+        user.room.client,
+        user.id,
+        user.calcDisplayname(),
+      );
+      return;
     case _MemberActions.setPowerLevel:
       final power = await showPermissionChooser(
         context,
@@ -373,6 +393,7 @@ Future<void> showMemberActionsPopupMenu({
 enum _MemberActions {
   info,
   mention,
+  nickname, // s-comm
   setPowerLevel,
   makeAdmin,
   makeModerator,
