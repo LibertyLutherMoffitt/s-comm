@@ -119,8 +119,9 @@ from emojibase-data (see the script for how to run it again; newer emojis wait f
 and `sCommPickerConfig` gives the picker it, no tab of recent emojis (s-comm's own
 row is the one that counts) and more columns in a wide window.
 
-Also done, not tested on a phone yet: timed mutes ([6o](#6o-timed-mutes)) and
-nicknames ([6p](#6p-nicknames)).
+Also done, not tested on a phone yet: timed mutes ([6o](#6o-timed-mutes)),
+nicknames ([6p](#6p-nicknames)), photo albums ([6q](#6q-photo-albums)) and the storage
+page ([6r](#6r-storage)).
 
 Still open: auto-translating whole rooms, Muninn.
 
@@ -689,6 +690,39 @@ end
 - Search, `@` and Ctrl+K find people by either name.
 - Their own name stays in texts the Matrix SDK writes ("Robert joined the chat"), and when
   checking someone's keys, where it matters who they really are.
+
+### 6q. Photo albums
+
+- Pictures sent together show as one grid (`lib/s_comm/photo_album.dart`), of nine at
+  most, with "+3" on the last. Off in Settings > s-comm > Messages.
+- **Each picture is still its own message**, so other apps show them one below the other.
+  They carry the same ID under `top.ws42.scomm.album`. The caption goes on the first one
+  only, where FluffyChat repeats it on each.
+- Pictures without that ID, from other apps, are an album if the same person sent them
+  within a minute of each other with nothing in between. GIFs aren't, unless they were
+  sent together.
+- Spoilers, replies and pictures with a thread stay out of the grid, as it has no place
+  for what belongs to them.
+- **The timeline keeps every message.** The oldest picture draws the album and the others
+  have no height, because jumping to a message goes by its place in the list.
+- Tap, long press and right-click are for the picture that was pressed. Reactions to the
+  first picture are below the album, the others' are on the picture.
+- "Pictures and videos" in a chat's menu opens the search's pictures tab, which
+  FluffyChat has by month.
+
+### 6r. Storage
+
+- Settings > s-comm > Storage (`lib/s_comm/storage/`): how much each chat's downloaded
+  pictures and files take up on the device, for all accounts, and buttons to delete them.
+  Not on the web, where the browser has the files.
+- Only copies are deleted. They're downloaded again when they're needed, as long as the
+  homeserver has them.
+- **Files that wait to be sent are never listed or deleted.** The Matrix SDK has them in
+  the same folder, and there is no other copy.
+- The SDK doesn't record which chat a file is from. s-comm works out the file names from
+  the messages on the device. The rest is "Everything else": profile pictures, emojis,
+  and files whose message is no longer on the device. If the SDK changes how it names
+  files, all of them end up there, and `test/s_comm_storage_test.dart` fails.
 
 ### 7. Muninn over Bluetooth (low priority, but would be really cool)
 

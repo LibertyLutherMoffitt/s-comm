@@ -11,6 +11,7 @@ import 'package:fluffychat/pages/chat/events/message.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/message_context_menu.dart';
+import 'package:fluffychat/s_comm/photo_album.dart';
 import 'package:fluffychat/s_comm/read_markers.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/date_time_extension.dart';
@@ -47,6 +48,8 @@ class ChatEventListItem extends StatelessWidget {
 
     final nextEvent = i + 1 < events.length ? events[i + 1] : null;
     final previousEvent = i > 0 ? events[i - 1] : null;
+    // s-comm: pictures sent together, as one grid.
+    final album = SCommAlbum.at(events, i, timeline);
 
     // Collapsed state event
     final canExpand =
@@ -111,7 +114,7 @@ class ChatEventListItem extends StatelessWidget {
             onInfoTab: controller.showEventInfo,
             onMention: () => controller.sendController.text +=
                 '${event.senderFromMemoryOrFallback.mention} ',
-            highlightMarker: controller.scrollToEventIdMarker == event.eventId,
+            highlightMarker: album.contains(controller.scrollToEventIdMarker),
             // s-comm: click selects only with Ctrl or Shift on desktop.
             onSelect: (event) => sCommOnSelectMessage(controller, event),
             scrollToEventId: controller.scrollToEventId,
@@ -125,9 +128,10 @@ class ChatEventListItem extends StatelessWidget {
             onEdit: controller.editSelectedEventAction,
             timeline: timeline,
             displayReadMarker:
-                i > 0 && controller.readMarkerEventId == event.eventId,
+                album.newer != null &&
+                album.contains(controller.readMarkerEventId),
             nextEvent: nextEvent,
-            previousEvent: previousEvent,
+            previousEvent: album.newer,
             wallpaperMode: hasWallpaper,
             scrollController: controller.scrollController,
             colors: colors,
@@ -145,8 +149,8 @@ class ChatEventListItem extends StatelessWidget {
                     !controller.expandedEventIds.contains(event.eventId),
                   )
                 : null,
-            // s-comm: right-click menu.
-          ).withSCommGestures(controller, event),
+            // s-comm: right-click menu, and albums.
+          ).inSCommAlbum(album, controller, event),
           // s-comm: who has read up to here (Element-style read markers).
           if (!isCollapsed)
             SCommReadMarkers(events: events, index: i, timeline: timeline),

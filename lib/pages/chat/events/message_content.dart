@@ -25,6 +25,7 @@ import 'package:fluffychat/s_comm/live_messages/live_message_view.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/shared_theme.dart';
 import 'package:fluffychat/s_comm/nicknames.dart';
+import 'package:fluffychat/s_comm/photo_album.dart';
 import 'package:fluffychat/s_comm/text_direction.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -78,6 +79,15 @@ class MessageContent extends StatelessWidget {
     final sCommCard =
         ChatEventCard.cardFor(event, timeline) ?? SCommCardView.cardFor(event);
     if (sCommCard != null) return sCommCard;
+    // s-comm: pictures that were sent together.
+    final sCommAlbum = SCommAlbumGrid.cardFor(
+      context,
+      event,
+      timeline,
+      textColor: textColor,
+      linkColor: linkColor,
+    );
+    if (sCommAlbum != null) return sCommAlbum;
     const fontSize = AppConfig.messageFontSize;
     final buttonTextColor = textColor;
     switch (event.type) {

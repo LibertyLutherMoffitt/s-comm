@@ -303,6 +303,9 @@ abstract class SCommSettings {
     true,
   );
 
+  /// Pictures sent together as one grid (photo_album.dart).
+  static const photoAlbums = SCommSetting<bool>('$_p.chat.albums', true);
+
   // The GIF tab in the emoji picker, and the server it searches through
   // (gifs/gif_search.dart). The server keeps the Klipy key and asks Klipy
   // in its own name, so Klipy never sees who searched.

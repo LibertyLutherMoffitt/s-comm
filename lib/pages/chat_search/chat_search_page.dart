@@ -27,7 +27,15 @@ class ChatSearchPage extends StatefulWidget {
   /// `null` to search all rooms.
   final String? roomId;
   final String query;
-  const ChatSearchPage({required this.roomId, this.query = '', super.key});
+
+  /// Whether to start with the pictures and videos.
+  final bool gallery;
+  const ChatSearchPage({
+    required this.roomId,
+    this.query = '',
+    this.gallery = false,
+    super.key,
+  });
 
   /// The address of this page.
   static String location({String? roomId}) =>
@@ -230,7 +238,11 @@ class ChatSearchController extends State<ChatSearchPage>
   void initState() {
     super.initState();
     ChatSearchPage._open = this;
-    tabController = TabController(initialIndex: 0, length: 3, vsync: this);
+    tabController = TabController(
+      initialIndex: widget.gallery ? 1 : 0,
+      length: 3,
+      vsync: this,
+    );
     tabController.addListener(_onTabChanged);
     searchController.addListener(_loadMembers);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -243,6 +255,7 @@ class ChatSearchController extends State<ChatSearchPage>
   @override
   void didUpdateWidget(ChatSearchPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.gallery && !oldWidget.gallery) tabController.animateTo(1);
     if (oldWidget.query == widget.query) return;
     if (searchController.text.trim() != widget.query) {
       searchController.text = widget.query;

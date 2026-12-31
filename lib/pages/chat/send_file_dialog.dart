@@ -16,6 +16,7 @@ import 'package:fluffychat/pages/chat/image_edit_geometry.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/s_comm/enter_to_confirm.dart';
 import 'package:fluffychat/s_comm/go_secure/banner.dart';
+import 'package:fluffychat/s_comm/photo_album.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
@@ -115,6 +116,14 @@ class SendFileDialogState extends State<SendFileDialog> {
       final maxUploadSize =
           clientConfig.asValue?.value.mUploadSize ?? 100 * 1000 * 1000;
 
+      // s-comm: pictures sent together, with the caption on the first.
+      final album = SCommAlbum.newId(
+        widget.room,
+        count: _files.length,
+        pictures: uniqueFileType == 'image',
+        spoiler: spoiler,
+      );
+
       for (var i = 0; i < _files.length; i++) {
         final xfile = _files[i];
         final MatrixFile file;
@@ -162,7 +171,10 @@ class SendFileDialogState extends State<SendFileDialog> {
 
         final label = _labelTextController.text.trim();
         final extraContent = <String, dynamic>{};
-        if (label.isNotEmpty) extraContent['body'] = label;
+        if (label.isNotEmpty && (album == null || i == 0)) {
+          extraContent['body'] = label;
+        }
+        if (album != null) extraContent[SCommAlbum.contentKey] = album;
         if (spoiler) {
           extraContent['page.codeberg.everypizza.msc4193.spoiler'] = {};
         }

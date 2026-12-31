@@ -58,6 +58,7 @@ class SearchTextController extends TextEditingController {
 /// The search field, with a button for each filter under it and, on top of
 /// the page's [child], suggestions while typing.
 class SearchField extends StatefulWidget {
+  final bool autofocus;
   final SearchTextController controller;
   final FocusNode focusNode;
   final Client client;
@@ -69,6 +70,7 @@ class SearchField extends StatefulWidget {
   final Widget child;
 
   const SearchField({
+    this.autofocus = true,
     required this.controller,
     required this.focusNode,
     required this.client,
@@ -222,7 +224,7 @@ class _SearchFieldState extends State<SearchField> {
             child: TextField(
               controller: widget.controller,
               focusNode: widget.focusNode,
-              autofocus: true,
+              autofocus: widget.autofocus,
               autocorrect: false,
               textInputAction: TextInputAction.search,
               // Not onSubmitted, which would take the focus away.

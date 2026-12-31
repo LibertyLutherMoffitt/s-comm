@@ -16,7 +16,7 @@ import 'package:matrix/matrix.dart';
 
 import 'matrix.dart';
 
-enum ChatPopupMenuActions { details, encryption, leave, search, code }
+enum ChatPopupMenuActions { details, encryption, leave, search, gallery, code }
 
 class ChatSettingsPopupMenu extends StatefulWidget {
   final Room room;
@@ -84,6 +84,10 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
               case ChatPopupMenuActions.search:
                 context.go('/rooms/${widget.room.id}/search');
                 break;
+              // s-comm
+              case ChatPopupMenuActions.gallery:
+                context.go('/rooms/${widget.room.id}/search?tab=gallery');
+                break;
               // s-comm: a file to edit together, a test.
               case ChatPopupMenuActions.code:
                 context.go('/rooms/${widget.room.id}/code');
@@ -113,6 +117,18 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
                     const Icon(Icons.search_outlined),
                     const SizedBox(width: 12),
                     Flexible(child: Text(L10n.of(context).search)),
+                  ],
+                ),
+              ),
+            // s-comm: the search has them by month.
+            if (widget.room.membership case .join || .leave)
+              const PopupMenuItem<ChatPopupMenuActions>(
+                value: ChatPopupMenuActions.gallery,
+                child: Row(
+                  children: [
+                    Icon(Icons.photo_library_outlined),
+                    SizedBox(width: 12),
+                    Flexible(child: Text('Pictures and videos')),
                   ],
                 ),
               ),
