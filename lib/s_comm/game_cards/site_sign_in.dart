@@ -14,6 +14,9 @@ class SiteSignInPrompt extends StatefulWidget {
   /// What needs it, to start a sentence.
   final String what;
 
+  /// Whether [what] is several things.
+  final bool several;
+
   /// Whether the site takes s-comm's sign-in, as [SiteSignInNeeded] says.
   final bool possible;
   final VoidCallback onSignedIn;
@@ -21,6 +24,7 @@ class SiteSignInPrompt extends StatefulWidget {
   const SiteSignInPrompt({
     super.key,
     required this.what,
+    this.several = false,
     required this.possible,
     required this.onSignedIn,
   });
@@ -70,8 +74,8 @@ class _SiteSignInPromptState extends State<SiteSignInPrompt> {
       children: [
         Text(
           widget.possible
-              ? '${widget.what} needs your rhysfuller.com account. You sign '
-                    'in once, in your browser.'
+              ? '${widget.what} ${widget.several ? 'need' : 'needs'} your '
+                    'rhysfuller.com account. You sign in once, in your browser.'
               : "rhysfuller.com can't sign s-comm in for this yet. You can "
                     'use your browser instead.',
           textAlign: TextAlign.center,

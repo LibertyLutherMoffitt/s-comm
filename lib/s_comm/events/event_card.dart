@@ -31,29 +31,19 @@ class ChatEventCard extends StatefulWidget {
   });
 
   /// The card for [event], if there's an event in it and they are on.
-  static Widget? cardFor(Event event, Timeline timeline) {
+  ///
+  /// A changed message is drawn with the ID of its last change. [original] is
+  /// the message itself, which the answers and the next change belong to.
+  static Widget? cardFor(Event event, Timeline timeline, {Event? original}) {
     if (!sCommEventsOn) return null;
     final about = ChatEvent.of(event);
     if (about == null) return null;
     return ChatEventCard(
-      message: _original(event, timeline),
+      message: original ?? event,
       shown: event,
       event: about,
       timeline: timeline,
     );
-  }
-
-  /// A changed message is drawn with the ID of the change.
-  static Event _original(Event event, Timeline timeline) {
-    for (final message in timeline.events) {
-      if (message.eventId == event.eventId) return message;
-      if (message
-          .aggregatedEvents(timeline, RelationshipTypes.edit)
-          .any((edit) => edit.eventId == event.eventId)) {
-        return message;
-      }
-    }
-    return event;
   }
 
   @override

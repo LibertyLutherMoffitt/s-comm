@@ -90,18 +90,31 @@ Future<void> sCommNewReminder(BuildContext context) async {
 
 Future<void> _save(BuildContext context, SCommReminder reminder) async {
   // Android and browsers ask the first time.
+  var allowed = true;
   if (kIsWeb) {
     await WebFlutterLocalNotificationsPlugin().requestNotificationsPermission();
   } else if (PlatformInfos.isAndroid) {
-    await FlutterLocalNotificationsPlugin()
+    final answer = await FlutterLocalNotificationsPlugin()
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >()
         ?.requestNotificationsPermission();
+    allowed = answer ?? true;
   }
+  allowed = allowed && SCommReminders.mayNotify;
   await SCommReminders.save(reminder);
   if (!context.mounted) return;
-  _say(context, 'Reminder set for ${sCommWhen(context, reminder.at)}');
+  final set = 'Reminder set for ${sCommWhen(context, reminder.at)}';
+  _say(
+    context,
+    allowed
+        ? set
+        : PlatformInfos.isAndroid
+        ? "$set. Notifications are off for s-comm in Android's settings, so "
+              "you won't see it until you turn them on."
+        : '$set. Your browser blocks notifications from s-comm, so it only '
+              'shows here, while s-comm is open.',
+  );
 }
 
 /// Asks when to be reminded of [about], the event in the message [event].

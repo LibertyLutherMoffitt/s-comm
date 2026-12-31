@@ -142,10 +142,11 @@ Future<DateTime?> sCommPickTime(
 }
 
 /// Asks for any date, up to a year or so away, and time, starting at
-/// [initial].
+/// [initial]. With [past], also one that's over.
 Future<DateTime?> sCommPickDateAndTime(
   BuildContext context, {
   DateTime? initial,
+  bool past = false,
 }) async {
   final now = DateTime.now();
   final last = DateTime(now.year + 1, now.month, now.day);
@@ -155,7 +156,7 @@ Future<DateTime?> sCommPickDateAndTime(
   final date = await showDatePicker(
     context: context,
     initialDate: initial,
-    firstDate: now,
+    firstDate: past ? DateTime(1900) : now,
     lastDate: last,
   );
   if (date == null || !context.mounted) return null;

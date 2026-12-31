@@ -152,6 +152,14 @@ install(CODE "
   " COMPONENT Runtime)
 install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
   DESTINATION "${INSTALL_BUNDLE_DATA_DIR}" COMPONENT Runtime)
+# s-comm: notifications take the app's name from here, where Flutter puts the
+# name of the Dart package.
+install(CODE "
+  set(VERSION_FILE \"${INSTALL_BUNDLE_DATA_DIR}/${FLUTTER_ASSET_DIR_NAME}/version.json\")
+  file(READ \"\${VERSION_FILE}\" VERSION_JSON)
+  string(REPLACE \"\\\"app_name\\\":\\\"fluffychat\\\"\" \"\\\"app_name\\\":\\\"s-comm\\\"\" VERSION_JSON \"\${VERSION_JSON}\")
+  file(WRITE \"\${VERSION_FILE}\" \"\${VERSION_JSON}\")
+  " COMPONENT Runtime)
 
 # Install the AOT library on non-Debug builds only.
 if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")

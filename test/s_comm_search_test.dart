@@ -1005,6 +1005,24 @@ void main() {
     );
   });
 
+  testWidgets('a card shows its title, not its source', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init(loadWebConfigFile: false);
+    final event = message(
+      addRoom('General'),
+      '<card><title>Build 42</title><text>ok</text></card>',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        home: SearchResultText(event: event, highlights: const []),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Build 42', findRichText: true), findsOneWidget);
+    expect(find.textContaining('<card', findRichText: true), findsNothing);
+  });
+
   testWidgets('links stay in Latin letters with the runic font', (
     tester,
   ) async {

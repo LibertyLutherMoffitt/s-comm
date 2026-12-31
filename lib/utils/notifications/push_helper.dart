@@ -17,6 +17,7 @@ import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/late_decryption.dart';
 import 'package:fluffychat/s_comm/live_messages/live_message.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
+import 'package:fluffychat/s_comm/plain_preview.dart';
 import 'package:fluffychat/s_comm/push_awake.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
@@ -279,12 +280,12 @@ Future<void> _tryPushHelper(
       // Calculate the body
       (event.type == EventTypes.Encrypted
           ? brand(l10n.newMessageInFluffyChat)
-          : event.calcLocalizedBody(
+          : event.sCommPlain.calcLocalizedBody(
               matrixLocals,
               plaintextBody: true,
               hideReply: true,
               hideEdit: true,
-              removeMarkdown: true,
+              // s-comm: sCommPlain does what removeMarkdown did.
             ));
   final hooked = applyNotificationHooks(event, (
     title: roomName,

@@ -328,8 +328,11 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
             Icon(Icons.cancel, color: theme.colorScheme.error, size: 64.0),
             const SizedBox(height: 16),
             Text(
-              widget.request.canceledReason ??
-                  L10n.of(context).theProcessWasCanceled,
+              // s-comm: not a bare code, like "m.unknown".
+              switch (widget.request.canceledReason) {
+                final reason? when !reason.startsWith('m.') => reason,
+                _ => L10n.of(context).theProcessWasCanceled,
+              },
               textAlign: TextAlign.center,
             ),
           ],

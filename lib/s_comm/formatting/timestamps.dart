@@ -169,12 +169,14 @@ abstract class SCommTimestamps {
     ).text?.trim();
   }
 
-  /// Asks for a time and how to show it, and puts it in [text].
+  /// Asks for a time and how to show it, and puts it in [text], the text of
+  /// the field with [focus], to go on typing there.
   static Future<void> insert(
     BuildContext context,
     TextEditingController text,
+    FocusNode focus,
   ) async {
-    final time = await sCommPickDateAndTime(context);
+    final time = await sCommPickDateAndTime(context, past: true);
     if (time == null || !context.mounted) return;
     final style = await showAdaptiveBottomSheet<TimestampStyle>(
       context: context,
@@ -209,6 +211,7 @@ abstract class SCommTimestamps {
         offset: selection.start + written.length,
       ),
     );
+    focus.requestFocus();
   }
 }
 

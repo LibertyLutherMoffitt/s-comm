@@ -141,7 +141,10 @@ class ChatInputRow extends StatelessWidget {
                   AnimatedContainer(
                     duration: FluffyThemes.animationDuration,
                     curve: FluffyThemes.animationCurve,
-                    width: textMessageOnly ? 0 : 48,
+                    // s-comm: or it stays.
+                    width: textMessageOnly && !controller.sComm.keepsAddButton
+                        ? 0
+                        : 48,
                     height: height,
                     alignment: Alignment.center,
                     decoration: const BoxDecoration(),

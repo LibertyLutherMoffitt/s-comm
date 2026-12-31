@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/chat/events/message_content.dart';
 import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/events/event_card.dart';
 import 'package:fluffychat/s_comm/events/known_events.dart';
@@ -244,5 +245,66 @@ void main() {
     await tester.pump(const Duration(seconds: 11));
     await SCommSettings.events.setItem(false);
     expect(ChatEventCard.cardFor(event, timeline([event])), isNull);
+  });
+
+  testWidgets('a changed event keeps its answers', (tester) async {
+    final event = make(EventTypes.Message, party.content);
+    final moved = ChatEvent(
+      title: 'Melon party',
+      start: start.add(const Duration(days: 1)),
+    );
+    final change = edit(moved);
+    // The change is a message of the timeline too, before what it changes.
+    final messages = timeline([change, reaction(r'$1', bob, '✅', 1), event]);
+    final shown = event.getDisplayEvent(messages);
+    expect(shown.eventId, change.eventId);
+    // As it was before: with the change taken for an event of its own.
+    await KnownEvents.remember(shown, moved, eventId: shown.eventId);
+    await SCommReminders.save(
+      SCommReminder(
+        id: 'a',
+        clientName: room.client.clientName,
+        roomId: room.id,
+        eventId: shown.eventId,
+        title: 'Melon party',
+        text: 'x',
+        at: start,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: MessageContent(
+            shown,
+            sCommOriginal: event,
+            timeline: messages,
+            textColor: Colors.black,
+            linkColor: Colors.blue,
+            borderRadius: BorderRadius.zero,
+            selected: false,
+            bigEmojis: const {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Melon party'), findsOneWidget);
+    expect(find.textContaining('Going (1)'), findsOneWidget);
+    // What an answer, the next change and a reminder go to.
+    final card = tester.widget<ChatEventCard>(find.byType(ChatEventCard));
+    expect(card.message.eventId, r'$party');
+
+    expect(KnownEvents.upcoming.single.eventId, r'$party');
+    expect(SCommReminders.all.single.eventId, r'$party');
+    await KnownEvents.look(
+      make(EventTypes.Redaction, {'redacts': r'$party'}, id: r'$gone'),
+    );
+    expect(KnownEvents.upcoming, isEmpty);
+    expect(SCommReminders.all, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 11));
   });
 }

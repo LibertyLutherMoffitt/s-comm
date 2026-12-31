@@ -8,6 +8,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/active_call_indicator.dart';
 import 'package:fluffychat/pages/chat_list/unread_bubble.dart';
 import 'package:fluffychat/s_comm/live_messages/live_message.dart';
+import 'package:fluffychat/s_comm/plain_preview.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -314,13 +315,14 @@ class ChatListItem extends StatelessWidget {
                                   ? lastEvent.fetchSenderUser()
                                   : null,
                               builder: (context, snapshot) {
-                                var body = lastEvent?.calcLocalizedBody(
-                                  MatrixLocals(L10n.of(context)),
-                                  hideReply: true,
-                                  hideEdit: true,
-                                  plaintextBody: true,
-                                  removeMarkdown: true,
-                                );
+                                // s-comm: sCommPlain, for removeMarkdown.
+                                var body = lastEvent?.sCommPlain
+                                    .calcLocalizedBody(
+                                      MatrixLocals(L10n.of(context)),
+                                      hideReply: true,
+                                      hideEdit: true,
+                                      plaintextBody: true,
+                                    );
                                 // s-comm: a tiny picture, not "sent a
                                 // picture".
                                 final picture =

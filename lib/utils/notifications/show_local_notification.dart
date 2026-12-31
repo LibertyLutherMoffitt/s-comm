@@ -6,8 +6,10 @@
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/call_ring.dart';
+import 'package:fluffychat/s_comm/linux_notifications.dart';
 import 'package:fluffychat/s_comm/live_messages/live_message.dart';
 import 'package:fluffychat/s_comm/notification_hooks/notification_hook.dart';
+import 'package:fluffychat/s_comm/plain_preview.dart';
 import 'package:fluffychat/s_comm/reply_thumbnail.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -81,12 +83,12 @@ Future<void> showLocalNotification(
         // s-comm: "Picture" (or its caption), not "🖼️ … sent a picture".
         LiveMessages.previewOf(event) ??
         sCommPictureLabel(event) ??
-        event.calcLocalizedBody(
+        event.sCommPlain.calcLocalizedBody(
           MatrixLocals(l10n),
           plaintextBody: true,
           hideReply: true,
           hideEdit: true,
-          removeMarkdown: true,
+          // s-comm: sCommPlain does what removeMarkdown did.
         ),
   ));
   if (hooked == null) return;
@@ -136,7 +138,7 @@ Future<void> showLocalNotification(
   await FlutterLocalNotificationsPlugin().show(
     id: id,
     title: title,
-    body: body,
+    body: await sCommNotificationBody(body), // s-comm
     notificationDetails: NotificationDetails(
       linux: LinuxNotificationDetails(
         sound: ThemeLinuxSound('message-new-instant'),

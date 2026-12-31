@@ -461,11 +461,16 @@ Translate is in the right-click menu since the third bug batch.
   (`t T d D f F R`), or "Insert a time" in the composer's + menu (under S-Comm Extras). Everyone sees it in their
   own time zone, and `R` ("in 3 hours") keeps up. On by default since 2026-12-30;
   Settings → s-comm → Messages turns it off.
+  - The + stays beside the message field while there's text in it, so a time can go in the
+    middle, but not in a reply or an edit, where FluffyChat hides it.
   - The message's HTML has `<time datetime>` with the time in UTC inside, which is what other
     apps show. The plain text keeps what was typed, so it can be edited, and that's what
     Element's notifications show. Typed in another app, s-comm still draws it.
 - **Preview** (`composer_preview.dart`): above the message field while the message has
   formatting, with what's wrong with a formula. Settings → s-comm → Messages turns it off.
+- **Previews** (`plain_preview.dart`): the chat list, notifications, search results and the
+  thread button show a message without its formatting. The SDK's `removeMarkdown` would read
+  the text as Markdown once more and mangle "$5/$6" and `<int>`, so use `sCommPlain` instead.
 - **Code** (`languages.dart`, `language_words.dart`): blocks are coloured by the `highlight`
   package, and our own languages (Domain, cRust, Weave) by a small tokenizer, as that
   package's grammars can't look at what's around a word. The words are copied from the
@@ -521,8 +526,10 @@ towards code rooms: chats for working on a project together.
   games wait for you.
   - They have the wallpaper's colours on Android 12 and later, and purple before that, and
     follow the phone's light or dark mode.
-  - The manifest has them disabled, so they aren't in Android's list of widgets until the
-    switch is on. The switch isn't synced.
+  - Unless the switch is on, s-comm disables them when it starts, which takes them out of
+    Android's list of widgets. So they are in it between installing s-comm and first opening
+    it. The manifest can't have them disabled: Android 11 never offers a widget that is
+    disabled there, even once it's enabled. The switch isn't synced.
   - Android runs a job about every half hour while there is a widget and the phone is
     online. It starts s-comm in the background like a push does. Android may wait longer
     while the phone isn't used. They are also redrawn whenever s-comm loads your games.
@@ -552,7 +559,8 @@ towards code rooms: chats for working on a project together.
     starting s-comm, also after a restart. For an event there's also an alarm in the clock
     app, for the coming day (all that app takes), and adding it to the calendar app. Both
     open filled in, so s-comm needs no access to the calendar.
-  - Desktop and web: only while s-comm runs. What was missed shows at the next start.
+  - Desktop and web: only while s-comm runs. What was missed shows at the next start. If the
+    browser blocks notifications, a dialog in s-comm shows it instead, and setting one says so.
   - One set before an event moves along when the event does, and goes when it's deleted, as
     soon as this device hears of it: s-comm has to have synced since.
 - **The Events page** has what's coming up in all chats, and your reminders. It only knows
