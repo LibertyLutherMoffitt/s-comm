@@ -166,6 +166,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: choco install innosetup -y
       - run: flutter pub get
+      # s-comm: Python's library and sandbox differ by system.
+      - run: flutter test test/s_comm_python_test.dart
       - run: flutter build windows --debug
       - run: ./scripts/package-windows.ps1 -BuildMode Debug
       - name: Upload Debug Installer

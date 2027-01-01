@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:fluffychat/s_comm/code_editor/code_session.dart';
-import 'package:fluffychat/s_comm/code_editor/shared_text.dart';
+import 'package:fluffychat/s_comm/code_editor/shared_project.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/string_color.dart';
@@ -20,12 +20,11 @@ import 'package:matrix/matrix.dart';
 /// It uses a LiveKit room of its own beside the one of a call, so that both can
 /// go on at once.
 class CodeConnection implements CodeTransport {
-  CodeConnection(this.room, SharedText file, {required String language}) {
+  CodeConnection(this.room, SharedProject project) {
     session = CodeSession(
       roomId: room.id,
       me: (userId: client.userID!, deviceId: client.deviceID!),
-      file: file,
-      language: language,
+      project: project,
       transport: this,
       isMember: (userId) =>
           room.unsafeGetUserFromMemoryOrFallback(UserId(userId)).membership ==
@@ -52,7 +51,9 @@ class CodeConnection implements CodeTransport {
 
   static const _topic = 'top.ws42.scomm.code';
   static const _keyType = 'top.ws42.scomm.code.key';
-  static const _slot = 'top.ws42.scomm.code#room';
+
+  /// Another one than `#room`, where the first version with its one file is.
+  static const _slot = 'top.ws42.scomm.code#project';
   static const _longestWait = Duration(seconds: 30);
 
   final Room room;

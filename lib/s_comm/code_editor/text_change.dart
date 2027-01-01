@@ -4,7 +4,7 @@
 
 import 'dart:math';
 
-import 'package:fluffychat/s_comm/code_editor/shared_text.dart';
+import 'package:fluffychat/s_comm/code_editor/shared_project.dart';
 
 /// A change to a whole text, from its start to its end: a positive number keeps
 /// that many UTF-16 units, a negative one removes them, and a string is put in.

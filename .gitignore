@@ -177,6 +177,8 @@ app.*.symbols
 # Web
 web/Imaging.js
 web/Imaging.wasm
+hook/*.so
+hook/*.dll
 web/pkg/package.json
 web/pkg/vodozemac_bindings_dart_bg.wasm
 web/pkg/vodozemac_bindings_dart.js

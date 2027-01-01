@@ -536,22 +536,46 @@ Translate is in the right-click menu since the third bug batch.
 
 ### 6g. Shared code (a test, off by default)
 
-One file per encrypted chat that everyone in it can edit at once, in
+Files that everyone in an encrypted chat can edit at once, in
 `lib/s_comm/code_editor/`. Switch it on under About > Advanced configurations >
 Shared code (test); it's then in the chat's menu. It's the first step
 towards code rooms: chats for working on a project together.
 
-- **Merging:** `SharedText` on [crdt_lf](https://pub.dev/packages/crdt_lf). Undo only
-  takes back your own edits.
+- **Merging:** `SharedProject` on [crdt_lf](https://pub.dev/packages/crdt_lf): one
+  document with the files' names and a text for each file, so everything has one
+  version and syncs at once. Undo only takes back your own edits.
+- **Saving:** `CodeSaves`. Save, Ctrl+S, or the last one closing the page sends a notice
+  ("Saved the shared code: main.py") that points to an encrypted, zipped file with the
+  whole project and its history. Saves are related (`top.ws42.scomm.code.save`) to the
+  event that made the room, so the server lists them without going through the chat.
+  Saves made apart are merged. Nothing is saved when the app is killed before that.
+- **Who joins later** can't read earlier saves, like the chat's messages, until somebody
+  saves again or has the files open at the same time.
+- **Python first** (`code_typing.dart`): a name without an ending gets `.py`, new lines
+  go in after a `:`, Tab and Backspace go in steps of four spaces, Ctrl+/ makes comments.
+  Other languages get colours by the file's ending.
+- **Running Python** (`python/`): Run or Ctrl+Enter runs the open file with the project's
+  other files. It runs for whoever pressed it, and only they see what it prints. It's the
+  official Python 3.14 compiled to WebAssembly (`assets/python/build.sh`, 6 MB), run by
+  Wasmtime, or by the browser on the web.
+- **The sandbox:** code from others runs without asking, because it can't get at
+  anything: it sees a temporary folder with the project and the standard library, and has
+  no network, other programs or access to s-comm. It gets at most 512 MB of memory and
+  writes at most 100 MB, and Stop ends it whatever it does. On the web it's in a worker,
+  and WebAssembly can't reach JavaScript's `fetch` or storage (Pyodide can, so we don't
+  use it).
+- **What Python can't do there:** threads, sockets, pip packages, `zlib`, windows
+  (`tkinter`, `pygame`). Files it writes are gone afterwards. 32 bit phones and Android 7
+  have no Run button. `hook/build.dart` fetches Wasmtime, and `nix/wasmtime.nix` for Nix.
 - **Sending:** `CodeConnection` has a LiveKit room of its own beside a call's, by
   asking lk-jwt-service's `/get_token` for another slot. On Android it keeps LiveKit
   from touching the phone's sound, which belongs to the call.
 - **Encryption:** every device has its own AES-GCM key, sent to the others' devices
   as an encrypted to-device message, and a new one once somebody leaves the room. The
   server sees who has the file open and how much they send.
-- **Not there yet:** saving (the file is gone once everyone has closed s-comm), more
-  than one file, languages other than Dart for the colours, and people on other
-  homeservers, whose LiveKit is another one.
+- **Not there yet:** seeing each other's output, search, trimming the history (every save has all of it),
+  and people on other homeservers, whose LiveKit is another one.
+- **Tests against a real homeserver:** see the top of `test/s_comm_code_saves_test.dart`.
 - **For VS Code:** its side of the link, with tests, is in commit `dabafbd`
   (`extensions/vscode/`, `editor_link.dart`), taken out until something uses it.
 

@@ -18,6 +18,7 @@ dependencies:
   badges: ^4.0.1
   blurhash_dart: ^1.2.1
   chewie: ^1.18.1
+  code_assets: ^1.0.0
   collection: ^1.18.0
   crdt_lf: 5.5.0
   crop_image: ^1.0.17
@@ -28,6 +29,7 @@ dependencies:
   device_info_plus: ^13.3.0
   dynamic_color: ^2.1.0
   emoji_picker_flutter: ^4.5.4
+  ffi: ^2.2.0
   file_picker: ^13.6.3
   file_selector: ^1.1.0
   flutter:
@@ -54,6 +56,7 @@ dependencies:
   go_router: ^18.2.1
   handy_window: ^0.4.2
   highlight: ^0.7.0
+  hooks: ^1.0.3
   html: ^0.15.8
   http: ^1.7.0
   image: ^4.13.1
@@ -144,6 +147,16 @@ flutter:
       platforms: [web, linux, windows]
     - LICENSES/LicenseRef-SCOWL.txt
     - assets/vodozemac/0.10.0/
+    # s-comm: Python for the code editor, see assets/python/build.sh.
+    - assets/python/VERSION
+    - LICENSES/Python-2.0.1.txt
+    - assets/python/LICENSE-wasmtime.txt
+    - assets/python/python.wasm.gz
+    - assets/python/python314.zip.gz
+    - path: assets/python/worker.js
+      platforms: [web]
+    - path: assets/python/browser_wasi_shim/
+      platforms: [web]
     # s-comm: fonts (SIL OFL 1.1, licence shown in the app's licence list).
     - LICENSES/OFL-1.1.txt
     # Colour emoji for desktops, where the system font often draws emoji in

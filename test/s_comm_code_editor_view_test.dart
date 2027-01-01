@@ -6,39 +6,47 @@ import 'dart:math';
 
 import 'package:fluffychat/s_comm/code_editor/code_colors.dart';
 import 'package:fluffychat/s_comm/code_editor/code_editor.dart';
-import 'package:fluffychat/s_comm/code_editor/shared_text.dart';
+import 'package:fluffychat/s_comm/code_editor/shared_project.dart';
 import 'package:fluffychat/s_comm/code_editor/shared_text_controller.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  final projects = Expando<SharedProject>();
+
   /// Ann's and Bo's editors for one file, and what is on its way between them.
   ({
     SharedTextController ann,
     SharedTextController bo,
     List<Uint8List> toAnn,
     List<Uint8List> toBo,
-    SharedText annFile,
-    SharedText boFile,
+    SharedProject annFile,
+    SharedProject boFile,
   })
   open(String text) {
-    final annFile = SharedText()..edit((start: 0, end: 0, text: text));
-    final boFile = SharedText.open(annFile.save());
+    final annFile = SharedProject();
+    final file = annFile.add('main.dart').file;
+    annFile.edit(file, (start: 0, end: 0, text: text));
+    final boFile = SharedProject.open(annFile.save());
     final toAnn = <Uint8List>[];
     final toBo = <Uint8List>[];
     final ann = SharedTextController(
       annFile,
+      file,
       language: 'dart',
       toOthers: toBo.add,
     );
     final bo = SharedTextController(
       boFile,
+      file,
       language: 'dart',
       toOthers: toAnn.add,
     );
     addTearDown(ann.dispose);
     addTearDown(bo.dispose);
+    projects[ann] = annFile;
+    projects[bo] = boFile;
     return (
       ann: ann,
       bo: bo,
@@ -51,7 +59,8 @@ void main() {
 
   void deliver(SharedTextController to, List<Uint8List> edits) {
     while (edits.isNotEmpty) {
-      to.receive(edits.removeAt(0));
+      final received = projects[to]!.receive(edits.removeAt(0));
+      to.receive(received.files[to.file] ?? const []);
     }
   }
 
@@ -75,7 +84,7 @@ void main() {
     final room = open('a🍉b');
     replace(room.ann, 1, 3, '🍊');
     deliver(room.bo, room.toBo);
-    expect(room.annFile.text, 'a🍊b');
+    expect(room.annFile.textOf(room.ann.file), 'a🍊b');
     expect(room.bo.text, 'a🍊b');
   });
 
@@ -122,7 +131,7 @@ void main() {
           case 1:
             me.redo();
           case 2 || 3:
-            if (inbox.isNotEmpty) me.receive(inbox.removeAt(0));
+            if (inbox.isNotEmpty) deliver(me, [inbox.removeAt(0)]);
           default:
             final text = me.text;
             int whole(int at) =>
@@ -135,8 +144,16 @@ void main() {
                 : start;
             replace(me, start, end, pieces[random.nextInt(pieces.length)]);
         }
-        expect(room.ann.text, room.annFile.text, reason: 'seed $seed');
-        expect(room.bo.text, room.boFile.text, reason: 'seed $seed');
+        expect(
+          room.ann.text,
+          room.annFile.textOf(room.ann.file),
+          reason: 'seed $seed',
+        );
+        expect(
+          room.bo.text,
+          room.boFile.textOf(room.bo.file),
+          reason: 'seed $seed',
+        );
       }
       deliver(room.ann, room.toAnn);
       deliver(room.bo, room.toBo);

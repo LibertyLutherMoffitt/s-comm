@@ -8,7 +8,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
-import 'package:fluffychat/s_comm/code_editor/shared_text.dart';
+import 'package:fluffychat/s_comm/code_editor/code_typing.dart';
+import 'package:fluffychat/s_comm/code_editor/shared_project.dart';
 import 'package:fluffychat/s_comm/code_editor/shared_text_controller.dart';
 import 'package:flutter/widgets.dart';
 import 'package:matrix/matrix.dart' show Logs, TryGetMapExtension;
@@ -18,7 +19,7 @@ typedef CodeDevice = ({String userId, String deviceId});
 
 /// How a [CodeSession] reaches the others.
 abstract interface class CodeTransport {
-  /// Sends a packet to everyone with the file open, or only to the connection
+  /// Sends a packet to everyone with the project open, or only to the connection
   /// [to]. Packets arrive in the order they were sent.
   Future<void> send(Uint8List packet, {String? to});
 
@@ -26,7 +27,7 @@ abstract interface class CodeTransport {
   Future<void> sendKey(CodeDevice to, Map<String, Object?> content);
 }
 
-/// One file that is open here and on other devices at the same time.
+/// A project that is open here and on other devices at the same time.
 ///
 /// Everyone encrypts with a key of their own, which they give to the devices of
 /// the room's members through Matrix. The server in between only sees which
@@ -35,17 +36,12 @@ class CodeSession extends ChangeNotifier {
   CodeSession({
     required this.roomId,
     required this.me,
-    required SharedText file,
-    required String language,
+    required this.project,
     required this.transport,
     required this.isMember,
     required this.describe,
-  }) : _file = file {
-    controller = SharedTextController(
-      file,
-      language: language,
-      toOthers: (edits) => _sendSealed(_Kind.edits, edits),
-    )..addListener(_cursorMayHaveMoved);
+  }) {
+    _openFile = project.files.keys.firstOrNull;
     _newKey();
   }
 
@@ -61,6 +57,7 @@ class CodeSession extends ChangeNotifier {
   static const _mostParts = 2048;
   static const _mostUnfinished = 32;
   static const _cursorDelay = Duration(milliseconds: 60);
+  static const _notifyDelay = Duration(milliseconds: 250);
   static const _askAgainDelay = Duration(seconds: 2);
 
   final String roomId;
@@ -70,8 +67,15 @@ class CodeSession extends ChangeNotifier {
   /// Whether this user is in the room now.
   final bool Function(String userId) isMember;
   final ({String name, Color color}) Function(String userId) describe;
-  final SharedText _file;
-  late final SharedTextController controller;
+  final SharedProject project;
+
+  /// The files that were opened here, by their ids. They keep their undo steps.
+  final Map<String, SharedTextController> _controllers = {};
+  String? _openFile;
+
+  /// Where the others are, by [_cursorId].
+  final Map<String, ({CodeDevice device, String file, TextSelection selection})>
+  _cursors = {};
 
   final _random = Random.secure();
   late Uint8List _keyId;
@@ -91,7 +95,8 @@ class CodeSession extends ChangeNotifier {
 
   int _messageId = 0;
   Timer? _cursorTimer;
-  (TextSelection, String)? _sentCursor;
+  Timer? _notifyTimer;
+  (String, TextSelection, String)? _sentCursor;
   Future<void> _sending = Future.value();
   Future<void> _receiving = Future.value();
   bool _leaving = false;
@@ -104,6 +109,124 @@ class CodeSession extends ChangeNotifier {
           _keys.values.any((key) => key.device == device))
         device,
   };
+
+  /// The id of the file on the screen, or null if there is none.
+  String? get openFile => _openFile;
+
+  /// The text field's side of [openFile].
+  SharedTextController? get controller => switch (_openFile) {
+    null => null,
+    final file => controllerOf(file),
+  };
+
+  SharedTextController controllerOf(String file) => _controllers[file] ??= () {
+    final controller = SharedTextController(
+      project,
+      file,
+      language: codeLanguageOf(project.files[file] ?? ''),
+      toOthers: _sendEdits,
+    );
+    for (final MapEntry(:key, :value) in _cursors.entries) {
+      if (value.file == file) controller.moveOther(key, _shown(value));
+    }
+    return controller..addListener(_cursorMayHaveMoved);
+  }();
+
+  /// Who is in [file] right now.
+  Iterable<CodeDevice> othersIn(String file) => _cursors.values
+      .where((cursor) => cursor.file == file)
+      .map((cursor) => cursor.device);
+
+  void open(String file) {
+    if (_openFile == file || !project.files.containsKey(file)) return;
+    _openFile = file;
+    notifyListeners();
+    _cursorMayHaveMoved();
+  }
+
+  void addFile(String name) {
+    final (:file, :edits) = project.add(name);
+    _sendEdits(edits);
+    open(file);
+  }
+
+  void renameFile(String file, String name) {
+    _sendEdits(project.rename(file, name));
+    _namesChanged();
+  }
+
+  void deleteFile(String file) {
+    _sendEdits(project.delete(file));
+    _namesChanged();
+  }
+
+  /// Gives a file the text it once had, and brings it back if it was deleted.
+  void restoreFile(String file, String name, String text) {
+    if (!project.files.containsKey(file)) {
+      _sendEdits(project.putBack(file, name));
+      _namesChanged();
+    }
+    controllerOf(file).value = TextEditingValue(
+      text: text,
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    open(file);
+  }
+
+  /// Takes in everything from a save.
+  void mergeSaved(Uint8List saved) {
+    _takeIn(project.receive(saved));
+    // The others may not have it.
+    _sendVersion(ask: true);
+  }
+
+  void _sendEdits(Uint8List edits) {
+    _sendSealed(_Kind.edits, edits);
+    _notifySoon();
+  }
+
+  /// Not for every key, as only whether there is something to save changes.
+  void _notifySoon() => _notifyTimer ??= Timer(_notifyDelay, () {
+    _notifyTimer = null;
+    notifyListeners();
+  });
+
+  void _takeIn(ReceivedEdits received) {
+    received.files.forEach((file, edits) => _controllers[file]?.receive(edits));
+    if (received.names) {
+      _namesChanged();
+    } else if (received.files.isNotEmpty) {
+      _notifySoon();
+    }
+  }
+
+  void _namesChanged() {
+    final files = project.files;
+    if (!files.containsKey(_openFile)) _openFile = files.keys.firstOrNull;
+    _controllers.forEach((file, controller) {
+      if (files[file] case final name?) {
+        controller.language = codeLanguageOf(name);
+      }
+    });
+    notifyListeners();
+    _cursorMayHaveMoved();
+  }
+
+  OtherCursor _shown(
+    ({CodeDevice device, String file, TextSelection selection}) cursor,
+  ) {
+    final person = describe(cursor.device.userId);
+    return (
+      name: person.name,
+      color: person.color,
+      selection: cursor.selection,
+    );
+  }
+
+  void _removeCursor(CodeDevice device) {
+    final id = _cursorId(device);
+    _controllers[_cursors.remove(id)?.file]?.moveOther(id, null);
+  }
 
   /// Call when the connection is there, also after it was lost.
   void connected() {
@@ -120,8 +243,8 @@ class CodeSession extends ChangeNotifier {
     // Who comes back may have started again without our key.
     _haveKey.clear();
     _unfinished.clear();
-    for (final id in controller.others.keys.toList()) {
-      controller.moveOther(id, null);
+    for (final cursor in _cursors.values.toList()) {
+      _removeCursor(cursor.device);
     }
     notifyListeners();
   }
@@ -136,7 +259,7 @@ class CodeSession extends ChangeNotifier {
     if (_disposed) return;
     final device = _present.remove(connection);
     if (device == null || _present.containsValue(device)) return;
-    controller.moveOther(_cursorId(device), null);
+    _removeCursor(device);
     notifyListeners();
   }
 
@@ -159,7 +282,7 @@ class CodeSession extends ChangeNotifier {
     _keys.removeWhere((_, key) => gone.contains(key.device));
     _present.removeWhere((_, device) => gone.contains(device));
     for (final device in gone) {
-      controller.moveOther(_cursorId(device), null);
+      _removeCursor(device);
     }
     final stay = _haveKey.difference(gone);
     _haveKey.clear();
@@ -280,20 +403,28 @@ class CodeSession extends ChangeNotifier {
 
   void _sendVersion({required bool ask, String? to}) => _sendSealed(
     _Kind.version,
-    Uint8List.fromList([ask ? 1 : 0, ..._file.version]),
+    Uint8List.fromList([ask ? 1 : 0, ...project.version]),
     to: to,
   );
 
   void _cursorMayHaveMoved() {
     _cursorTimer ??= Timer(_cursorDelay, () {
       _cursorTimer = null;
+      final controller = this.controller;
+      if (controller == null) return;
       final selection = controller.selection;
-      final now = (selection, controller.text);
+      final now = (controller.file, selection, controller.text);
       if (!selection.isValid || _sentCursor == now) return;
       _sentCursor = now;
       _sendSealed(
         _Kind.cursor,
-        utf8.encode(jsonEncode([selection.baseOffset, selection.extentOffset])),
+        utf8.encode(
+          jsonEncode([
+            controller.file,
+            selection.baseOffset,
+            selection.extentOffset,
+          ]),
+        ),
       );
     });
   }
@@ -415,24 +546,28 @@ class CodeSession extends ChangeNotifier {
     switch (kind) {
       case _Kind.version:
         final theirs = Uint8List.sublistView(payload, 1);
-        if (!const ListEquality<int>().equals(theirs, _file.version)) {
-          _sendSealed(_Kind.edits, _file.editsSince(theirs), to: connection);
+        if (!const ListEquality<int>().equals(theirs, project.version)) {
+          _sendSealed(_Kind.edits, project.editsSince(theirs), to: connection);
         }
         if (payload.first == 1) _sendVersion(ask: false, to: connection);
       case _Kind.edits:
-        controller.receive(payload);
-        if (_file.isMissingEdits && _mayAsk('edits $connection')) {
+        _takeIn(project.receive(payload));
+        if (project.isMissingEdits && _mayAsk('edits $connection')) {
           _sendVersion(ask: false, to: connection);
         }
       case _Kind.cursor:
-        final [base as int, extent as int] =
+        final [file as String, base as int, extent as int] =
             jsonDecode(utf8.decode(payload)) as List;
-        final person = describe(from.userId);
-        controller.moveOther(_cursorId(from), (
-          name: person.name,
-          color: person.color,
+        final cursor = (
+          device: from,
+          file: file,
           selection: TextSelection(baseOffset: base, extentOffset: extent),
-        ));
+        );
+        final before = _cursors[_cursorId(from)]?.file;
+        if (before != file) _removeCursor(from);
+        _cursors[_cursorId(from)] = cursor;
+        _controllers[file]?.moveOther(_cursorId(from), _shown(cursor));
+        if (before != file) notifyListeners();
       case _Kind.left:
         left(connection);
     }
@@ -454,7 +589,10 @@ class CodeSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _cursorTimer?.cancel();
-    controller.dispose();
+    _notifyTimer?.cancel();
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 }

@@ -7,35 +7,48 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:fluffychat/s_comm/code_editor/code_colors.dart';
-import 'package:fluffychat/s_comm/code_editor/shared_text.dart';
+import 'package:fluffychat/s_comm/code_editor/code_typing.dart';
+import 'package:fluffychat/s_comm/code_editor/shared_project.dart';
 import 'package:fluffychat/s_comm/code_editor/text_change.dart';
 import 'package:flutter/widgets.dart';
 
 /// Where someone else is in the file, and what they have selected.
 typedef OtherCursor = ({String name, Color color, TextSelection selection});
 
-/// The text field's side of a [SharedText].
+/// The text field's side of a file in a [SharedProject].
 ///
-/// What is typed goes into the [SharedText] and to the others. What they type
+/// What is typed goes into the [SharedProject] and to the others. What they type
 /// is put into the field without moving the cursor away from its place.
 class SharedTextController extends TextEditingController {
   SharedTextController(
-    this._file, {
-    required this.language,
+    this._project,
+    this.file, {
+    required String language,
     required this.toOthers,
-  }) : super.fromValue(
+  }) : _language = language,
+       super.fromValue(
          TextEditingValue(
-           text: _file.text,
+           text: _project.textOf(file),
            selection: const TextSelection.collapsed(offset: 0),
          ),
        ) {
     _color();
   }
 
-  final SharedText _file;
+  final SharedProject _project;
 
-  /// A language's name or a file extension, for the colours.
-  final String language;
+  /// The file's id in the project.
+  final String file;
+
+  /// A language's name or a file extension, for the colours and the indents.
+  String get language => _language;
+  String _language;
+  set language(String language) {
+    if (_language == language) return;
+    _language = language;
+    _color();
+    notifyListeners();
+  }
 
   /// Takes the edits made in this field for the other devices.
   final void Function(Uint8List edits) toOthers;
@@ -93,11 +106,10 @@ class SharedTextController extends TextEditingController {
     super.value = newValue;
   }
 
-  /// Takes in edits from another device. Throws a [FormatException] if they
-  /// can't be read.
-  void receive(Uint8List edits) {
+  /// Shows edits from another device that the project has taken in.
+  void receive(List<TextEdit> edits) {
     var newValue = value;
-    for (final edit in _file.receive(edits)) {
+    for (final edit in edits) {
       final change = textChangeOf(edit, newValue.text.length);
       _fitIn(change, _undo);
       _fitIn(change, _redo);
@@ -158,17 +170,18 @@ class SharedTextController extends TextEditingController {
 
   void redo() => _takeBack(_redo, _undo);
 
-  /// Puts in an indent, or replaces the selection with one.
-  void indent() {
-    if (!selection.isValid) return;
-    final indent = RegExp(r'^\t', multiLine: true).hasMatch(text) ? '\t' : '  ';
-    value = TextEditingValue(
-      text: text.replaceRange(selection.start, selection.end, indent),
-      selection: TextSelection.collapsed(
-        offset: selection.start + indent.length,
-      ),
-    );
+  /// Moves the lines of the selection in, or puts in spaces at the cursor.
+  void indent() => value = indentCode(value, language);
+
+  /// Moves the lines of the selection out. Returns whether they could.
+  bool outdent() {
+    final before = text;
+    value = outdentCode(value, language);
+    return text != before;
   }
+
+  /// Makes comments of the lines of the selection, or code again.
+  void toggleComment() => value = toggleCodeComment(value, language);
 
   void _takeBack(
     List<({int step, TextChange change})> from,
@@ -197,7 +210,7 @@ class SharedTextController extends TextEditingController {
   /// Puts [edit] into the file and returns what undoes it.
   TextChange _makeEdit(TextEdit edit, [String? before]) {
     before ??= text;
-    final edits = _file.edit(edit);
+    final edits = _project.edit(file, edit);
     _moveAlong(edit);
     toOthers(edits);
     return textChangeOf((
