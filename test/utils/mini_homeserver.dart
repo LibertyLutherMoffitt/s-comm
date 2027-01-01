@@ -256,6 +256,11 @@ class MiniHomeserver {
           }, stateKey: u as String);
         }
         return (200, {'room_id': room});
+      case ['rooms', final room, 'invite']:
+        add(room, user, 'm.room.member', {
+          'membership': 'invite',
+        }, stateKey: body['user_id']! as String);
+        return (200, <String, Object?>{});
       case ['join', final room] || ['rooms', final room, 'join']:
         add(room, user, 'm.room.member', {
           'membership': 'join',
@@ -277,6 +282,25 @@ class MiniHomeserver {
         return (200, <String, Object?>{});
       case ['profile', final user]:
         return (200, _profiles[user] ?? <String, Object?>{});
+      case ['rooms', final room, 'relations', final parent, final relType]:
+        final query = request.url.queryParameters;
+        final related = [
+          for (final e in events.reversed)
+            if ((e['content']! as Map)['m.relates_to'] case {
+              'rel_type': final Object type,
+              'event_id': final Object id,
+            } when e['room'] == room && type == relType && id == parent)
+              _public(e, me),
+        ];
+        final from = int.parse(query['from'] ?? '0');
+        final to = from + int.parse(query['limit'] ?? '50');
+        return (
+          200,
+          {
+            'chunk': related.skip(from).take(to - from).toList(),
+            if (to < related.length) 'next_batch': '$to',
+          },
+        );
       case ['rooms', _, 'messages']:
         return (200, {'chunk': <Object?>[], 'start': 'start'});
       case ['user', final user, 'rooms', final room, 'account_data', final type]

@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:fluffychat/s_comm/code_editor/code_session.dart';
-import 'package:fluffychat/s_comm/code_editor/shared_text.dart';
+import 'package:fluffychat/s_comm/code_editor/shared_project.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,13 +22,11 @@ class _Server {
 }
 
 class _Device implements CodeTransport {
-  _Device(this.server, this.userId, {SharedText? file})
-    : file = file ?? SharedText() {
+  _Device(this.server, this.userId) {
     session = CodeSession(
       roomId: '!room:b',
       me: (userId: userId, deviceId: 'D$userId'),
-      file: this.file,
-      language: 'dart',
+      project: project,
       transport: this,
       isMember: server.members.contains,
       describe: (userId) => (name: userId, color: Colors.green),
@@ -38,7 +36,10 @@ class _Device implements CodeTransport {
 
   final _Server server;
   final String userId;
-  final SharedText file;
+
+  /// Everyone has the same empty file from the start.
+  static final _empty = (SharedProject()..add('main.py')).save();
+  final SharedProject project = SharedProject.open(_empty);
   late final CodeSession session;
 
   /// Not the user's name, as LiveKit doesn't tell it either.
@@ -61,7 +62,7 @@ class _Device implements CodeTransport {
   }
 
   void type(String text, {int? at}) {
-    final controller = session.controller;
+    final controller = session.controller!;
     final start = at ?? controller.text.length;
     controller.value = TextEditingValue(
       text: controller.text.replaceRange(start, start, text),
@@ -69,7 +70,7 @@ class _Device implements CodeTransport {
     );
   }
 
-  String get text => session.controller.text;
+  String get text => session.controller!.text;
 
   @override
   Future<void> send(Uint8List packet, {String? to}) async {
@@ -115,13 +116,13 @@ void main() {
     await settle();
     expect(ann.text, 'one two');
     expect(ann.session.others.map((other) => other.userId), ['@bo:b']);
-    final cursor = ann.session.controller.others.values.single;
+    final cursor = ann.session.controller!.others.values.single;
     expect(cursor.name, '@bo:b');
     expect(cursor.selection.extentOffset, 7);
 
     bo.disconnect();
     expect(ann.session.others, isEmpty);
-    expect(ann.session.controller.others, isEmpty);
+    expect(ann.session.controller!.others, isEmpty);
   });
 
   test('someone who closes the file is gone at once', () async {
@@ -141,9 +142,62 @@ void main() {
     ann.type('z');
     await settle();
     expect(ann.session.others, isEmpty);
-    expect(ann.session.controller.others, isEmpty);
+    expect(ann.session.controller!.others, isEmpty);
     // Bo's file may be open again already, so nothing goes in through this.
     expect(bo.text, 'xy');
+  });
+
+  test('everyone has all files, and sees who is in which', () async {
+    final server = _Server();
+    final ann = _Device(server, '@ann:b')..connect();
+    final bo = _Device(server, '@bo:b')..connect();
+    await settle();
+    final main = ann.session.openFile!;
+    ann.session.addFile('util.py');
+    final util = ann.session.openFile!;
+    ann.type('helper');
+    await settle();
+    expect(bo.project.files.values, ['main.py', 'util.py']);
+    // Bo is not taken along, but sees where Ann is.
+    expect(bo.session.openFile, main);
+    expect(bo.text, '');
+    expect(bo.session.othersIn(util).single.userId, '@ann:b');
+    expect(bo.session.othersIn(main), isEmpty);
+    bo.session.open(util);
+    expect(bo.text, 'helper');
+    expect(bo.session.controller!.others.values.single.name, '@ann:b');
+
+    // Edits to a file that isn't open here are there later.
+    ann.session.open(main);
+    bo.type('s');
+    await settle();
+    expect(bo.session.controller!.others, isEmpty);
+    expect(ann.text, '');
+    expect(ann.session.controllerOf(util).text, 'helpers');
+
+    bo.session.renameFile(util, 'notes.md');
+    await settle();
+    expect(ann.project.files[util], 'notes.md');
+    expect(ann.session.controllerOf(util).language, 'md');
+
+    // Whoever is in a deleted file goes to another.
+    ann.session.deleteFile(util);
+    await settle();
+    expect(bo.session.openFile, main);
+    bo.session.restoreFile(util, 'notes.md', 'old text');
+    await settle();
+    expect(ann.project.files[util], 'notes.md');
+    expect(ann.session.controllerOf(util).text, 'old text');
+  });
+
+  test('what was saved goes into the open files', () async {
+    final server = _Server();
+    final ann = _Device(server, '@ann:b')..type('one');
+    final bo = _Device(server, '@bo:b')..type('two ');
+    bo.session.mergeSaved(ann.project.save());
+    expect(bo.text, allOf(contains('one'), contains('two ')));
+    bo.session.controller!.undo();
+    expect(bo.text, 'one');
   });
 
   test('the server in between can read nothing', () async {
@@ -314,7 +368,7 @@ void main() {
               ? one.disconnect()
               : one.connect();
         case 1 || 2:
-          one.session.controller.undo();
+          one.session.controller!.undo();
         default:
           one.type('$i ', at: random.nextInt(one.text.length + 1));
       }

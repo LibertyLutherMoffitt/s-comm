@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:fluffychat/s_comm/code_editor/shared_text.dart';
+import 'package:fluffychat/s_comm/code_editor/shared_project.dart';
 import 'package:fluffychat/s_comm/code_editor/text_change.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,11 +45,31 @@ TextEdit _randomEdit(Random random, String text) {
   );
 }
 
+/// A project with one file, which everyone has from the start.
+class _File {
+  _File() : this.open(_empty);
+
+  _File.open(Uint8List saved) : project = SharedProject.open(saved);
+
+  static final _empty = (SharedProject()..add('main.py')).save();
+
+  final SharedProject project;
+  String get _file => project.files.keys.single;
+  String get text => project.textOf(_file);
+  Uint8List edit(TextEdit edit) => project.edit(_file, edit);
+  List<TextEdit> receive(Uint8List edits) =>
+      project.receive(edits).files[_file] ?? const [];
+  Uint8List save() => project.save();
+  Uint8List get version => project.version;
+  Uint8List editsSince(Uint8List version) => project.editsSince(version);
+  bool get isMissingEdits => project.isMissingEdits;
+}
+
 void main() {
-  group('SharedText', () {
+  group('SharedProject', () {
     test('keeps what two people typed in the same place', () {
-      final ann = SharedText()..edit((start: 0, end: 0, text: 'print();'));
-      final bo = SharedText.open(ann.save());
+      final ann = _File()..edit((start: 0, end: 0, text: 'print();'));
+      final bo = _File.open(ann.save());
       final fromAnn = ann.edit((start: 6, end: 6, text: '"hello"'));
       final fromBo = bo.edit((start: 6, end: 6, text: 'name'));
       ann.receive(fromBo);
@@ -59,10 +79,10 @@ void main() {
     });
 
     test('says which edits are missing', () {
-      final ann = SharedText();
+      final ann = _File();
       final first = ann.edit((start: 0, end: 0, text: 'one'));
       final second = ann.edit((start: 3, end: 3, text: ' two'));
-      final bo = SharedText();
+      final bo = _File();
       expect(bo.receive(second), isEmpty);
       expect(bo.isMissingEdits, isTrue);
       expect(bo.text, '');
@@ -74,13 +94,13 @@ void main() {
     });
 
     test('replaces an emoji as a whole', () {
-      final text = SharedText()..edit((start: 0, end: 0, text: 'a🍉b'));
+      final text = _File()..edit((start: 0, end: 0, text: 'a🍉b'));
       text.edit((start: 2, end: 3, text: '-'));
       expect(text.text, 'a-b');
     });
 
     test('refuses what is not an edit', () {
-      final text = SharedText()..edit((start: 0, end: 0, text: 'fine'));
+      final text = _File()..edit((start: 0, end: 0, text: 'fine'));
       for (final bytes in [
         [1, 2, 3],
         [255, 255, 255, 255, 255, 255],
@@ -95,19 +115,16 @@ void main() {
     });
 
     test("doesn't open a save with a part missing", () {
-      final text = SharedText()..edit((start: 0, end: 0, text: 'one'));
+      final text = _File()..edit((start: 0, end: 0, text: 'one'));
       final version = text.version;
       text.edit((start: 3, end: 3, text: ' two'));
-      expect(
-        () => SharedText.open(text.editsSince(version)),
-        throwsFormatException,
-      );
+      expect(() => _File.open(text.editsSince(version)), throwsFormatException);
     });
 
     test('ends up the same everywhere, in any order', () {
       for (var seed = 0; seed < 40; seed++) {
         final random = Random(seed);
-        final people = List.generate(4, (_) => SharedText());
+        final people = List.generate(4, (_) => _File());
         final shown = List.filled(4, '');
         final inbox = List.generate(4, (_) => <Uint8List>[]);
 
@@ -141,12 +158,64 @@ void main() {
           expect(shown[i], people[i].text, reason: 'seed $seed');
         }
         expect(
-          SharedText.open(people.last.save()).text,
+          _File.open(people.last.save()).text,
           people.first.text,
           reason: 'seed $seed',
         );
       }
     });
+  });
+
+  test('files are added, renamed and deleted everywhere', () {
+    final ann = SharedProject();
+    final bo = SharedProject();
+    final (:file, :edits) = ann.add('main.py');
+    expect(bo.receive(edits).names, isTrue);
+    expect(bo.files, {file: 'main.py'});
+    expect(ann.isIn(bo.version), isTrue);
+    final saved = bo.version;
+
+    // Ann renames it while Bo writes in it and adds another.
+    final renamed = ann.rename(file, 'game/Snake 10.py');
+    final written = bo.edit(file, (start: 0, end: 0, text: 'x = 1'));
+    final other = bo.add('game/snake 9.py');
+    ann
+      ..receive(written)
+      ..receive(other.edits);
+    bo.receive(renamed);
+    for (final project in [ann, bo]) {
+      expect(project.files.values, ['game/snake 9.py', 'game/Snake 10.py']);
+      expect(project.textOf(file), 'x = 1');
+      expect(project.isIn(saved), isFalse);
+      expect(project.has(saved), isTrue);
+      expect(project.changedSince(saved), project.files.values);
+    }
+
+    // Deleting wins over a new name, and nothing is lost.
+    final deleted = ann.delete(file);
+    final again = bo.rename(file, 'other.py');
+    ann.receive(again);
+    bo.receive(deleted);
+    for (final project in [ann, bo]) {
+      expect(project.files, {other.file: 'game/snake 9.py'});
+    }
+    ann.receive(bo.putBack(file, 'back.py'));
+    expect(ann.files[file], 'back.py');
+    expect(SharedProject.open(ann.save()).textOf(file), 'x = 1');
+  });
+
+  test('a lot of edits at once give the same as one by one', () {
+    final random = Random(1);
+    final ann = _File();
+    final start = ann.version;
+    final shown = _File();
+    for (var i = 0; i < 300; i++) {
+      ann.edit(_randomEdit(random, ann.text));
+    }
+    final edits = shown.receive(ann.editsSince(start));
+    expect(edits.length, 1);
+    expect(_apply('', edits), ann.text);
+    expect(shown.text, ann.text);
   });
 
   test('changes fit after each other in either order', () {

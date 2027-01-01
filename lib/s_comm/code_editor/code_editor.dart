@@ -4,6 +4,7 @@
 
 import 'dart:math';
 
+import 'package:fluffychat/s_comm/code_editor/code_typing.dart';
 import 'package:fluffychat/s_comm/code_editor/shared_text_controller.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/utils/code_highlight_theme.dart';
@@ -113,11 +114,19 @@ class _CodeEditorState extends State<CodeEditor> {
             ),
           },
           child: CallbackShortcuts(
-            // Shift+Tab still leaves the editor.
             bindings: {
-              if (!widget.readOnly)
+              if (!widget.readOnly) ...{
                 const SingleActivator(LogicalKeyboardKey.tab):
                     controller.indent,
+                // Leaves the editor where there is nothing to move out.
+                const SingleActivator(LogicalKeyboardKey.tab, shift: true): () {
+                  if (!controller.outdent()) {
+                    FocusScope.of(context).previousFocus();
+                  }
+                },
+                const SingleActivator(LogicalKeyboardKey.slash, control: true):
+                    controller.toggleComment,
+              },
             },
             child: TextField(
               key: _field,
@@ -139,7 +148,7 @@ class _CodeEditorState extends State<CodeEditor> {
                 forceStrutHeight: true,
               ),
               cursorColor: Colors.white,
-              inputFormatters: const [_KeepIndent()],
+              inputFormatters: [CodeTyping(controller.language)],
               decoration: const InputDecoration(
                 filled: false,
                 isCollapsed: true,
@@ -150,35 +159,6 @@ class _CodeEditorState extends State<CodeEditor> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Starts a new line as far in as the one before.
-class _KeepIndent extends TextInputFormatter {
-  const _KeepIndent();
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final cursor = newValue.selection.baseOffset;
-    final old = oldValue.selection;
-    if (!old.isValid ||
-        !newValue.selection.isCollapsed ||
-        cursor != old.start + 1 ||
-        newValue.text.length !=
-            oldValue.text.length - (old.end - old.start) + 1 ||
-        newValue.text[old.start] != '\n') {
-      return newValue;
-    }
-    final before = newValue.text.substring(0, old.start);
-    final line = before.substring(before.lastIndexOf('\n') + 1);
-    final indent = RegExp(r'^[ \t]*').stringMatch(line) ?? '';
-    return TextEditingValue(
-      text: newValue.text.replaceRange(cursor, cursor, indent),
-      selection: TextSelection.collapsed(offset: cursor + indent.length),
     );
   }
 }

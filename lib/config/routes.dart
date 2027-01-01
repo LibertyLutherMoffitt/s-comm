@@ -526,7 +526,7 @@ abstract class AppRoutes {
                   ),
                   redirect: loggedOutRedirect,
                 ),
-                // s-comm: a file to edit together, a test.
+                // s-comm: files to edit together, a test.
                 GoRoute(
                   path: 'code',
                   pageBuilder: (context, state) => defaultPageBuilder(
