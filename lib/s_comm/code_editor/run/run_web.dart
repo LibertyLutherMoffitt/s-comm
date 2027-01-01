@@ -7,51 +7,64 @@ import 'dart:js_interop';
 import 'dart:typed_data';
 import 'dart:ui_web' as ui_web;
 
-import 'package:fluffychat/s_comm/code_editor/python/python_run.dart';
+import 'package:fluffychat/s_comm/code_editor/run/interpreter.dart';
+import 'package:fluffychat/s_comm/code_editor/run/run_events.dart';
 
-bool get canRunPython => true;
+bool get canRunCode => true;
 
-PythonRun startPython({
+CodeRun startCode({
+  required Interpreter interpreter,
   required Map<String, String> files,
+  required Iterable<String> folders,
   required String program,
-  required void Function(PythonEvent event) onEvent,
-}) => _WebRun(files, program, onEvent);
+  required void Function(RunEvent event) onEvent,
+}) => _WebRun(interpreter, files, folders, program, onEvent);
 
 /// A program in a worker of its own (assets/python/worker.js).
-class _WebRun implements PythonRun {
+class _WebRun implements CodeRun {
   _WebRun(
+    this._interpreter,
     Map<String, String> files,
+    Iterable<String> folders,
     String program,
-    void Function(PythonEvent event) onEvent,
+    void Function(RunEvent event) onEvent,
   ) : _onEvent = onEvent {
     _worker
       ..onmessage = ((_MessageEvent event) => _receive(event.data)).toJS
       ..onerror = ((JSAny? _) {
-        _end(const PythonFailed('Python could not be loaded'));
+        _end(RunFailed('${_interpreter.title} could not be loaded'));
       }).toJS
       ..postMessage(
         _Start(
-          module: _module,
-          library: _library,
+          name: _interpreter.name,
+          libraryName: _interpreter.library,
+          module: _loaded[_interpreter]?.module,
+          library: _loaded[_interpreter]?.library,
           files: [
             for (final MapEntry(:key, :value) in files.entries)
-              if (isSafePythonPath(key)) [key.toJS, value.toJS].toJS,
+              if (isSafeCodePath(key)) [key.toJS, value.toJS].toJS,
+          ].toJS,
+          folders: [
+            for (final name in folders)
+              if (isSafeCodePath(name)) name.toJS,
           ].toJS,
           program: program,
           environment: [
-            for (final MapEntry(:key, :value) in pythonEnvironment.entries)
+            for (final MapEntry(:key, :value)
+                in _interpreter.environment.entries)
               '$key=$value'.toJS,
           ].toJS,
-          filesLimit: pythonFilesLimit,
+          filesLimit: runFilesLimit,
         ),
       );
   }
 
-  /// Loaded by the first program.
-  static JSAny? _module;
-  static JSAny? _library;
+  /// What the first program of each loaded.
+  static final _loaded = <Interpreter, ({JSAny? module, JSAny? library})>{};
 
-  final void Function(PythonEvent event) _onEvent;
+  final Interpreter _interpreter;
+
+  final void Function(RunEvent event) _onEvent;
   final _worker = _Worker(
     ui_web.assetManager.getAssetUrl('assets/python/worker.js'),
     _WorkerOptions(type: 'module'),
@@ -62,23 +75,25 @@ class _WebRun implements PythonRun {
     if (_hasEnded) return;
     switch (message.type) {
       case 'loaded':
-        _module = message.module;
-        _library = message.library;
+        _loaded[_interpreter] = (
+          module: message.module,
+          library: message.library,
+        );
       case 'started':
-        _onEvent(const PythonStarted());
+        _onEvent(const RunStarted());
       case 'output':
         for (final part in message.parts.toDart) {
           final bytes = BytesBuilder(copy: false);
           for (final data in part.data.toDart) {
             bytes.add(data.toDart);
           }
-          _onEvent(PythonOutput(bytes.takeBytes(), isError: part.isError));
+          _onEvent(RunOutput(bytes.takeBytes(), isError: part.isError));
         }
       case 'wantsInput':
-        _onEvent(const PythonWantsInput());
+        _onEvent(const RunWantsInput());
       case 'noInput':
         _onEvent(
-          PythonOutput(
+          RunOutput(
             utf8.encode(
               'This browser can’t ask for input. Update it, or use '
               'the s-comm app.\n',
@@ -88,17 +103,17 @@ class _WebRun implements PythonRun {
         );
       case 'ended':
         _end(
-          PythonEnded(
+          RunEnded(
             message.code,
             newFiles: [for (final name in message.newFiles.toDart) name.toDart],
           ),
         );
       case 'failed':
-        _end(PythonFailed(message.message));
+        _end(RunFailed(message.message));
     }
   }
 
-  void _end(PythonEvent event) {
+  void _end(RunEvent event) {
     if (_hasEnded) return;
     _hasEnded = true;
     _worker.terminate();
@@ -114,7 +129,7 @@ class _WebRun implements PythonRun {
   }
 
   @override
-  void stop() => _end(const PythonEnded(null));
+  void stop() => _end(const RunEnded(null));
 }
 
 @JS('Worker')
@@ -132,9 +147,12 @@ extension type _WorkerOptions._(JSObject _) implements JSObject {
 
 extension type _Start._(JSObject _) implements JSObject {
   external _Start({
+    String name,
+    String? libraryName,
     JSAny? module,
     JSAny? library,
     JSArray<JSArray<JSString>> files,
+    JSArray<JSString> folders,
     String program,
     JSArray<JSString> environment,
     int filesLimit,

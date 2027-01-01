@@ -204,6 +204,49 @@ void main() {
     expect(SharedProject.open(ann.save()).textOf(file), 'x = 1');
   });
 
+  test('folders hold files, and stay without them', () {
+    final ann = SharedProject();
+    final bo = SharedProject();
+    void both(Uint8List edits) => bo.receive(edits);
+    void expectBoth(List<String> files, Set<String> folders) {
+      for (final project in [ann, bo]) {
+        expect(project.files.values, files);
+        expect(project.folders, folders);
+      }
+    }
+
+    both(ann.addFolder('docs'));
+    final (:file, :edits) = ann.add('game/parts/snake.py');
+    both(edits);
+    both(ann.add('main.py').edits);
+    expectBoth(
+      ['game/parts/snake.py', 'main.py'],
+      {'docs', 'game', 'game/parts'},
+    );
+
+    // A folder takes what is in it along, and no other that sounds like it.
+    both(ann.add('games.py').edits);
+    both(ann.renameFolder('game', 'docs/play'));
+    expectBoth(
+      ['docs/play/parts/snake.py', 'games.py', 'main.py'],
+      {'docs', 'docs/play', 'docs/play/parts'},
+    );
+
+    both(ann.rename(file, 'snake.py'));
+    expectBoth(
+      ['games.py', 'main.py', 'snake.py'],
+      {'docs', 'docs/play', 'docs/play/parts'},
+    );
+    both(ann.deleteFolder('docs/play'));
+    expectBoth(['games.py', 'main.py', 'snake.py'], {'docs'});
+
+    // What someone adds meanwhile isn't lost.
+    final late = bo.add('docs/new.py').edits;
+    both(ann.deleteFolder('docs'));
+    ann.receive(late);
+    expectBoth(['docs/new.py', 'games.py', 'main.py', 'snake.py'], {'docs'});
+  });
+
   test('a lot of edits at once give the same as one by one', () {
     final random = Random(1);
     final ann = _File();

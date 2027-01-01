@@ -6,13 +6,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:archive/archive.dart';
-import 'package:collection/collection.dart';
 import 'package:fluffychat/s_comm/code_editor/shared_project.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
 import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart';
 
-/// What someone saved, as the message in the chat tells it.
+/// What someone saved, as the event in the room tells it.
 class CodeSave {
   const CodeSave._({
     required this.senderId,
@@ -68,9 +67,14 @@ class CodeSave {
 
 /// The project of a chat, and its saves.
 ///
-/// A save is a message in the chat that points to an encrypted file with the
+/// A save is an event in the room that points to an encrypted file with the
 /// whole project and its history. All saves are related to the event that made
 /// the room, so the server can list them without going through the chat.
+///
+/// What a save says is encrypted like a message, but its type isn't. With a
+/// message's type the server would count it as unread and wake everyone's
+/// phones, as it can't know that it's only a save. So it isn't shown in the
+/// chat either. Saves from before 2027-01-02 are messages.
 class CodeSaves extends ChangeNotifier {
   CodeSaves._(this.room) {
     room.client.onTimelineEvent.stream
@@ -78,8 +82,7 @@ class CodeSaves extends ChangeNotifier {
         .listen((event) {
           // Our own is also told while it is on its way, and may not arrive.
           if (!event.status.isSynced) return;
-          final save = CodeSave.of(event);
-          if (save != null) _someoneSaved(save);
+          _someoneSent(event);
         });
   }
 
@@ -153,16 +156,40 @@ class CodeSaves extends ChangeNotifier {
     _saved = SharedProject.together(_saved, version);
   }
 
-  Future<void> _someoneSaved(CodeSave save) async {
+  Future<void> _someoneSent(Event event) async {
     try {
       // Not before [load], which then finds this one, too.
       if (!_isLoaded) return;
+      final save = CodeSave.of(await _decrypt(event));
+      if (save == null) return;
       await _merge(save);
       _hasUnreadable = false;
       notifyListeners();
     } catch (e, s) {
       Logs().w('Unable to take in a code save', e, s);
     }
+  }
+
+  static bool _isEncrypted(MatrixEvent event) =>
+      event.type == EventTypes.Encrypted ||
+      event.type == contentKey && event.content['algorithm'] != null;
+
+  /// The SDK only does this by itself for messages.
+  Future<Event> _decrypt(Event event) async {
+    final encryption = room.client.encryption;
+    if (encryption == null || !_isEncrypted(event)) return event;
+    return encryption.decryptRoomEvent(
+      Event(
+        type: EventTypes.Encrypted,
+        content: event.content,
+        eventId: event.eventId,
+        senderId: event.senderId,
+        originServerTs: event.originServerTs,
+        unsigned: event.unsigned,
+        room: room,
+      ),
+      waitForKeyBackupAndRetry: true,
+    );
   }
 
   /// The saves, the newest first, with null for one that can't be read here.
@@ -179,15 +206,7 @@ class CodeSaves extends ChangeNotifier {
     for (final matrixEvent in response.chunk) {
       var event = Event.fromMatrixEvent(matrixEvent, room);
       if (event.redacted) continue;
-      if (event.type == EventTypes.Encrypted) {
-        final encryption = room.client.encryption;
-        if (encryption != null) {
-          event = await encryption.decryptRoomEvent(
-            event,
-            waitForKeyBackupAndRetry: true,
-          );
-        }
-      }
+      event = await _decrypt(event);
       final save = CodeSave.of(event);
       final isUnreadable =
           event.type == EventTypes.Encrypted ||
@@ -231,10 +250,7 @@ class CodeSaves extends ChangeNotifier {
         filename: 'file',
         contentType: 'application/octet-stream',
       );
-      final eventId = await room.sendEvent({
-        // No sound or banner for it.
-        'msgtype': MessageTypes.Notice,
-        'body': describeCodeSave(changed),
+      await _send({
         contentKey: {
           'version': base64Encode(version),
           'changed': changed,
@@ -247,12 +263,30 @@ class CodeSaves extends ChangeNotifier {
         },
         'm.relates_to': {'rel_type': contentKey, 'event_id': await _root()},
       });
-      if (eventId == null) throw Exception('The save could not be sent');
       _remember(version);
     } finally {
       _isSaving = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _send(Map<String, Object?> content) async {
+    final client = room.client;
+    final encrypted = await client.encryption?.encryptGroupMessagePayload(
+      room.id,
+      content,
+      type: contentKey,
+    );
+    // It gives back what it got if the room isn't encrypted.
+    if (encrypted == null || encrypted['ciphertext'] == null) {
+      throw Exception('The save could not be encrypted');
+    }
+    await client.sendMessage(
+      room.id,
+      contentKey,
+      client.generateUniqueTransactionId(),
+      encrypted,
+    );
   }
 
   /// The event that made the room, which everyone in it can see.
@@ -268,15 +302,4 @@ class CodeSaves extends ChangeNotifier {
     );
     return _rootId = EventId(event['event_id'] as String);
   }
-}
-
-/// "Saved the shared code: main.py and util.py"
-String describeCodeSave(List<String> changed) {
-  const most = 3;
-  if (changed.isEmpty) return 'Saved the shared code';
-  final names = changed.length > most
-      ? [...changed.take(most - 1), '${changed.length - most + 1} more files']
-      : changed;
-  return 'Saved the shared code: '
-      '${[if (names.length > 1) names.slice(0, names.length - 1).join(', '), names.last].join(' and ')}';
 }

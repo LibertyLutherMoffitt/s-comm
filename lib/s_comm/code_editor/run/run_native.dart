@@ -11,16 +11,17 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
-import 'package:fluffychat/s_comm/code_editor/python/python_run.dart';
-import 'package:fluffychat/s_comm/code_editor/python/wasmtime.dart';
+import 'package:fluffychat/s_comm/code_editor/run/interpreter.dart';
+import 'package:fluffychat/s_comm/code_editor/run/run_events.dart';
+import 'package:fluffychat/s_comm/code_editor/run/wasmtime.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 /// Where [hook/build.dart] has a library for.
-bool get canRunPython => _canRunPython;
-final _canRunPython = switch (Abi.current()) {
+bool get canRunCode => _canRunCode;
+final _canRunCode = switch (Abi.current()) {
   Abi.androidArm64 || Abi.androidX64 => _hasLibrary,
   Abi.linuxX64 || Abi.linuxArm64 || Abi.windowsX64 => _hasLibrary,
   _ => false,
@@ -36,69 +37,77 @@ bool get _hasLibrary {
   }
 }
 
-/// Where Python is unpacked to, for tests.
+/// Where the interpreters are unpacked to, for tests.
 @visibleForTesting
-Directory? pythonFolder;
+Directory? interpretersFolder;
 
-PythonRun startPython({
+CodeRun startCode({
+  required Interpreter interpreter,
   required Map<String, String> files,
+  required Iterable<String> folders,
   required String program,
-  required void Function(PythonEvent event) onEvent,
-}) => _NativeRun(files, program, onEvent);
+  required void Function(RunEvent event) onEvent,
+}) => _NativeRun(interpreter, files, folders.toList(), program, onEvent);
 
-/// Python, made ready once for as long as the app is open.
-class _Python {
-  _Python(this.engine, this.module, this.folder);
+/// An [Interpreter], made ready once for as long as the app is open.
+class _Ready {
+  _Ready(this.engine, this.module, this.folder);
 
   final Handle engine;
   final Handle module;
+
+  /// With what programs see of it.
   final String folder;
 
-  static Future<_Python>? _ready;
+  static final _all = <Interpreter, Future<_Ready>>{};
 
-  static Future<_Python> load() => _ready ??= _load().onError((e, s) {
-    _ready = null;
-    return Future.error(e!, s);
-  });
+  static Future<_Ready> load(Interpreter interpreter) =>
+      _all[interpreter] ??= _load(interpreter).onError((e, s) {
+        _all.remove(interpreter);
+        return Future.error(e!, s);
+      });
 
-  static Future<_Python> _load() async {
-    final info = await rootBundle.loadString('assets/python/VERSION');
-    final root = pythonFolder ?? await getApplicationSupportDirectory();
-    final folder = Directory(p.join(root.path, 'python'));
+  static Future<_Ready> _load(Interpreter interpreter) async {
+    final Interpreter(:name, library: libraryName) = interpreter;
+    final info = await rootBundle.loadString('assets/$name/VERSION');
+    final root = interpretersFolder ?? await getApplicationSupportDirectory();
+    final folder = Directory(p.join(root.path, name));
     final version = File(p.join(folder.path, 'VERSION'));
-    final library = File(p.join(folder.path, 'root', 'lib', 'python314.zip'));
+    final library = Directory(p.join(folder.path, 'root', 'lib'));
     final config = wasm_config_new();
     wasmtime_config_epoch_interruption_set(config, true);
     final engine = wasm_engine_new_with_config(config);
     // Only s-comm writes to this folder, never the programs it runs. So what
-    // is in there can be trusted, which the compiled Python has to be.
+    // is in there can be trusted, which the compiled interpreter has to be.
     final isUnpacked =
         version.existsSync() && version.readAsStringSync() == info;
     if (!isUnpacked) {
       if (folder.existsSync()) folder.deleteSync(recursive: true);
-      library.parent.createSync(recursive: true);
-      final packed = await _asset('python314.zip.gz');
-      await compute(_unpack, (packed, library.path));
+      library.createSync(recursive: true);
+      if (libraryName != null) {
+        final packed = await _asset(name, libraryName);
+        await compute(_unpack, (packed, p.join(library.path, libraryName)));
+      }
     }
-    final compiled = p.join(folder.path, 'python.compiled');
+    final compiled = p.join(folder.path, '$name.compiled');
     var module = isUnpacked
         ? await compute(_openCompiled, (engine.address, compiled))
         : 0;
     if (module == 0) {
       // Also after an update of Wasmtime, or on another processor.
-      final packed = await _asset('python.wasm.gz');
+      final packed = await _asset(name, '$name.wasm');
       module = await compute(_compile, (engine.address, packed, compiled));
     }
     if (!isUnpacked) version.writeAsStringSync(info);
-    return _Python(
+    return _Ready(
       engine,
       Pointer.fromAddress(module),
       p.join(folder.path, 'root'),
     );
   }
 
-  static Future<Uint8List> _asset(String name) async =>
-      Uint8List.sublistView(await rootBundle.load('assets/python/$name'));
+  static Future<Uint8List> _asset(String folder, String name) async =>
+      Uint8List.sublistView(await rootBundle.load('assets/$folder/$name.gz'));
 
   static void _unpack((Uint8List, String) task) =>
       File(task.$2).writeAsBytesSync(gzip.decode(task.$1));
@@ -146,14 +155,22 @@ class _Python {
   });
 }
 
-class _NativeRun implements PythonRun {
-  _NativeRun(this._files, this._program, this._onEvent) {
+class _NativeRun implements CodeRun {
+  _NativeRun(
+    this._interpreter,
+    this._files,
+    this._folders,
+    this._program,
+    this._onEvent,
+  ) {
     _run();
   }
 
+  final Interpreter _interpreter;
   final Map<String, String> _files;
+  final List<String> _folders;
   final String _program;
-  final void Function(PythonEvent event) _onEvent;
+  final void Function(RunEvent event) _onEvent;
 
   /// Freed once the program has ended, and then null.
   Pointer<_Shared>? _shared = calloc<_Shared>();
@@ -163,59 +180,61 @@ class _NativeRun implements PythonRun {
 
   Future<void> _run() async {
     final port = ReceivePort();
-    PythonEvent? end;
+    RunEvent? end;
     try {
-      final python = await _Python.load();
-      final engine = _engine = python.engine;
+      final ready = await _Ready.load(_interpreter);
+      final engine = _engine = ready.engine;
       if (_shared!.ref.isStopped != 0) {
-        end = const PythonEnded(null);
+        end = const RunEnded(null);
         return;
       }
-      _onEvent(const PythonStarted());
+      _onEvent(const RunStarted());
       // Ends with a null, also when the isolate dies.
       await Isolate.spawn(
         _runProgram,
         _Start(
           engine: engine.address,
-          module: python.module.address,
+          module: ready.module.address,
           shared: _shared!.address,
-          python: python.folder,
+          interpreter: _interpreter,
+          folder: ready.folder,
           files: _files,
+          folders: _folders,
           program: _program,
           port: port.sendPort,
         ),
         onExit: port.sendPort,
       );
       await for (final message in port) {
-        if (message is! PythonEvent) break;
+        if (message is! RunEvent) break;
         switch (message) {
-          case PythonOutput(:final bytes):
+          case RunOutput(:final bytes):
             _shared!.ref.received += bytes.length;
             _onEvent(message);
-          case PythonWantsInput():
+          case RunWantsInput():
             _wantsInput = true;
             _giveInput();
-          case PythonStarted():
+          case RunStarted():
             break;
-          case PythonEnded() || PythonFailed():
+          case RunEnded() || RunFailed():
             end = message;
         }
       }
     } catch (e) {
-      end = PythonFailed('$e');
+      end = RunFailed('$e');
     } finally {
       port.close();
       final shared = _shared!;
       _shared = null;
       calloc.free(shared);
-      _onEvent(end ?? const PythonFailed('Python ended unexpectedly'));
+      _onEvent(end ?? RunFailed('${_interpreter.title} ended unexpectedly'));
     }
   }
 
   void _giveInput() {
     final shared = _shared;
     if (shared == null || !_wantsInput) return;
-    if (_input.isEmpty) return _onEvent(const PythonWantsInput());
+    if (_input.isEmpty) return _onEvent(const RunWantsInput());
     final bytes = _input.takeBytes();
     final n = min(bytes.length, _inputSize);
     for (var i = 0; i < n; i++) {
@@ -266,8 +285,10 @@ class _Start {
     required this.engine,
     required this.module,
     required this.shared,
-    required this.python,
+    required this.interpreter,
+    required this.folder,
     required this.files,
+    required this.folders,
     required this.program,
     required this.port,
   });
@@ -275,26 +296,34 @@ class _Start {
   final int engine;
   final int module;
   final int shared;
-  final String python;
+  final Interpreter interpreter;
+  final String folder;
   final Map<String, String> files;
+  final List<String> folders;
   final String program;
   final SendPort port;
 }
 
 void _runProgram(_Start start) {
-  final folder = Directory.systemTemp.createTempSync('s-comm-python-');
-  PythonEvent end;
+  final folder = Directory.systemTemp.createTempSync('s-comm-run-');
+  RunEvent end;
   try {
+    for (final name in start.folders) {
+      if (!isSafeCodePath(name)) continue;
+      Directory(
+        p.joinAll([folder.path, ...name.split('/')]),
+      ).createSync(recursive: true);
+    }
     for (final MapEntry(key: name, value: text) in start.files.entries) {
-      if (!isSafePythonPath(name)) continue;
+      if (!isSafeCodePath(name)) continue;
       File(p.joinAll([folder.path, ...name.split('/')]))
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(text);
     }
     final code = using((arena) => _Program(start, arena).run(folder.path));
-    end = PythonEnded(code, newFiles: _newFiles(folder, start.files));
+    end = RunEnded(code, newFiles: _newFiles(folder, start.files));
   } catch (e) {
-    end = PythonFailed('$e');
+    end = RunFailed('$e');
   }
   try {
     folder.deleteSync(recursive: true);
@@ -310,7 +339,7 @@ List<String> _newFiles(Directory folder, Map<String, String> files) => [
       p.split(p.relative(entry.path, from: folder.path)).join('/'),
 ]..removeWhere(files.containsKey);
 
-/// One run of Python. Wasmtime gives it its files and the time, and nothing
+/// One run of a program. Wasmtime gives it its files and the time, and nothing
 /// else. What it prints, reads and sleeps comes here (assets/python/s_comm.c).
 class _Program {
   _Program(this.start, this.arena)
@@ -383,25 +412,26 @@ class _Program {
 
     try {
       final context = wasmtime_store_context(store);
-      wasmtime_store_limiter(store, pythonMemoryLimit, -1, -1, -1, -1);
+      wasmtime_store_limiter(store, runMemoryLimit, -1, -1, -1, -1);
       // stop() sets the flag first, so it's seen here or ends the program.
       wasmtime_context_set_epoch_deadline(context, 1);
       if (shared.ref.isStopped != 0) return null;
 
       final wasi = wasi_config_new();
-      final args = ['python', '/${start.program}'];
+      final Interpreter(:name, :environment) = start.interpreter;
+      final args = [name, '/${start.program}'];
       wasi_config_set_argv(wasi, args.length, _names(args));
       wasi_config_set_env(
         wasi,
-        pythonEnvironment.length,
-        _names(pythonEnvironment.keys),
-        _names(pythonEnvironment.values),
+        environment.length,
+        _names(environment.keys),
+        _names(environment.values),
       );
       if (!wasi_config_preopen_dir(wasi, _name(folder), _name('/'), true) ||
           !wasi_config_preopen_dir(
             wasi,
-            _name(start.python),
-            _name('/python'),
+            _name(start.folder),
+            _name('/$name'),
             false,
           )) {
         throw StateError('Can’t open the folder of the program');
@@ -433,7 +463,7 @@ class _Program {
         6,
         main,
       )) {
-        throw StateError('Python has no start');
+        throw StateError('$name has no start');
       }
       final error = wasmtime_func_call_unchecked(
         context,
@@ -527,13 +557,13 @@ class _Program {
       _bytes(caller, _arg(args, 1), _arg(args, 2)),
     );
     _sent += bytes.length;
-    start.port.send(PythonOutput(bytes, isError: _arg(args, 0) != 0));
+    start.port.send(RunOutput(bytes, isError: _arg(args, 0) != 0));
     return _wait(() => _sent - shared.ref.received < 64 * 1024);
   }
 
   Handle _read(Handle caller, Pointer<Int64> args) {
     if (_input.isEmpty) {
-      start.port.send(const PythonWantsInput());
+      start.port.send(const RunWantsInput());
       final trap = _wait(() => shared.ref.inputLength > 0);
       if (trap != nullptr) return trap;
       // The other thread writes the text before the length. This gives its
@@ -564,7 +594,7 @@ class _Program {
 
   Handle _reserve(Handle caller, Pointer<Int64> args) {
     final size = args.value;
-    final fits = size >= 0 && size <= pythonFilesLimit - _written;
+    final fits = size >= 0 && size <= runFilesLimit - _written;
     if (fits) _written += size;
     args.cast<Int32>().value = fits ? 1 : 0;
     return nullptr;

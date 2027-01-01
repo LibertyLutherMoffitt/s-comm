@@ -10,7 +10,7 @@ import 'package:code_assets/code_assets.dart';
 import 'package:crypto/crypto.dart';
 import 'package:hooks/hooks.dart';
 
-/// The library that lib/s_comm/code_editor/python/wasmtime.dart calls.
+/// The library that lib/s_comm/code_editor/run/wasmtime.dart calls.
 ///
 /// Wasmtime only has builds for these systems. Elsewhere, like on 32 bit
 /// phones, the app has no Run button. The wheels on PyPI are the smallest
@@ -69,7 +69,7 @@ Future<void> main(List<String> args) => build(args, (input, output) async {
   output.assets.code.add(
     CodeAsset(
       package: input.packageName,
-      name: 's_comm/code_editor/python/wasmtime.dart',
+      name: 's_comm/code_editor/run/wasmtime.dart',
       linkMode: DynamicLoadingBundled(),
       file: library.uri,
     ),

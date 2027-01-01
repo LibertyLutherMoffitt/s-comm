@@ -5,7 +5,7 @@
 // The functions keep the names they have in C.
 // ignore_for_file: non_constant_identifier_names
 
-/// The parts of Wasmtime's C API (51.0.0) that running Python takes.
+/// The parts of Wasmtime's C API (51.0.0) that running programs takes.
 /// hook/build.dart adds the library to the app.
 library;
 

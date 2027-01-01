@@ -544,26 +544,38 @@ towards code rooms: chats for working on a project together.
 - **Merging:** `SharedProject` on [crdt_lf](https://pub.dev/packages/crdt_lf): one
   document with the files' names and a text for each file, so everything has one
   version and syncs at once. Undo only takes back your own edits.
-- **Saving:** `CodeSaves`. Save, Ctrl+S, or the last one closing the page sends a notice
-  ("Saved the shared code: main.py") that points to an encrypted, zipped file with the
-  whole project and its history. Saves are related (`top.ws42.scomm.code.save`) to the
+- **Folders** are in the files' names (`game/snake.py`). One that was made by hand, or lost
+  its last file, also has an entry of its own (`game/`), so it stays when it's empty. The
+  list makes, renames, moves and deletes them.
+- **Saving:** `CodeSaves`. Save, Ctrl+S, or the last one closing the page sends an event
+  that points to an encrypted, zipped file with the whole project and its history. Saves are related (`top.ws42.scomm.code.save`) to the
   event that made the room, so the server lists them without going through the chat.
   Saves made apart are merged. Nothing is saved when the app is killed before that.
+- **Saves are silent** (decided 2027-01-01). The server counts every encrypted message as
+  unread and wakes phones for it, as it can't see that it's only a notice. So a save has an
+  event type of its own, `top.ws42.scomm.code.save`, with what it says encrypted as in a
+  message. No push rule matches that, and the chat doesn't show it; "Saved versions" does.
+  s-comm from before that (unstable.17) doesn't see these saves. Its own, which were
+  messages, are still read.
 - **Who joins later** can't read earlier saves, like the chat's messages, until somebody
   saves again or has the files open at the same time.
 - **Python first** (`code_typing.dart`): a name without an ending gets `.py`, new lines
   go in after a `:`, Tab and Backspace go in steps of four spaces, Ctrl+/ makes comments.
   Other languages get colours by the file's ending.
-- **Running Python** (`python/`): Run or Ctrl+Enter runs the open file with the project's
-  other files. It runs for whoever pressed it, and only they see what it prints. It's the
-  official Python 3.14 compiled to WebAssembly (`assets/python/build.sh`, 6 MB), run by
-  Wasmtime, or by the browser on the web.
+- **Running Python and Lua** (`run/`): Run or Ctrl+Enter runs the open file with the
+  project's other files. It runs for whoever pressed it, and only they see what it prints.
+  They are the official Python 3.14 (`assets/python/build.sh`, 6 MB) and Lua 5.4
+  (`assets/lua/build.sh`, 0.1 MB) compiled to WebAssembly, run by Wasmtime, or by the
+  browser on the web. Another language takes an entry in `Interpreter` and its files.
 - **The sandbox:** code from others runs without asking, because it can't get at
   anything: it sees a temporary folder with the project and the standard library, and has
   no network, other programs or access to s-comm. It gets at most 512 MB of memory and
   writes at most 100 MB, and Stop ends it whatever it does. On the web it's in a worker,
   and WebAssembly can't reach JavaScript's `fetch` or storage (Pyodide can, so we don't
   use it).
+- **Lua** finds `game/board.lua` with `require("game.board")`. It has no `io.popen`, other
+  programs, temporary files, or modules written in C. Live messages have a smaller Lua of
+  their own, in Dart. In a browser it takes Chrome 137, Firefox 131 or Safari 18.4.
 - **What Python can't do there:** threads, sockets, pip packages, `zlib`, windows
   (`tkinter`, `pygame`). Files it writes are gone afterwards. 32 bit phones and Android 7
   have no Run button. `hook/build.dart` fetches Wasmtime, and `nix/wasmtime.nix` for Nix.

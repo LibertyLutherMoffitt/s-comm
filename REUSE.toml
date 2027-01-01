@@ -99,6 +99,16 @@ path = [
 SPDX-FileCopyrightText = "2001 Python Software Foundation"
 SPDX-License-Identifier = "Python-2.0.1"
 
+# Lua for the code editor, made by assets/lua/build.sh.
+[[annotations]]
+path = [
+    "assets/lua/LICENSE.txt",
+    "assets/lua/VERSION",
+    "assets/lua/*.gz",
+]
+SPDX-FileCopyrightText = "1994-2026 Lua.org, PUC-Rio"
+SPDX-License-Identifier = "MIT"
+
 # https://github.com/bjorn3/browser_wasi_shim 0.4.2, as it is on npm.
 [[annotations]]
 path = ["assets/python/browser_wasi_shim/**"]

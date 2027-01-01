@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// Linked into Python by build.sh, with wasm-ld's --wrap. What a program
+// Linked into Python and Lua by their build.sh, with wasm-ld's --wrap. What a program
 // prints, reads and sleeps goes to s-comm instead of to WASI, so that s-comm
 // can show it and stop it. s-comm also counts what it writes to files.
 

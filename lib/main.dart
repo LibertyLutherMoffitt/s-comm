@@ -10,7 +10,7 @@ import 'dart:ui';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/s_comm/browser_back.dart';
-import 'package:fluffychat/s_comm/code_editor/python/python_licenses.dart';
+import 'package:fluffychat/s_comm/code_editor/run/run_licenses.dart';
 import 'package:fluffychat/s_comm/desktop_tray.dart';
 import 'package:fluffychat/s_comm/desktop_video_player.dart';
 import 'package:fluffychat/s_comm/events/known_events.dart';
@@ -85,7 +85,7 @@ void main(List<String> args) => runZonedGuarded(() async {
   await SCommSystemFont.init();
   await SCommFonts.init();
   SCommSpellKeys.init(); // s-comm: spell checking
-  addPythonLicenses(); // s-comm: the code editor's Python
+  addRunLicenses(); // s-comm: what runs the code editor's programs
   await SCommTray.init(args); // s-comm: keep running in the tray
   Logs().i('Welcome to ${AppSettings.applicationName.value} <3');
 
