@@ -5,35 +5,40 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:fluffychat/s_comm/code_editor/python/python.dart';
-import 'package:fluffychat/s_comm/code_editor/python/python_run.dart';
+import 'package:fluffychat/s_comm/code_editor/run/interpreter.dart';
+import 'package:fluffychat/s_comm/code_editor/run/run_code.dart';
+import 'package:fluffychat/s_comm/code_editor/run/run_events.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The code editor's Python, whose library and sandbox depend on the system.
-Future<void> python(WidgetTester tester) async {
-  expect(canRunPython, isTrue);
+/// The code editor's Python and Lua, whose library and sandbox depend on the
+/// system.
+Future<void> runCode(WidgetTester tester) async {
+  expect(canRunCode, isTrue);
   Future<(int?, String)> run(
     String code, {
-    void Function(PythonRun run)? onOutput,
+    Interpreter interpreter = Interpreter.python,
+    void Function(CodeRun run)? onOutput,
   }) async {
     final end = Completer<int?>();
     final out = StringBuffer();
-    late final PythonRun program;
-    program = startPython(
-      files: {'main.py': code, 'util.py': 'x = 42'},
-      program: 'main.py',
+    late final CodeRun program;
+    program = startCode(
+      interpreter: interpreter,
+      files: {'main': code, 'util.py': 'x = 42', 'lib/util.lua': 'return 42'},
+      folders: const [],
+      program: 'main',
       onEvent: (event) {
         switch (event) {
-          case PythonStarted():
+          case RunStarted():
             break;
-          case PythonOutput(:final bytes):
+          case RunOutput(:final bytes):
             out.write(utf8.decode(bytes));
             onOutput?.call(program);
-          case PythonWantsInput():
+          case RunWantsInput():
             program.enter('hi');
-          case PythonEnded(:final code):
+          case RunEnded(:final code):
             end.complete(code);
-          case PythonFailed(:final message):
+          case RunFailed(:final message):
             end.completeError(message);
         }
       },
@@ -59,4 +64,11 @@ try: f()
 except RecursionError: print("deep")
 ''');
   expect(deep, (0, 'deep\n'));
+  expect(
+    await run(
+      'print(io.read(), require("lib.util"), (pcall(error)))',
+      interpreter: Interpreter.lua,
+    ),
+    (0, 'hi\t42\tfalse\n'),
+  );
 }

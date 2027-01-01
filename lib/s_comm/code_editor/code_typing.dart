@@ -164,8 +164,23 @@ class CodeTyping extends TextInputFormatter {
 
   final String language;
 
-  static final _opensBlock = RegExp(r':\s*(#.*)?$');
-  static final _endsBlock = RegExp(r'^\s*(return|pass|break|continue|raise)\b');
+  /// The lines after which the next one goes in, and out.
+  static final _blocks = {
+    'python': (
+      opens: RegExp(r':\s*(#.*)?$'),
+      ends: RegExp(r'^\s*(return|pass|break|continue|raise)\b'),
+    ),
+    'lua': (
+      opens: RegExp(
+        r'(\b(then|do|else|repeat)|\bfunction\b[^()]*\([^()]*\)|[{(])'
+        r'\s*(--.*)?$',
+      ),
+      ends: RegExp(r'^\s*(return|break|goto)\b'),
+    ),
+  };
+
+  /// What goes out a step once it's typed, as it closes a block.
+  static final _closesBlock = {'lua': RegExp(r'^[ \t]+(end|else|until|[})])$')};
 
   @override
   TextEditingValue formatEditUpdate(
@@ -181,6 +196,9 @@ class CodeTyping extends TextInputFormatter {
         newValue.text[old.start] == '\n') {
       return _newLine(newValue, cursor);
     }
+    if (old.isCollapsed && grownBy == 1 && cursor == old.start + 1) {
+      return _closeBlock(newValue, cursor);
+    }
     if (old.isCollapsed && grownBy == -1 && cursor == old.start - 1) {
       return _deleteIndent(oldValue, newValue);
     }
@@ -190,18 +208,52 @@ class CodeTyping extends TextInputFormatter {
   TextEditingValue _newLine(TextEditingValue value, int cursor) {
     final text = value.text;
     final line = text.substring(_lineStart(text, cursor - 1), cursor - 1);
-    var indent = RegExp(r'^[ \t]*').stringMatch(line)!;
-    if (language == 'python') {
-      final step = codeIndent(text, language);
-      if (_opensBlock.hasMatch(line)) {
-        indent += step;
-      } else if (_endsBlock.hasMatch(line) && indent.endsWith(step)) {
-        indent = indent.substring(step.length);
-      }
-    }
+    final indent = _indentAfter(line, codeIndent(text, language));
     return TextEditingValue(
       text: text.replaceRange(cursor, cursor, indent),
       selection: TextSelection.collapsed(offset: cursor + indent.length),
+    );
+  }
+
+  String _indentAfter(String line, String step) {
+    final indent = _indentOf(line);
+    final blocks = _blocks[language];
+    if (blocks == null) return indent;
+    if (blocks.opens.hasMatch(line)) return '$indent$step';
+    return blocks.ends.hasMatch(line) ? _stepOut(indent, step) : indent;
+  }
+
+  static String _indentOf(String line) => RegExp(r'^[ \t]*').stringMatch(line)!;
+
+  static String _stepOut(String indent, String step) => indent.endsWith(step)
+      ? indent.substring(0, indent.length - step.length)
+      : indent;
+
+  /// Only if the line is still as far in as what's in the block. Otherwise
+  /// someone already moved it.
+  TextEditingValue _closeBlock(TextEditingValue value, int cursor) {
+    final text = value.text;
+    final start = _lineStart(text, cursor);
+    final line = text.substring(start, cursor);
+    if (_closesBlock[language]?.hasMatch(line) != true) return value;
+    if (cursor < text.length && text[cursor] != '\n') return value;
+    final before = text
+        .substring(0, start)
+        .split('\n')
+        .lastWhere((line) => line.trim().isNotEmpty, orElse: () => '');
+    final step = codeIndent(text, language);
+    final indent = _indentOf(line);
+    final blocks = _blocks[language]!;
+    final inBlock = blocks.opens.hasMatch(before)
+        ? '${_indentOf(before)}$step'
+        : _indentOf(before);
+    if (indent != inBlock) return value;
+    final out = _stepOut(indent, step);
+    return TextEditingValue(
+      text: text.replaceRange(start, start + indent.length, out),
+      selection: TextSelection.collapsed(
+        offset: cursor - indent.length + out.length,
+      ),
     );
   }
 

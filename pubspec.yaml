@@ -147,7 +147,10 @@ flutter:
       platforms: [web, linux, windows]
     - LICENSES/LicenseRef-SCOWL.txt
     - assets/vodozemac/0.10.0/
-    # s-comm: Python for the code editor, see assets/python/build.sh.
+    # s-comm: Lua and Python for the code editor, see their build.sh.
+    - assets/lua/VERSION
+    - assets/lua/LICENSE.txt
+    - assets/lua/lua.wasm.gz
     - assets/python/VERSION
     - LICENSES/Python-2.0.1.txt
     - assets/python/LICENSE-wasmtime.txt

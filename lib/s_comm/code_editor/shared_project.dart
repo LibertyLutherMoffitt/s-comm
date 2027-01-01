@@ -43,12 +43,22 @@ bool _isHighSurrogate(int unit) => unit & 0xFC00 == 0xD800;
 
 bool _isLowSurrogate(int unit) => unit & 0xFC00 == 0xDC00;
 
+/// The folder that something is in, or nothing for the project itself.
+String codeFolderOf(String path) {
+  final slash = path.lastIndexOf('/');
+  return slash < 0 ? '' : path.substring(0, slash);
+}
+
+/// Whether something is in [folder], also further down.
+bool isInCodeFolder(String path, String folder) =>
+    folder.isEmpty || path.startsWith('$folder/');
+
 /// What edits from another device changed here.
 typedef ReceivedEdits = ({
   /// The edits to each file, each on top of the one before.
   Map<String, List<TextEdit>> files,
 
-  /// Whether a file was added, renamed or deleted.
+  /// Whether a file or folder was added, renamed or deleted.
   bool names,
 });
 
@@ -92,15 +102,38 @@ class SharedProject {
 
   /// The files' names by their ids, in the order to show them. Two people may
   /// have given the same name at the same time.
+  ///
+  /// A file in a folder has the folder in its name, as in `game/snake.py`.
   Map<String, String> get files => {
-    for (final MapEntry(:key, :value) in _names.value.entries.sorted(
-      (a, b) => switch (compareAsciiLowerCaseNatural(a.value, b.value)) {
-        0 => a.key.compareTo(b.key),
-        final order => order,
-      },
-    ))
+    for (final MapEntry(:key, :value)
+        in _names.value.entries
+            .where((entry) => !_isFolder(entry.value))
+            .sorted(
+              (a, b) =>
+                  switch (compareAsciiLowerCaseNatural(a.value, b.value)) {
+                    0 => a.key.compareTo(b.key),
+                    final order => order,
+                  },
+            ))
       key: value,
   };
+
+  /// The folders that were made, which stay when they are empty, are in
+  /// [_names] too, with a slash at the end.
+  static bool _isFolder(String name) => name.endsWith('/');
+
+  /// All folders, also those that are only in a file's name.
+  Set<String> get folders {
+    final folders = <String>{};
+    for (final name in _names.value.values) {
+      // For `game/`, this is the folder itself.
+      var folder = codeFolderOf(name);
+      while (folder.isNotEmpty && folders.add(folder)) {
+        folder = codeFolderOf(folder);
+      }
+    }
+    return folders;
+  }
 
   CRDTFugueTextHandler _handler(String file) =>
       _document.handler(CRDTFugueTextHandler.spec, 'file:$file');
@@ -183,10 +216,47 @@ class SharedProject {
       _change(() => _names.set(file, name));
 
   /// A file that someone else deletes at the same time stays deleted.
-  Uint8List rename(String file, String name) =>
-      _change(() => _names.update(file, name));
+  Uint8List rename(String file, String name) => _change(() {
+    _keepFolderOf(file);
+    _names.update(file, name);
+  });
 
-  Uint8List delete(String file) => _change(() => _names.delete(file));
+  Uint8List delete(String file) => _change(() {
+    _keepFolderOf(file);
+    _names.delete(file);
+  });
+
+  Uint8List addFolder(String folder) => _change(() => _makeFolder(folder));
+
+  void _makeFolder(String folder) =>
+      _names.set(_document.newHandlerId(), '$folder/');
+
+  /// A folder stays when its last file goes.
+  void _keepFolderOf(String file) {
+    final names = {..._names.value};
+    final folder = codeFolderOf(names.remove(file) ?? '');
+    if (folder.isEmpty) return;
+    if (!names.values.any((name) => isInCodeFolder(name, folder))) {
+      _makeFolder(folder);
+    }
+  }
+
+  /// Renames or moves a folder with everything in it. What someone else puts in
+  /// at the same time stays in the old one.
+  Uint8List renameFolder(String folder, String name) => _change(() {
+    for (final MapEntry(:key, :value) in {..._names.value}.entries) {
+      if (isInCodeFolder(value, folder)) {
+        _names.update(key, '$name${value.substring(folder.length)}');
+      }
+    }
+  });
+
+  /// Deletes a folder with everything in it.
+  Uint8List deleteFolder(String folder) => _change(() {
+    for (final MapEntry(:key, :value) in {..._names.value}.entries) {
+      if (isInCodeFolder(value, folder)) _names.delete(key);
+    }
+  });
 
   /// Makes an edit here, and returns it for the other devices.
   ///

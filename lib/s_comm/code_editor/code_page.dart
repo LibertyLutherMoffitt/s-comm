@@ -10,9 +10,10 @@ import 'package:fluffychat/s_comm/code_editor/code_file_list.dart';
 import 'package:fluffychat/s_comm/code_editor/code_history.dart';
 import 'package:fluffychat/s_comm/code_editor/code_saves.dart';
 import 'package:fluffychat/s_comm/code_editor/code_session.dart';
-import 'package:fluffychat/s_comm/code_editor/python/python.dart';
-import 'package:fluffychat/s_comm/code_editor/python/python_panel.dart';
-import 'package:fluffychat/s_comm/code_editor/python/python_program.dart';
+import 'package:fluffychat/s_comm/code_editor/run/code_program.dart';
+import 'package:fluffychat/s_comm/code_editor/run/interpreter.dart';
+import 'package:fluffychat/s_comm/code_editor/run/output_panel.dart';
+import 'package:fluffychat/s_comm/code_editor/run/run_code.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:flutter/services.dart';
@@ -34,7 +35,7 @@ class _CodePageState extends State<CodePage> {
   CodeConnection? _connection;
   CodeSaves? _saves;
   Object? _error;
-  PythonProgram? _program;
+  CodeProgram? _program;
 
   @override
   void didChangeDependencies() {
@@ -75,21 +76,28 @@ class _CodePageState extends State<CodePage> {
   /// Runs the open file, here only. The others don't see what it prints.
   void _run() {
     final session = _connection?.session;
-    final name = session == null ? null : _pythonFile(session);
+    final name = session == null ? null : _programIn(session);
     if (name != null) _start(name);
   }
 
-  static String? _pythonFile(CodeSession session) {
+  /// The name of the open file, if it can run.
+  static String? _programIn(CodeSession session) {
     final name = session.project.files[session.controller?.file];
-    return canRunPython && name != null && name.endsWith('.py') ? name : null;
+    return canRunCode && name != null && Interpreter.of(name) != null
+        ? name
+        : null;
   }
 
   void _start(String name) {
+    final interpreter = Interpreter.of(name);
+    if (interpreter == null) return;
     final project = _connection!.session.project;
     _program?.dispose();
     setState(() {
-      _program = PythonProgram(
+      _program = CodeProgram(
+        interpreter: interpreter,
         name: name,
+        folders: project.folders,
         files: {
           for (final MapEntry(key: file, value: name) in project.files.entries)
             name: project.textOf(file),
@@ -162,7 +170,7 @@ class _CodePageState extends State<CodePage> {
               ],
             ),
             actions: [
-              if (_pythonFile(session) case final name?)
+              if (_programIn(session) case final name?)
                 IconButton(
                   tooltip: 'Run $name',
                   icon: const Icon(Icons.play_arrow_outlined),
@@ -208,7 +216,7 @@ class _CodePageState extends State<CodePage> {
               onRetry: _load,
               output: switch (_program) {
                 null => null,
-                final program => PythonPanel(
+                final program => OutputPanel(
                   program: program,
                   onRunAgain: () => _start(program.name),
                   onClose: _closeProgram,

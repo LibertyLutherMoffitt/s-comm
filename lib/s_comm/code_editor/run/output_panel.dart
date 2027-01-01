@@ -2,30 +2,30 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:fluffychat/s_comm/code_editor/python/python_program.dart';
+import 'package:fluffychat/s_comm/code_editor/run/code_program.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/utils/code_highlight_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What a program prints, and a line to answer it.
-class PythonPanel extends StatefulWidget {
-  const PythonPanel({
+class OutputPanel extends StatefulWidget {
+  const OutputPanel({
     super.key,
     required this.program,
     required this.onRunAgain,
     required this.onClose,
   });
 
-  final PythonProgram program;
+  final CodeProgram program;
   final VoidCallback onRunAgain;
   final VoidCallback onClose;
 
   @override
-  State<PythonPanel> createState() => _PythonPanelState();
+  State<OutputPanel> createState() => _OutputPanelState();
 }
 
-class _PythonPanelState extends State<PythonPanel> {
+class _OutputPanelState extends State<OutputPanel> {
   static const _style = TextStyle(
     fontFamily: SCommFonts.jetBrainsMono,
     fontSize: 13,
@@ -45,7 +45,7 @@ class _PythonPanelState extends State<PythonPanel> {
   }
 
   @override
-  void didUpdateWidget(PythonPanel oldWidget) {
+  void didUpdateWidget(OutputPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.program == widget.program) return;
     oldWidget.program.removeListener(_onChange);
@@ -89,7 +89,7 @@ class _PythonPanelState extends State<PythonPanel> {
     return ListenableBuilder(
       listenable: program,
       builder: (context, _) {
-        final hasEnded = program.state == PythonState.ended;
+        final hasEnded = program.state == RunState.ended;
         return Column(
           crossAxisAlignment: .stretch,
           children: [
@@ -100,9 +100,9 @@ class _PythonPanelState extends State<PythonPanel> {
                   Expanded(
                     child: Text(
                       '${program.name}: ${switch (program.state) {
-                        PythonState.loading => 'Starting Python…',
-                        PythonState.running => program.wantsInput ? 'Waiting for you to type' : 'Running',
-                        PythonState.ended => program.result,
+                        RunState.loading => 'Starting ${program.interpreter.title}…',
+                        RunState.running => program.wantsInput ? 'Waiting for you to type' : 'Running',
+                        RunState.ended => program.result,
                       }}',
                       style: Theme.of(context).textTheme.bodySmall,
                       maxLines: 2,
@@ -163,11 +163,11 @@ class _PythonPanelState extends State<PythonPanel> {
                             TextSpan(
                               text: text,
                               style: switch (kind) {
-                                PythonTextKind.output => null,
-                                PythonTextKind.error => const TextStyle(
+                                RunTextKind.output => null,
+                                RunTextKind.error => const TextStyle(
                                   color: Color(0xffe5757d),
                                 ),
-                                PythonTextKind.input => const TextStyle(
+                                RunTextKind.input => const TextStyle(
                                   color: Color(0xff98c379),
                                 ),
                               },

@@ -4,7 +4,6 @@
 
 import 'package:fluffychat/s_comm/code_editor/code_colors.dart';
 import 'package:fluffychat/s_comm/code_editor/code_file_list.dart';
-import 'package:fluffychat/s_comm/code_editor/code_saves.dart';
 import 'package:fluffychat/s_comm/code_editor/code_typing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +55,40 @@ void main() {
     expect(type('x|', 'y'), 'xy|');
   });
 
+  test('a new line in Lua starts where it belongs', () {
+    String lua(String marked, String typed) =>
+        type(marked, typed, language: 'lua');
+    for (final line in [
+      'if x then',
+      'else',
+      'for i = 1, 3 do -- why',
+      'repeat',
+      'function M.f(a, b)',
+      'local f = function()',
+      'local t = {',
+      'print(',
+    ]) {
+      expect(lua('  $line|', '\n'), '  $line\n    |');
+    }
+    for (final line in ['x = 1', 'if x then y() end', 'f(1, 2)', 'weekend']) {
+      expect(lua('  $line|', '\n'), '  $line\n  |');
+    }
+    expect(lua('  return x|', '\n'), '  return x\n|');
+  });
+
+  test('what closes a block in Lua goes out', () {
+    String lua(String marked, String typed) =>
+        type(marked, typed, language: 'lua');
+    expect(lua('if x then\n  y()\n  en|', 'd'), 'if x then\n  y()\nend|');
+    expect(lua('if x then\n  els|', 'e'), 'if x then\nelse|');
+    expect(lua('  t = {\n    |\n', '}'), '  t = {\n  }|\n');
+    // It's already there, or is something else.
+    expect(lua('  if x then\n  en|', 'd'), '  if x then\n  end|');
+    expect(lua('do\n  return 1\nen|', 'd'), 'do\n  return 1\nend|');
+    expect(lua('if x then\n  y = en|', 'd'), 'if x then\n  y = end|');
+    expect(type('if x:\n  en|', 'd'), 'if x:\n  end|');
+  });
+
   test('Backspace takes a whole indent', () {
     expect(type('if x:\n        |', ''), 'if x:\n    |');
     expect(type('      |x', ''), '    |x');
@@ -104,33 +137,31 @@ void main() {
   test('file names', () {
     expect(completeCodeFileName(' main '), 'main.py');
     expect(completeCodeFileName('game/read.me'), 'game/read.me');
-    expect(codeFileNameProblem('main', ['util.py']), isNull);
-    expect(codeFileNameProblem('game/main.py', []), isNull);
+    expect(completeCodeFileName('main', ending: '.lua'), 'main.lua');
+    String? problem(
+      String path, {
+      List<String> files = const ['main.py', 'game/board.py'],
+      List<String> folders = const ['game', 'Empty'],
+    }) => codeNameProblem(path, files: files, folders: folders);
+    expect(problem('util.py'), isNull);
+    expect(problem('game/main.py'), isNull);
+    expect(problem('new/main.py'), isNull);
     for (final bad in [
       '',
       ' ',
+      'game/',
       '/etc/x.py',
       'a//b.py',
       '../x.py',
       'a/../b.py',
       r'a\b.py',
       'C:x.py',
-      'Main',
+      'Main.py',
+      'GAME/Board.py',
+      'empty',
+      'main.py/x.py',
     ]) {
-      expect(codeFileNameProblem(bad, ['main.py']), isNotNull, reason: bad);
+      expect(problem(bad), isNotNull, reason: bad);
     }
-  });
-
-  test('a save says what is in it', () {
-    expect(describeCodeSave([]), 'Saved the shared code');
-    expect(describeCodeSave(['a.py']), 'Saved the shared code: a.py');
-    expect(
-      describeCodeSave(['a.py', 'b.py', 'c.py']),
-      'Saved the shared code: a.py, b.py and c.py',
-    );
-    expect(
-      describeCodeSave(['a.py', 'b.py', 'c.py', 'd.py']),
-      'Saved the shared code: a.py, b.py and 2 more files',
-    );
   });
 }

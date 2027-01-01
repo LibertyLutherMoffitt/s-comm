@@ -5,37 +5,50 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:fluffychat/s_comm/code_editor/python/python.dart';
-import 'package:fluffychat/s_comm/code_editor/python/python_run.dart';
+import 'package:fluffychat/s_comm/code_editor/run/interpreter.dart';
+import 'package:fluffychat/s_comm/code_editor/run/run_code.dart';
+import 'package:fluffychat/s_comm/code_editor/run/run_events.dart';
 import 'package:flutter/foundation.dart';
 
-enum PythonTextKind { output, error, input }
+enum RunTextKind { output, error, input }
 
-enum PythonState { loading, running, ended }
+enum RunState { loading, running, ended }
 
 /// A program that runs or ran, with what it printed.
-class PythonProgram extends ChangeNotifier {
-  PythonProgram({
+class CodeProgram extends ChangeNotifier {
+  CodeProgram({
+    required this.interpreter,
     required Map<String, String> files,
+    Iterable<String> folders = const [],
     required this.name,
     @visibleForTesting
-    PythonRun Function({
+    CodeRun Function({
+          required Interpreter interpreter,
           required Map<String, String> files,
+          required Iterable<String> folders,
           required String program,
-          required void Function(PythonEvent event) onEvent,
+          required void Function(RunEvent event) onEvent,
         })
         start =
-        startPython,
+        startCode,
   }) {
-    _run = start(files: files, program: name, onEvent: _onEvent);
+    _run = start(
+      interpreter: interpreter,
+      files: files,
+      folders: folders,
+      program: name,
+      onEvent: _onEvent,
+    );
   }
+
+  final Interpreter interpreter;
 
   /// The file that was started.
   final String name;
-  late final PythonRun _run;
+  late final CodeRun _run;
 
-  PythonState get state => _state;
-  PythonState _state = PythonState.loading;
+  RunState get state => _state;
+  RunState _state = RunState.loading;
 
   bool get wantsInput => _wantsInput;
   bool _wantsInput = false;
@@ -45,8 +58,8 @@ class PythonProgram extends ChangeNotifier {
   String _result = '';
 
   /// What it printed and was given, without the oldest if it's very long.
-  List<(PythonTextKind, String)> get text => _text;
-  final _text = <(PythonTextKind, String)>[];
+  List<(RunTextKind, String)> get text => _text;
+  final _text = <(RunTextKind, String)>[];
   int _length = 0;
 
   /// Whether [text] is missing the beginning.
@@ -56,17 +69,17 @@ class PythonProgram extends ChangeNotifier {
   @visibleForTesting
   static const maxLength = 50000;
 
-  late final _output = _decoder(PythonTextKind.output);
-  late final _errors = _decoder(PythonTextKind.error);
+  late final _output = _decoder(RunTextKind.output);
+  late final _errors = _decoder(RunTextKind.error);
   Timer? _notify;
   bool _isDisposed = false;
 
   /// Characters can come in pieces.
-  ByteConversionSink _decoder(PythonTextKind kind) => const Utf8Decoder(
+  ByteConversionSink _decoder(RunTextKind kind) => const Utf8Decoder(
     allowMalformed: true,
   ).startChunkedConversion(_TextSink((text) => _add(kind, text)));
 
-  void _add(PythonTextKind kind, String text) {
+  void _add(RunTextKind kind, String text) {
     if (text.isEmpty) return;
     _length += text.length;
     if (_text.lastOrNull case (
@@ -91,24 +104,24 @@ class PythonProgram extends ChangeNotifier {
     }
   }
 
-  void _onEvent(PythonEvent event) {
+  void _onEvent(RunEvent event) {
     if (_isDisposed) return;
     switch (event) {
-      case PythonStarted():
-        _state = PythonState.running;
-      case PythonOutput(:final bytes, :final isError):
+      case RunStarted():
+        _state = RunState.running;
+      case RunOutput(:final bytes, :final isError):
         (isError ? _errors : _output).add(bytes);
-      case PythonWantsInput():
+      case RunWantsInput():
         _wantsInput = true;
-      case PythonEnded(:final code, :final newFiles):
+      case RunEnded(:final code, :final newFiles):
         _end(switch (code) {
           null => 'Stopped',
           0 => 'Finished',
           _ => 'Ended with an error ($code)',
         }, newFiles);
-      case PythonFailed(:final message):
-        _add(PythonTextKind.error, '$message\n');
-        _end('Python itself failed', const []);
+      case RunFailed(:final message):
+        _add(RunTextKind.error, '$message\n');
+        _end('${interpreter.title} itself failed', const []);
     }
     // Programs can print much faster than it can be drawn.
     _notify ??= Timer(const Duration(milliseconds: 50), () {
@@ -118,7 +131,7 @@ class PythonProgram extends ChangeNotifier {
   }
 
   void _end(String result, List<String> newFiles) {
-    _state = PythonState.ended;
+    _state = RunState.ended;
     _wantsInput = false;
     _result = newFiles.isEmpty
         ? result
@@ -127,9 +140,9 @@ class PythonProgram extends ChangeNotifier {
   }
 
   void enter(String text) {
-    if (_state == PythonState.ended) return;
+    if (_state == RunState.ended) return;
     _wantsInput = false;
-    _add(PythonTextKind.input, '$text\n');
+    _add(RunTextKind.input, '$text\n');
     _run.enter(text);
     notifyListeners();
   }

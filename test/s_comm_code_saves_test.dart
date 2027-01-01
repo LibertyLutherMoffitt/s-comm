@@ -153,10 +153,12 @@ void main() {
       'main.py': 'secret = 1',
     });
 
-    // The chat shows it, and the server can't read it.
+    // The chat doesn't show it, and the server can't read it.
     final timeline = await anns.room.getTimeline();
-    final shown = timeline.events.filterByVisibleInGui().first;
-    expect(shown.body, 'Saved the shared code: main.py and util.py');
+    expect(
+      timeline.events.filterByVisibleInGui().where((event) => !event.isState),
+      isEmpty,
+    );
     timeline.cancelSubscriptions();
     if (_realServer == null) {
       final seen = [
@@ -167,6 +169,61 @@ void main() {
       expect(seen, isNot(contains('secret')));
     }
   });
+
+  test('nobody is notified', () async {
+    final ann = await join('ann');
+    final bo = await join('bo');
+    final room = await makeRoom(ann, [bo]);
+    final bosRoom = bo.getRoomById(RoomId(room))!;
+    // Where the chat's list got to, and what a push rule could match.
+    final before = bosRoom.lastEvent?.eventId;
+    final sent = <Event>[];
+    final subscription = bo.onTimelineEvent.stream.listen(sent.add);
+    final anns = open(ann, room);
+    anns.project.add('main.py');
+    await anns.save();
+    await sync();
+    await subscription.cancel();
+    expect(sent.single.type, CodeSaves.contentKey);
+    expect(sent.single.content['ciphertext'], isNotNull);
+    expect(bo.pushruleEvaluator.match(sent.single).notify, isFalse);
+    expect(bosRoom.lastEvent?.eventId, before);
+    expect(bosRoom.notificationCount, 0);
+  });
+
+  test('reads saves that are messages, from before 2027-01-02', () async {
+    final ann = await join('ann');
+    final bo = await join('bo');
+    final room = await makeRoom(ann, [bo]);
+    final anns = open(ann, room);
+    anns.project.add('main.py');
+    await anns.save();
+    final save = (await anns.list()).saves.single!;
+    final create = anns.room.getState(EventTypes.RoomCreate)! as MatrixEvent;
+    server.events.removeLast();
+    await anns.room.sendEvent({
+      'msgtype': MessageTypes.Notice,
+      'body': 'Saved the shared code: main.py',
+      CodeSaves.contentKey: {
+        'version': base64Encode(save.version),
+        'changed': save.changed,
+        'file': {
+          'url': '${save.url}',
+          'k': save.key.k,
+          'iv': save.key.iv,
+          'sha256': save.key.sha256,
+        },
+      },
+      'm.relates_to': {
+        'rel_type': CodeSaves.contentKey,
+        'event_id': create.eventId,
+      },
+    });
+    await sync();
+    final bos = open(bo, room);
+    await bos.load();
+    expect(textsOf(bos.project), {'main.py': ''});
+  }, skip: _realServer != null);
 
   test('saves that were made apart come together', () async {
     final ann = await join('ann');

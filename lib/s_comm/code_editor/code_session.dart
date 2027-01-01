@@ -147,11 +147,42 @@ class CodeSession extends ChangeNotifier {
   void addFile(String name) {
     final (:file, :edits) = project.add(name);
     _sendEdits(edits);
+    _showInList(name);
     open(file);
+  }
+
+  /// The folders that are closed in the list here.
+  final Set<String> closedFolders = {};
+
+  void toggleFolder(String folder) {
+    if (!closedFolders.remove(folder)) closedFolders.add(folder);
+    notifyListeners();
+  }
+
+  /// Opens the folders that [path] is in.
+  void _showInList(String path) =>
+      closedFolders.removeWhere((folder) => isInCodeFolder(path, folder));
+
+  void addFolder(String folder) {
+    _sendEdits(project.addFolder(folder));
+    _showInList(folder);
+    notifyListeners();
+  }
+
+  void renameFolder(String folder, String name) {
+    _sendEdits(project.renameFolder(folder, name));
+    _showInList(name);
+    _namesChanged();
+  }
+
+  void deleteFolder(String folder) {
+    _sendEdits(project.deleteFolder(folder));
+    _namesChanged();
   }
 
   void renameFile(String file, String name) {
     _sendEdits(project.rename(file, name));
+    _showInList(name);
     _namesChanged();
   }
 

@@ -1,4 +1,4 @@
-# The library that runs Python for the code editor. hook/build.dart downloads
+# The library that runs programs for the code editor. hook/build.dart downloads
 # it, which the Nix sandbox doesn't allow, and takes it from hook/ if it's
 # there. To update: take the addresses and checksums from hook/build.dart
 # (`nix hash convert --hash-algo sha256 <checksum>`).

@@ -8,8 +8,8 @@ import 'dart:io';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/code_editor/code_editor.dart';
 import 'package:fluffychat/s_comm/code_editor/code_saves.dart';
-import 'package:fluffychat/s_comm/code_editor/python/python_native.dart';
-import 'package:fluffychat/s_comm/code_editor/python/python_panel.dart';
+import 'package:fluffychat/s_comm/code_editor/run/output_panel.dart';
+import 'package:fluffychat/s_comm/code_editor/run/run_native.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -114,7 +114,8 @@ void main() {
     await settle();
     await newFile('game/board.py');
     expect(find.text('snake.py'), findsOneWidget);
-    expect(find.text('game/board.py'), findsOneWidget);
+    expect(find.text('game'), findsOneWidget);
+    expect(find.text('board.py'), findsOneWidget);
     await tester.enterText(inEditor(TextField), 'SIZE = 20');
     await settle();
 
@@ -131,7 +132,7 @@ void main() {
     await tester.tap(find.text('snake.py'));
     await settle();
     expect(find.text('print("old")', findRichText: true), findsOneWidget);
-    await tester.tap(find.byTooltip('Rename or delete').last);
+    await tester.tap(find.byTooltip('Change this file').last);
     await settle();
     await tester.tap(find.text('Delete').last);
     await settle();
@@ -139,6 +140,50 @@ void main() {
     await settle();
     expect(find.text('snake.py'), findsNothing);
     expect(find.text('SIZE = 20', findRichText: true), findsOneWidget);
+
+    // Folders open, close, and take their files along.
+    Future<void> choose(String tooltip, String action) async {
+      await tester.tap(find.byTooltip(tooltip).first);
+      await settle();
+      await tester.tap(find.text(action).last);
+      await settle();
+    }
+
+    await tester.tap(find.text('game'));
+    await settle();
+    expect(find.text('board.py'), findsNothing);
+    await tester.tap(find.text('New folder'));
+    await settle();
+    await tester.enterText(find.byType(TextField).last, 'src');
+    await tester.tap(find.text('Create'));
+    await settle();
+    await choose('Change this folder', 'Move');
+    await tester.tap(find.text('src').last);
+    await settle();
+    expect(saves.project.files.values, ['src/game/board.py']);
+    expect(find.text('board.py'), findsOneWidget);
+    await tester.tap(find.byTooltip('Change this file'));
+    await settle();
+    await tester.tap(find.text('Move'));
+    await settle();
+    await tester.tap(find.text('The top, in no folder'));
+    await settle();
+    expect(saves.project.files.values, ['board.py']);
+    expect(saves.project.folders, {'src', 'src/game'});
+    await choose('Change this folder', 'Rename');
+    await tester.enterText(find.byType(TextField).last, 'lib');
+    await tester.tap(find.text('Rename').last);
+    await settle();
+    expect(saves.project.folders, {'lib', 'lib/game'});
+    await choose('Change this folder', 'Delete');
+    await tester.tap(find.text('Delete').last);
+    await settle();
+    expect(saves.project.folders, isEmpty);
+    await choose('Change this file', 'Rename');
+    await tester.enterText(find.byType(TextField).last, 'game/board');
+    await tester.tap(find.text('Rename').last);
+    await settle();
+    expect(saves.project.files.values, ['game/board.py']);
 
     // It comes back from the history, on a phone's screen.
     tester.view.physicalSize = const Size(400, 800);
@@ -158,10 +203,10 @@ void main() {
 
     // It runs with the other files, and asks for input.
     final python = Directory.systemTemp.createTempSync('python-page');
-    pythonFolder = python;
+    interpretersFolder = python;
     addTearDown(() => python.deleteSync(recursive: true));
     Finder inPanel(Finder finder) =>
-        find.descendant(of: find.byType(PythonPanel), matching: finder);
+        find.descendant(of: find.byType(OutputPanel), matching: finder);
     Future<void> waitFor(Finder finder) async {
       for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
         await settle();
@@ -193,7 +238,7 @@ void main() {
     );
     await tester.tap(inPanel(find.byTooltip('Close')));
     await settle();
-    expect(find.byType(PythonPanel), findsNothing);
+    expect(find.byType(OutputPanel), findsNothing);
 
     // Nobody else is there, so closing it saves.
     expect(saves.hasUnsaved, isTrue);
