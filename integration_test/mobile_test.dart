@@ -15,6 +15,7 @@ import 'flows/direct_chat.dart';
 import 'flows/login_and_chat_backup.dart';
 import 'flows/message_actions.dart';
 import 'flows/multi_account.dart';
+import 'flows/python.dart';
 import 'flows/settings_flows.dart';
 import 'flows/spaces.dart';
 
@@ -22,6 +23,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   group('FluffyChat Integration Tests', () {
+    testWidgets('Python', python); // s-comm
     testWidgets('Login and logout flow', loginAndChatBackup);
     testWidgets('Basic Messaging', basicMessaging);
     testWidgets('Message actions', messageActions);

@@ -553,14 +553,27 @@ towards code rooms: chats for working on a project together.
   saves again or has the files open at the same time.
 - **Python first** (`code_typing.dart`): a name without an ending gets `.py`, new lines
   go in after a `:`, Tab and Backspace go in steps of four spaces, Ctrl+/ makes comments.
-  Other languages get colours by the file's ending. s-comm runs no code.
+  Other languages get colours by the file's ending.
+- **Running Python** (`python/`): Run or Ctrl+Enter runs the open file with the project's
+  other files. It runs for whoever pressed it, and only they see what it prints. It's the
+  official Python 3.14 compiled to WebAssembly (`assets/python/build.sh`, 6 MB), run by
+  Wasmtime, or by the browser on the web.
+- **The sandbox:** code from others runs without asking, because it can't get at
+  anything: it sees a temporary folder with the project and the standard library, and has
+  no network, other programs or access to s-comm. It gets at most 512 MB of memory and
+  writes at most 100 MB, and Stop ends it whatever it does. On the web it's in a worker,
+  and WebAssembly can't reach JavaScript's `fetch` or storage (Pyodide can, so we don't
+  use it).
+- **What Python can't do there:** threads, sockets, pip packages, `zlib`, windows
+  (`tkinter`, `pygame`). Files it writes are gone afterwards. 32 bit phones and Android 7
+  have no Run button. `hook/build.dart` fetches Wasmtime, and `nix/wasmtime.nix` for Nix.
 - **Sending:** `CodeConnection` has a LiveKit room of its own beside a call's, by
   asking lk-jwt-service's `/get_token` for another slot. On Android it keeps LiveKit
   from touching the phone's sound, which belongs to the call.
 - **Encryption:** every device has its own AES-GCM key, sent to the others' devices
   as an encrypted to-device message, and a new one once somebody leaves the room. The
   server sees who has the file open and how much they send.
-- **Not there yet:** running code, search, trimming the history (every save has all of it),
+- **Not there yet:** seeing each other's output, search, trimming the history (every save has all of it),
   and people on other homeservers, whose LiveKit is another one.
 - **Tests against a real homeserver:** see the top of `test/s_comm_code_saves_test.dart`.
 - **For VS Code:** its side of the link, with tests, is in commit `dabafbd`

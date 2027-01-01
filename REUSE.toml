@@ -90,6 +90,21 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present s-comm contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
+# Python for the code editor, made by assets/python/build.sh.
+[[annotations]]
+path = [
+    "assets/python/VERSION",
+    "assets/python/*.gz",
+]
+SPDX-FileCopyrightText = "2001 Python Software Foundation"
+SPDX-License-Identifier = "Python-2.0.1"
+
+# https://github.com/bjorn3/browser_wasi_shim 0.4.2, as it is on npm.
+[[annotations]]
+path = ["assets/python/browser_wasi_shim/**"]
+SPDX-FileCopyrightText = "The browser_wasi_shim contributors"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
+
 # Bundled fonts. NotoColorEmoji.ttf is the Noto Color Emoji 2.047 font with
 # U+0000 to U+00FF taken out, so digits and Latin text come from the text font.
 [[annotations]]

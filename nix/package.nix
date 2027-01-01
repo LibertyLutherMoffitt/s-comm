@@ -43,6 +43,7 @@ let
   flutter_vodozemac = callPackage ./flutter_vodozemac.nix { };
   flutter_webrtc = callPackage ./flutter_webrtc.nix { };
   livekit_ffi = callPackage ./livekit_ffi.nix { };
+  wasmtime = callPackage ./wasmtime.nix { };
 in
 flutter.buildFlutterApplication (
   finalAttrs:
@@ -160,6 +161,7 @@ flutter.buildFlutterApplication (
     postPatch = ''
       substituteInPlace linux/CMakeLists.txt \
         --replace-fail "PRIVATE -Wall -Werror" "PRIVATE -Wall"
+      cp ${wasmtime}/libs_comm_wasmtime.so hook/
     '';
 
     postInstall = ''

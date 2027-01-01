@@ -3,10 +3,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/code_editor/code_editor.dart';
 import 'package:fluffychat/s_comm/code_editor/code_saves.dart';
+import 'package:fluffychat/s_comm/code_editor/python/python_native.dart';
+import 'package:fluffychat/s_comm/code_editor/python/python_panel.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -114,7 +117,6 @@ void main() {
     expect(find.text('game/board.py'), findsOneWidget);
     await tester.enterText(inEditor(TextField), 'SIZE = 20');
     await settle();
-    // SHOT1
 
     // Ctrl+S
     expect(saves.hasUnsaved, isTrue);
@@ -141,21 +143,57 @@ void main() {
     // It comes back from the history, on a phone's screen.
     tester.view.physicalSize = const Size(400, 800);
     await settle();
-    // SHOT2
     await tester.tap(find.byTooltip('Saved versions'));
     await settle();
-    // SHOT3
     await tester.tap(find.byIcon(Icons.history_outlined).last);
     await settle();
     await tester.tap(find.byType(DropdownButton<String>));
     await settle();
     await tester.tap(find.text('snake.py').last);
     await settle();
-    // SHOT4
     await tester.tap(find.text('Bring this file back'));
     await settle();
     expect(saves.project.files.values, ['game/board.py', 'snake.py']);
     expect(find.text('print("old")', findRichText: true), findsOneWidget);
+
+    // It runs with the other files, and asks for input.
+    final python = Directory.systemTemp.createTempSync('python-page');
+    pythonFolder = python;
+    addTearDown(() => python.deleteSync(recursive: true));
+    Finder inPanel(Finder finder) =>
+        find.descendant(of: find.byType(PythonPanel), matching: finder);
+    Future<void> waitFor(Finder finder) async {
+      for (var i = 0; i < 100 && finder.evaluate().isEmpty; i++) {
+        await settle();
+      }
+      expect(finder, findsOneWidget);
+    }
+
+    await tester.enterText(
+      inEditor(TextField),
+      'from game.board import SIZE\n'
+      'name = input("Who plays? ")\n'
+      'print(f"{name} has {SIZE} fields")\n'
+      'print(SIZE / 0)\n',
+    );
+    await settle();
+    await tester.tap(find.byTooltip('Run snake.py'));
+    await waitFor(inPanel(find.byType(TextField)));
+    await tester.enterText(inPanel(find.byType(TextField)), 'Zoë');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await waitFor(find.text('snake.py: Ended with an error (1)'));
+    expect(
+      inPanel(
+        find.textContaining(
+          'Who plays? Zoë\nZoë has 20 fields\nTraceback',
+          findRichText: true,
+        ),
+      ),
+      findsWidgets,
+    );
+    await tester.tap(inPanel(find.byTooltip('Close')));
+    await settle();
+    expect(find.byType(PythonPanel), findsNothing);
 
     // Nobody else is there, so closing it saves.
     expect(saves.hasUnsaved, isTrue);

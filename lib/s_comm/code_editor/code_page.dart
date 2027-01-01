@@ -10,6 +10,9 @@ import 'package:fluffychat/s_comm/code_editor/code_file_list.dart';
 import 'package:fluffychat/s_comm/code_editor/code_history.dart';
 import 'package:fluffychat/s_comm/code_editor/code_saves.dart';
 import 'package:fluffychat/s_comm/code_editor/code_session.dart';
+import 'package:fluffychat/s_comm/code_editor/python/python.dart';
+import 'package:fluffychat/s_comm/code_editor/python/python_panel.dart';
+import 'package:fluffychat/s_comm/code_editor/python/python_program.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:flutter/services.dart';
@@ -31,6 +34,7 @@ class _CodePageState extends State<CodePage> {
   CodeConnection? _connection;
   CodeSaves? _saves;
   Object? _error;
+  PythonProgram? _program;
 
   @override
   void didChangeDependencies() {
@@ -68,8 +72,40 @@ class _CodePageState extends State<CodePage> {
     }
   }
 
+  /// Runs the open file, here only. The others don't see what it prints.
+  void _run() {
+    final session = _connection?.session;
+    final name = session == null ? null : _pythonFile(session);
+    if (name != null) _start(name);
+  }
+
+  static String? _pythonFile(CodeSession session) {
+    final name = session.project.files[session.controller?.file];
+    return canRunPython && name != null && name.endsWith('.py') ? name : null;
+  }
+
+  void _start(String name) {
+    final project = _connection!.session.project;
+    _program?.dispose();
+    setState(() {
+      _program = PythonProgram(
+        name: name,
+        files: {
+          for (final MapEntry(key: file, value: name) in project.files.entries)
+            name: project.textOf(file),
+        },
+      );
+    });
+  }
+
+  void _closeProgram() {
+    _program?.dispose();
+    setState(() => _program = null);
+  }
+
   @override
   void dispose() {
+    _program?.dispose();
     final connection = _connection;
     final saves = _saves;
     if (connection != null && saves != null) {
@@ -106,6 +142,7 @@ class _CodePageState extends State<CodePage> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): _run,
       },
       child: ListenableBuilder(
         listenable: Listenable.merge([session, connection.isConnected, saves]),
@@ -125,6 +162,12 @@ class _CodePageState extends State<CodePage> {
               ],
             ),
             actions: [
+              if (_pythonFile(session) case final name?)
+                IconButton(
+                  tooltip: 'Run $name',
+                  icon: const Icon(Icons.play_arrow_outlined),
+                  onPressed: () => _start(name),
+                ),
               // Phones have no keys for these.
               IconButton(
                 tooltip: 'Undo',
@@ -163,6 +206,14 @@ class _CodePageState extends State<CodePage> {
               session: session,
               error: _error,
               onRetry: _load,
+              output: switch (_program) {
+                null => null,
+                final program => PythonPanel(
+                  program: program,
+                  onRunAgain: () => _start(program.name),
+                  onClose: _closeProgram,
+                ),
+              },
             ),
           ),
         ),
@@ -189,6 +240,7 @@ class _Files extends StatelessWidget {
     required this.session,
     required this.error,
     required this.onRetry,
+    required this.output,
   });
 
   final CodeSaves saves;
@@ -197,6 +249,9 @@ class _Files extends StatelessWidget {
   /// Why the saves couldn't be loaded.
   final Object? error;
   final VoidCallback onRetry;
+
+  /// Of the program that runs.
+  final Widget? output;
 
   @override
   Widget build(BuildContext context) {
@@ -230,12 +285,25 @@ class _Files extends StatelessWidget {
         : CodeEditor(key: ValueKey(controller.file), controller: controller);
     return LayoutBuilder(
       builder: (context, constraints) {
+        final output = this.output;
+        // With a phone's keyboard open there is only room for one.
+        final editorAndOutput = output == null
+            ? editor
+            : constraints.maxHeight < 420
+            ? output
+            : Column(
+                children: [
+                  Expanded(flex: 3, child: editor),
+                  const Divider(height: 1),
+                  Expanded(flex: 2, child: output),
+                ],
+              );
         if (constraints.maxWidth >= 640) {
           return Row(
             children: [
               SizedBox(width: 220, child: CodeFileList(session: session)),
               const VerticalDivider(width: 1),
-              Expanded(child: editor),
+              Expanded(child: editorAndOutput),
             ],
           );
         }
@@ -258,7 +326,7 @@ class _Files extends StatelessWidget {
                   ),
                 ),
               ),
-            Expanded(child: editor),
+            Expanded(child: editorAndOutput),
           ],
         );
       },
