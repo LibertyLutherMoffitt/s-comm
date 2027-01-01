@@ -135,6 +135,10 @@ abstract class SCommSettings {
   /// Events in chats, and reminders (lib/s_comm/events/).
   static const events = SCommSetting<bool>('$_p.events.enabled', true);
 
+  /// Chat over Bluetooth (lib/s_comm/nearby/). Not synced: it's this device's
+  /// radio and battery.
+  static const nearby = SCommSetting<bool>('$_p.nearby.enabled', false);
+
   // Calls
   /// Screen shares' bitrate in Mbps (lib/s_comm/screen_share_quality.dart).
   /// Not synced: it depends on each device's connection.

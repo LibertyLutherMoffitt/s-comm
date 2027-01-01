@@ -12,6 +12,8 @@ import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/events/events_page.dart';
 import 'package:fluffychat/s_comm/feed/feed_entry.dart';
 import 'package:fluffychat/s_comm/games_page/games_page.dart';
+import 'package:fluffychat/s_comm/nearby/nearby.dart';
+import 'package:fluffychat/s_comm/nearby/nearby_page.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -114,6 +116,18 @@ class ClientChooserButton extends StatelessWidget {
               Icon(Icons.event_outlined),
               SizedBox(width: 18),
               Flexible(child: Text('Events')),
+            ],
+          ),
+        ),
+      // s-comm: chat over Bluetooth, if it's on.
+      if (SCommNearby.isOn)
+        const PopupMenuItem(
+          value: SettingsAction.nearby,
+          child: Row(
+            children: [
+              Icon(Icons.bluetooth_outlined),
+              SizedBox(width: 18),
+              Flexible(child: Text('Nearby')),
             ],
           ),
         ),
@@ -307,6 +321,9 @@ class ClientChooserButton extends StatelessWidget {
         case SettingsAction.events: // s-comm
           context.go(EventsPage.route);
           break;
+        case SettingsAction.nearby: // s-comm
+          context.go(NearbyPage.route);
+          break;
         case SettingsAction.setStatus:
           controller.setStatus();
           break;
@@ -332,4 +349,5 @@ enum SettingsAction {
   exit, // s-comm
   games, // s-comm
   events, // s-comm
+  nearby, // s-comm
 }

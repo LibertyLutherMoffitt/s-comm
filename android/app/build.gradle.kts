@@ -14,6 +14,9 @@ if (file("google-services.json").exists()) {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4") // For flutter_local_notifications // Workaround for: https://github.com/MaikuB/flutter_local_notifications/issues/2286
     implementation("androidx.core:core-ktx:1.17.0") // For Android Auto
+    implementation(project(":muninn")) // s-comm: chat over Bluetooth
+    testImplementation("junit:junit:4.13.2") // s-comm
+    testImplementation("org.robolectric:robolectric:4.16") // s-comm
 }
 
 
@@ -74,6 +77,10 @@ android {
         ndk { // Workaround for https://github.com/flutter/flutter/issues/162153#issuecomment-2612443642
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
         }
+    }
+
+    testOptions { // s-comm
+        unitTests.isIncludeAndroidResources = true
     }
 
     buildTypes {

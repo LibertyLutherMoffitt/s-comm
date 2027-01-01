@@ -14,6 +14,7 @@ import 'package:fluffychat/s_comm/keys/keyboard_settings.dart';
 import 'package:fluffychat/s_comm/live_messages/live_settings.dart';
 import 'package:fluffychat/s_comm/look/look.dart';
 import 'package:fluffychat/s_comm/look/look_settings.dart';
+import 'package:fluffychat/s_comm/nearby/nearby_settings.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/s_comm/screen_share_quality.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
@@ -177,6 +178,7 @@ class SCommSettingsPage extends StatelessWidget {
                   ),
                 ],
               ),
+              if (PlatformInfos.isAndroid) const NearbySettings(),
               const _Section(
                 icon: Icons.enhanced_encryption_outlined,
                 title: 'Go Secure and encryption',

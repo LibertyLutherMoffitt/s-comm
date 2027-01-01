@@ -17,6 +17,7 @@ import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/games_page/home_widgets.dart';
 import 'package:fluffychat/s_comm/look/fonts.dart';
 import 'package:fluffychat/s_comm/look/system_font.dart';
+import 'package:fluffychat/s_comm/nearby/nearby.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
 import 'package:fluffychat/s_comm/spell/spell_keys.dart';
 import 'package:fluffychat/utils/client_manager.dart';
@@ -121,6 +122,7 @@ void main(List<String> args) => runZonedGuarded(() async {
     // about events.
     SCommHomeWidgets.start(clients, app: false);
     KnownEvents.start(clients);
+    SCommNearby.start(clients); // s-comm: and a message over Bluetooth
     // To start the flutter engine afterwards we add an custom observer.
     WidgetsBinding.instance.addObserver(AppStarter(clients, store));
     Logs().i(
@@ -178,6 +180,7 @@ Future<void> startGui(List<Client> clients, SharedPreferences store) async {
   SCommReminders.start();
   KnownEvents.start(clients);
   SCommHomeWidgets.start(clients, app: true);
+  SCommNearby.start(clients); // s-comm: chat over Bluetooth
 
   runApp(
     FluffyChatApp(

@@ -102,6 +102,9 @@ jobs:
           restore-keys: gradle-${{ runner.os }}-
       - run: ./scripts/add-firebase-messaging.sh
       - run: flutter build apk --debug --target-platform android-x64
+      # s-comm: chat over Bluetooth, without phones.
+      - run: ./gradlew :muninn:test :app:testDebugUnitTest -Ptarget-platform=android-x64
+        working-directory: android
       - name: Upload Debug APK
         uses: actions/upload-artifact@v7
         with:

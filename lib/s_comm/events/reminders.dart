@@ -9,6 +9,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/events/chat_event.dart';
 import 'package:fluffychat/s_comm/linux_notifications.dart';
+import 'package:fluffychat/s_comm/nearby/nearby.dart';
 import 'package:fluffychat/s_comm/s_comm_settings.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -421,14 +422,22 @@ abstract class SCommReminders {
       false;
 
   /// Removes every notification when all is read, but not the reminders, set
-  /// or showing: FluffyChat's cancelAll would take those too.
+  /// or showing, nor those of chats over Bluetooth: FluffyChat's cancelAll
+  /// would take those too.
   static Future<void> cancelOtherNotifications(
     FlutterLocalNotificationsPlugin plugin,
   ) async {
-    if (!PlatformInfos.isAndroid || !sCommEventsOn) return plugin.cancelAll();
+    if (!PlatformInfos.isAndroid ||
+        !sCommEventsOn && !SCommSettings.nearby.value) {
+      return plugin.cancelAll();
+    }
     for (final notification in await plugin.getActiveNotifications()) {
       final id = notification.id;
-      if (id == null || notification.channelId == channelId) continue;
+      if (id == null ||
+          notification.channelId == channelId ||
+          notification.channelId == SCommNearby.channelId) {
+        continue;
+      }
       await plugin.cancel(id: id, tag: notification.tag);
     }
   }
