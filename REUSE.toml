@@ -140,3 +140,13 @@ precedence = "override"
 SPDX-FileCopyrightText = "2000-2026 Kevin Atkinson (SCOWL, https://wordlist.aspell.net)"
 SPDX-License-Identifier = "LicenseRef-SCOWL"
 
+
+# Muninn's core, with s-comm's changes (android/muninn/README.md).
+[[annotations]]
+path = ["android/muninn/**"]
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "2026 Joshua Hammer",
+    "2026-Present s-comm contributors",
+]
+SPDX-License-Identifier = "MIT"

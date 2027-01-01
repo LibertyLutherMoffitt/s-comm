@@ -13,6 +13,7 @@ import 'package:fluffychat/s_comm/events/reminders.dart';
 import 'package:fluffychat/s_comm/game_cards/site_account.dart';
 import 'package:fluffychat/s_comm/go_secure/go_secure.dart';
 import 'package:fluffychat/s_comm/message_bar.dart';
+import 'package:fluffychat/s_comm/nearby/nearby.dart';
 import 'package:fluffychat/s_comm/scheduled_send.dart';
 import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/s_comm/translation/translators.dart';
@@ -286,6 +287,7 @@ class MatrixState extends State<Matrix> {
           SCommScheduledSend.removeForClient(name); // s-comm
           SCommReminders.removeForClient(name); // s-comm
           KnownEvents.removeForClient(name); // s-comm
+          SCommNearby.removeForClient(name); // s-comm
 
           if (loggedInWithMultipleClients) {
             final l10nContext =

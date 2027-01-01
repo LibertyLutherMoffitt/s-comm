@@ -12,6 +12,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/s_comm/go_secure/chat_actions.dart';
+import 'package:fluffychat/s_comm/nearby/nearby.dart';
 import 'package:fluffychat/s_comm/system_l10n.dart';
 import 'package:fluffychat/s_comm/timed_mute.dart';
 import 'package:fluffychat/utils/client_manager.dart';
@@ -139,6 +140,10 @@ Future<void> notificationTap(
     case NotificationResponseType.selectedNotification:
       final roomId = payload.roomId;
       if (roomId == null) return;
+
+      // s-comm: a chat over Bluetooth isn't a room.
+      final nearby = SCommNearby.routeOf(payload);
+      if (nearby != null) return router?.go(nearby);
 
       if (router == null) {
         Logs().v('Ignore select notification action in background mode');

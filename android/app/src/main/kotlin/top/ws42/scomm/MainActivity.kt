@@ -18,7 +18,21 @@ class MainActivity : FlutterFragmentActivity() {
     // s-comm: what was tapped in a widget on the Home screen.
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        current = this // s-comm
         SCommHomeWidgets.onIntent(intent)
+    }
+
+    override fun onDestroy() {
+        if (current === this) current = null // s-comm
+        super.onDestroy()
+    }
+
+    // s-comm: chat over Bluetooth asks for its permissions.
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        SCommNearby.onPermissions(applicationContext, requestCode)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -41,6 +55,7 @@ class MainActivity : FlutterFragmentActivity() {
         }
 
     companion object {
+        var current: MainActivity? = null // s-comm
         var engine: FlutterEngine? = null
         fun provideEngine(context: Context): FlutterEngine {
             val eng = engine ?: FlutterEngine(context, emptyArray(), true, false)
@@ -48,6 +63,7 @@ class MainActivity : FlutterFragmentActivity() {
                 .also { SCommScheduledSend.register(it, context) } // s-comm: send later
                 .also { SCommReminders.register(it, context) } // s-comm: events
                 .also { SCommHomeWidgets.register(it, context) } // s-comm: widgets
+                .also { SCommNearby.register(it, context) } // s-comm: Bluetooth chat
                 .also { // s-comm: translation
                     TranslatorChannel(context).register(it.dartExecutor.binaryMessenger)
                 }

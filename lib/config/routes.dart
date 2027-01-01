@@ -40,6 +40,8 @@ import 'package:fluffychat/s_comm/daily_games/daily_game_page.dart';
 import 'package:fluffychat/s_comm/events/events_page.dart';
 import 'package:fluffychat/s_comm/feed/feed_page.dart';
 import 'package:fluffychat/s_comm/games_page/games_page.dart';
+import 'package:fluffychat/s_comm/nearby/nearby_chat_page.dart';
+import 'package:fluffychat/s_comm/nearby/nearby_page.dart';
 import 'package:fluffychat/s_comm/notification_hooks/hooks_settings.dart';
 import 'package:fluffychat/s_comm/page_route.dart';
 import 'package:fluffychat/s_comm/s_comm_settings_page.dart';
@@ -449,6 +451,27 @@ abstract class AppRoutes {
               pageBuilder: (context, state) =>
                   defaultPageBuilder(context, state, const EventsPage()),
               redirect: loggedOutRedirect,
+            ),
+            // s-comm: chat over Bluetooth.
+            GoRoute(
+              path: 'nearby',
+              pageBuilder: (context, state) =>
+                  defaultPageBuilder(context, state, const NearbyPage()),
+              redirect: loggedOutRedirect,
+              routes: [
+                GoRoute(
+                  path: ':userid',
+                  pageBuilder: (context, state) => defaultPageBuilder(
+                    context,
+                    state,
+                    NearbyChatPage(
+                      state.pathParameters['userid']!,
+                      key: ValueKey(state.pathParameters['userid']),
+                    ),
+                  ),
+                  redirect: loggedOutRedirect,
+                ),
+              ],
             ),
             // s-comm: search in all chats.
             GoRoute(

@@ -124,7 +124,10 @@ nicknames ([6p](#6p-nicknames)), photo albums ([6q](#6q-photo-albums)), the stor
 page ([6r](#6r-storage)), the picture editor's tools ([6s](#6s-picture-editor)) and
 wallpapers per chat ([6t](#6t-wallpapers-per-chat)).
 
-Still open: auto-translating whole rooms, Muninn.
+Chat over Bluetooth with Muninn ([7](#7-muninn-over-bluetooth-android)) is built for
+Android, off by default, and wasn't on a real phone yet.
+
+Still open: auto-translating whole rooms, Muninn on Linux and Windows.
 
 **Settings:** everything s-comm adds is in Settings > s-comm
 (`lib/s_comm/s_comm_settings_page.dart`), in sections that open with a tap. Put new
@@ -798,40 +801,78 @@ end
 - Matrix has no dependable way to delete an upload, so replaced pictures can stay on the
   homeserver.
 
-### 7. Muninn over Bluetooth (low priority, but would be really cool)
+### 7. Muninn over Bluetooth (Android)
 
-[Muninn](https://github.com/libertyLutherMoffitt/muninn) is encrypted chat over
-Bluetooth Classic (RFCOMM). Devices relay messages for each other in a mesh, which
-makes it ideal for airplane trips. The idea: a switch in settings that lets s-comm
-message people who are in Bluetooth range, so nobody needs a separate app.
+Chat with friends in Bluetooth range without internet, as on a plane, with the core of
+[Muninn](https://github.com/libertyLutherMoffitt/muninn): encrypted chat over Bluetooth
+Classic (RFCOMM), where phones pass messages on for each other. Called **Nearby** in the
+app. Version 1 is for Android 12 and newer, and **was never on a real phone**: see "Not
+tested" below.
 
-Feasibility: **medium-hard, but realistic**, because Muninn is built to be embedded.
+**Off unless it's switched on**, in two steps, neither synced:
 
-- **Android:**
-  - Muninn's core (`android/core`) is plain Kotlin, with the Bluetooth transport kept
-    separate. s-comm's Android build can include it as a module, bridged to Dart
-    (e.g. with Pigeon).
-  - Reuse the tested core; never port it to Dart, since a third implementation would
-    drift.
-  - It needs a foreground service so the phone keeps relaying for others in the
-    background.
-- **Linux and Windows:** run the Python core as `muninn --api` (JSON over stdin/stdout),
-  exactly as Muninn's Bubble Tea client does. Muninn's Windows Bluetooth backend is
-  still untested on real hardware.
-- **Web: not possible.** Browsers can't use Bluetooth Classic; Web Bluetooth only
-  covers Bluetooth Low Energy, and only in Chromium browsers. Grey the setting out.
-- **Linking identities:** while online, s-comm publishes each user's Muninn public key
-  to their Matrix account, for example as a state event in a shared room or a profile
-  field. Before the flight, s-comm already knows which Muninn key belongs to which
-  Matrix friend. That's verified through Matrix, which is stronger than Muninn's usual
-  trust-on-first-use.
-- **Where Bluetooth messages show up:** start with a separate "Nearby (Bluetooth)"
-  conversation. Merging them into the Matrix room's history after landing is a later
-  nice-to-have; ordering and duplicates make it fiddly.
-- **Scope:** text and reactions first. Muninn's games, stickers, files and NFC can
-  come later or not at all.
-- Pin a Muninn protocol version (Muninn is at v0.10 and still changing).
-- Bluetooth is generally allowed in airplane mode on commercial flights.
+1. Settings > s-comm > "Nearby (Bluetooth)". Off by default. Only this asks for Android's
+   permission and sends anything to friends.
+2. The radio, on the Nearby page, for 1, 4 or 8 hours. It goes off by itself (an exact
+   alarm, as timers stand still while a phone sleeps), isn't back after a restart of the
+   phone, and stops at a low battery (15%, can be changed) unless the phone is charging.
+   Meanwhile a notification shows the time left and a "Turn off" button. While the radio
+   is off, messages wait on the phone.
+
+There is no "keep on until I turn it off". That was planned, but only once somebody has
+measured what it costs.
+
+**How it's built**
+
+- `android/muninn/` is a copy of Muninn's Kotlin core at a pinned commit, with changes
+  that are listed in its [README](android/muninn/README.md). Never port it to Dart: a
+  third implementation would drift.
+- `SCommNearby.kt` is the channel, the mesh and the foreground service
+  (`connectedDevice`). The mesh is also open without the service, to read and write chats,
+  which uses no Bluetooth. `SCommNearbyRadio.kt` is Muninn's transport, and
+  `SCommNearbyStorage.kt` its database, with the texts and the secret key encrypted by a
+  key that the Android Keystore protects. Who wrote to whom and when isn't encrypted
+  there.
+- `lib/s_comm/nearby/` is the rest: `nearby.dart` (keys through Matrix, notifications),
+  `nearby_friends.dart` (whose key is whose), and the pages.
+
+**Who is who.** Keys go through Matrix in encrypted to-device messages
+(`top.ws42.scomm.nearby`), only between people with a direct chat, and only to devices that
+may get message keys (`encryptToDevice`). `kind` is:
+
+- `ask`: "do you have this on?", sent to all friends when it's turned on. No key in it.
+- `card`: Muninn ID, public key, when it was turned on, and the phone's Bluetooth address
+  once it knows that (Android hides it; the first phone it connects to tells it). The
+  answer to `ask`, and to a `card` from somebody who doesn't have ours.
+- `off`: it was turned off.
+
+The phone where somebody turned it on last is the one that counts, so one phone each. A
+friend's chat and waiting messages only move to a new key if it came this way. Nobody can
+send a card with the ID of another friend. It's for one account, as the same ID for two
+would show that they are the same person's.
+
+**Meeting for the first time.** Phones that never connected have to find each other: "Meet
+for the first time" on both makes them visible and search for 5 minutes. After that they
+call each other directly, and nothing ever searches by itself.
+
+**Its chats are separate** from the Matrix chat with the same person and never uploaded.
+Text, replies, reactions, delivered and read marks (read marks follow FluffyChat's
+setting). Notifications use nicknames, hooks (`room_id` is `nearby/@user:server`), the lock
+screen setting, and a muted direct chat is muted here too. Go Secure doesn't work here.
+
+**What it doesn't hide.** Messages are end-to-end encrypted, but there is no forward
+secrecy: who gets a phone's secret key can read what was recorded before. Phones that pass
+messages on see which IDs write to each other, and when.
+
+**Not tested:** anything with real Bluetooth. Before this counts as done, on two phones:
+first contact; writing with the screens off for an hour; walking apart and back without
+lost or doubled messages; the end on time with a locked phone; Muninn's own app on the same
+phone (both listen for the same Bluetooth service, so maybe only one works at a time); and
+the battery over 4 hours, alone and connected.
+
+**Later:** "keep on" if the battery allows, groups, pictures, first contact by NFC. Linux
+and Windows can run the Python core as `muninn --api`, but it first needs a command to add
+a friend's key. Not possible on the web: browsers can't use Bluetooth Classic.
 
 ### 8. "Go Secure" (done)
 
@@ -897,7 +938,7 @@ Started as a joke about Enigma. It looks like Enigma, but the encryption is real
 3. Keybinds.
 4. Themes and the graphical overhaul, including the system font and avatar quality.
 5. Translation.
-6. Muninn: Android first, then desktop.
+6. Muninn: Android first (built, not tested on phones), then desktop.
 7. Go Secure. (Done.)
 
 (Element Call is mostly already there; see item 6 above.)

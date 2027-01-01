@@ -29,6 +29,13 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- s-comm: chat over Bluetooth (lib/s_comm/nearby/). Only asked for when
+         it's turned on. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <!-- s-comm: alarms for events in the clock app (lib/s_comm/events/). -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
@@ -177,6 +184,12 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- s-comm: chat over Bluetooth, while it's switched on. -->
+        <service android:name=".SCommNearbyService"
+            android:foregroundServiceType="connectedDevice"
+            android:exported="false" />
+        <receiver android:name=".SCommNearbyReceiver" android:exported="false" />
 
         <!-- From flutter_local_notifications package for notification actions -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
