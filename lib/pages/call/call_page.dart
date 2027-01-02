@@ -24,13 +24,18 @@ import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/view_model_builder.dart';
-import 'package:livekit_client/livekit_client.dart';
+import 'package:livekit_client/livekit_client.dart' hide Room;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 class CallPage extends StatelessWidget {
   final String roomId;
   const CallPage({super.key, required this.roomId});
+
+  /// Screenshot tests replace this, as LiveKit can not run there.
+  @visibleForTesting
+  static CallViewModel Function(Room room) createViewModel = (room) =>
+      CallViewModel(room: room);
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +45,7 @@ class CallPage extends StatelessWidget {
     final tileSize = FluffyThemes.isColumnMode(context) ? 256.0 : 128.0;
     return ViewModelBuilder(
       create: () =>
-          CallViewModel(room: room)
+          createViewModel(room)
             ..onOver = SCommCallError.whenOver(context, room), // s-comm
       builder: (context, viewModel, _) {
         final liveKitRoom = viewModel.value.room;

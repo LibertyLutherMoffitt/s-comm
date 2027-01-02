@@ -52,6 +52,7 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:localeConfig="@xml/locale_config"
+        android:networkSecurityConfig="@xml/network_security_config"
     >
         <!-- s-comm: shares downloaded updates with the system installer. -->
         <provider

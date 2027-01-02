@@ -18,7 +18,7 @@ import 'package:hooks/hooks.dart';
 /// from https://pypi.org/pypi/wasmtime/json, and do the same in
 /// nix/wasmtime.nix.
 const _host = 'https://files.pythonhosted.org/packages';
-const _builds = {
+final _builds = {
   (OS.android, Architecture.arm64): (
     '95/89/093b8f94d2e200a8b3aea966400e8daf5bf1ee3fbd0841b67d479aa73f5a/'
         'wasmtime-51.0.0-py3-none-android_26_arm64_v8a.whl',

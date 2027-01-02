@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/s_comm/emoji_additions.dart';
 import 'package:fluffychat/s_comm/emoji_set.dart';
 import 'package:fluffychat/s_comm/emoji_shortcodes.dart';
@@ -20,21 +19,32 @@ void main() {
   ];
 
   test('has the emojis the package leaves out, in their places', () {
-    final symbols = emojisOf(Category.SYMBOLS);
-    expect(symbols.indexOf('🟣'), symbols.indexOf('🔵') + 1);
-    expect(emojisOf(Category.SMILEYS), containsAll(['🩷', '🙍', '🥲', '🫩']));
+    // emoji_picker_flutter 5 has 🟣 and 🩷 itself, with the other coloured
+    // shapes and hearts.
+    expect(emojisOf(Category.SYMBOLS), containsAll(['🟣', '🩷']));
+    expect(emojisOf(Category.SMILEYS), containsAll(['🙍', '🥲', '🫩']));
     expect(emojisOf(Category.FOODS), contains('🍋‍🟩'));
   });
 
   test('keeps every emoji of the package, and adds each new one once', () {
-    final before = getDefaultEmojiLocale(en).expand((c) => c.emoji);
-    final all = sCommEmojiSet(en).expand((c) => c.emoji).map((e) => e.emoji);
-    expect(all.length, before.length + sCommEmojiAdditions.length);
-    // The package has a few twice already.
-    expect(
-      all.toSet().length,
-      before.map((e) => e.emoji).toSet().length + sCommEmojiAdditions.length,
-    );
+    final plain = RegExp('[\u{1F3FB}-\u{1F3FF}\u{FE0F}]', unicode: true);
+    String key(String emoji) => emoji.replaceAll(plain, '');
+    final before = getEmojiSetFromAllLocales(
+      en,
+    ).expand((c) => c.emoji).map((e) => e.emoji).toList();
+    final all = sCommEmojiSet(
+      en,
+    ).expand((c) => c.emoji).map((e) => e.emoji).toList();
+    expect(all, containsAll(before));
+    // Only those the package doesn't have yet.
+    final added = [...all]..removeWhere(before.toSet().contains);
+    expect(added, isNotEmpty);
+    final known = before.map(key).toSet();
+    expect(added.where((e) => known.contains(key(e))), isEmpty);
+    expect(added.map(key).toSet().length, added.length);
+    for (final (_, _, emoji) in sCommEmojiAdditions) {
+      expect(all.map(key), contains(key(emoji.emoji)));
+    }
   });
 
   test('other languages get them too', () {

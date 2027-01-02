@@ -60,7 +60,10 @@ abstract class FluffyThemes {
     return ThemeData(
       visualDensity: VisualDensity.standard,
       fontFamily: SCommLook.fontFamily,
-      fontFamilyFallback: SCommLook.fontFamilyFallback,
+      // s-comm: NotoColorEmoji is only registered in screenshot tests, which
+      // have no system font fallback.
+      fontFamilyFallback:
+          SCommLook.fontFamilyFallback ?? const ['NotoColorEmoji'],
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,

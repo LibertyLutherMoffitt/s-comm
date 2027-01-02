@@ -20,7 +20,7 @@ void main() {
     if (out == null) return;
     File(out).writeAsStringSync(
       jsonEncode({
-        for (final category in getDefaultEmojiLocale(const Locale('en')))
+        for (final category in getEmojiSetFromAllLocales(const Locale('en')))
           category.category.name: [for (final e in category.emoji) e.emoji],
       }),
     );

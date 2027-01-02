@@ -5,7 +5,6 @@
 import 'dart:math';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/s_comm/emoji_additions.dart';
 import 'package:flutter/widgets.dart';
@@ -14,9 +13,9 @@ final _sets = <Locale, List<CategoryEmoji>>{};
 
 /// emoji_picker_flutter's set for [locale] with the emojis it leaves out
 /// ([sCommEmojiAdditions]: 🟣, 🩷, the people without a gender and more),
-/// each in its place in its category. The added ones are named in English.
+/// each in its place in its category, and only those it doesn't have. The added ones are named in English.
 List<CategoryEmoji> sCommEmojiSet(Locale locale) =>
-    _sets[locale] ??= _withAdditions(getDefaultEmojiLocale(locale));
+    _sets[locale] ??= _withAdditions(getEmojiSetFromAllLocales(locale));
 
 List<CategoryEmoji> _withAdditions(List<CategoryEmoji> set) {
   final plain = RegExp('[\u{1F3FB}-\u{1F3FF}\u{FE0F}]', unicode: true);
@@ -24,9 +23,14 @@ List<CategoryEmoji> _withAdditions(List<CategoryEmoji> set) {
   final lists = {
     for (final category in set) category.category: [...category.emoji],
   };
+  // Newer versions of the package bring some of them themselves.
+  final known = {
+    for (final category in set)
+      for (final e in category.emoji) key(e.emoji),
+  };
   for (final (category, after, emoji) in sCommEmojiAdditions) {
     final list = lists[category];
-    if (list == null) continue;
+    if (list == null || !known.add(key(emoji.emoji))) continue;
     final at = after == null
         ? -1
         : list.indexWhere((e) => key(e.emoji) == key(after));

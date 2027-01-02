@@ -43,7 +43,9 @@ class CallViewModelState {
 class CallViewModel extends ValueNotifier<CallViewModelState> {
   final Room room;
   Timeline? timeline;
-  final AudioPlayer _audioPlayer = AudioPlayer();
+  final AudioPlayer _audioPlayer = AudioPlayer(
+    handleAudioSessionActivation: false,
+  );
   DateTime? startTime;
   StreamSubscription? _onCallEncryptionKeysSub, _onCallMembersChanged;
   Timer? _resendCallMemberState;
@@ -81,8 +83,8 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   }
 
   CallViewModel({required this.room}) : super(CallViewModelState()) {
-    _setUp = _init();
-    _setUp.then((_) => _start()).catchError((Object e, StackTrace s) {
+    _setUp = init();
+    _setUp.then((_) => start()).catchError((Object e, StackTrace s) {
       Logs().e('Unable to set up the call', e, s);
       if (_disposed) return;
       value.error = e;
@@ -186,7 +188,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   Future<void> _createKeyAndShare() async {
     final liveKitRoom = value.room;
-    // s-comm: a call in an unencrypted room isn't encrypted (see _init).
+    // s-comm: a call in an unencrypted room isn't encrypted (see init).
     if (liveKitRoom == null || liveKitRoom.roomOptions.encryption == null) {
       return;
     }
@@ -312,7 +314,8 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     return (ids.map(find).nonNulls.toList(), unknown);
   }
 
-  Future<void> _init() async {
+  @protected
+  Future<void> init() async {
     _onCallEncryptionKeysSub = room.client.onCallEncryptionKeys.listen(
       _onCallEncryptionKeys,
     );
@@ -389,6 +392,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           // The outgoing Telecom connection may not have existed on connect.
           await _setSpeakerOn(
             lk.AudioManager.instance.isSpeakerOutputPreferred,
+            force: true,
           );
         }
       }
@@ -423,8 +427,9 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   }
 
   /// Joins right away when answering a direct call, otherwise shows the
-  /// camera preview.
-  Future<void> _start() async {
+  /// camera preview. s-comm: after [init], which upstream does it in.
+  @protected
+  Future<void> start() async {
     if (_hungUp) return;
     if (room.isDirectChat && room.getOtherMatrixRtcMembers().isNotEmpty) {
       await connect();
@@ -922,7 +927,19 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   /// On Android, Telecom owns the route of a self-managed call and ignores
   /// LiveKit's routing, so the route must also be set on the Telecom call.
-  Future<void> _setSpeakerOn(bool speakerOn) async {
+  /// A connected headset wins over the speaker unless [force] is set.
+  Future<void> _setSpeakerOn(bool speakerOn, {bool force = false}) async {
+    if (speakerOn && !force) {
+      // Android lists Bluetooth inputs without BLUETOOTH_CONNECT, unlike the
+      // AudioSwitch outputs. Ids are flutter_webrtc's device type names.
+      final devices = [
+        ...await lk.Hardware.instance.audioInputs(),
+        ...await lk.Hardware.instance.audioOutputs(),
+      ];
+      speakerOn = !devices.any(
+        (d) => d.deviceId == 'bluetooth' || d.deviceId == 'wired-headset',
+      );
+    }
     await lk.AudioManager.instance.setSpeakerOutputPreferred(speakerOn);
     final callKitId = this.callKitId;
     if (!PlatformInfos.isAndroid || callKitId == null) return;
@@ -965,7 +982,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         ],
       );
       if (toggle == null) return;
-      await _setSpeakerOn(!preferSpeaker);
+      await _setSpeakerOn(!preferSpeaker, force: true);
       return;
     }
     final source = await _selectMediaDevice(

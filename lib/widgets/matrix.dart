@@ -415,24 +415,28 @@ class MatrixState extends State<Matrix> {
           l10n: null,
         ),
       );
-      // A tap or action on a notification may have launched the app:
-      FlutterLocalNotificationsPlugin()
-          .getNotificationAppLaunchDetails()
-          .then((details) {
-            final response = details?.notificationResponse;
-            if (details?.didNotificationLaunchApp != true || response == null) {
-              return null;
-            }
-            return notificationTap(
-              response,
-              clients: widget.clients,
-              router: FluffyChatApp.router,
-              l10n: null,
+      // A tap or action on a notification may have launched the app
+      // (not implemented by the Linux plugin):
+      if (!PlatformInfos.isLinux) {
+        FlutterLocalNotificationsPlugin()
+            .getNotificationAppLaunchDetails()
+            .then((details) {
+              final response = details?.notificationResponse;
+              if (details?.didNotificationLaunchApp != true ||
+                  response == null) {
+                return null;
+              }
+              return notificationTap(
+                response,
+                clients: widget.clients,
+                router: FluffyChatApp.router,
+                l10n: null,
+              );
+            })
+            .catchError(
+              (e, s) => Logs().w('Unable to handle launch notification', e, s),
             );
-          })
-          .catchError(
-            (e, s) => Logs().w('Unable to handle launch notification', e, s),
-          );
+      }
     }
 
     for (final c in widget.clients) {
@@ -490,6 +494,13 @@ class MatrixState extends State<Matrix> {
     onUiaRequest.clear();
 
     voiceMessageEventId.dispose();
+
+    // Otherwise the clients keep syncing and hold their http connections
+    // (e.g. integration tests restart the app in the same process):
+    for (final client in widget.clients) {
+      client.dispose(closeDatabase: false);
+      client.httpClient.close();
+    }
 
     super.dispose();
   }

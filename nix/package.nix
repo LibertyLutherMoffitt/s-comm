@@ -43,6 +43,7 @@ let
   flutter_vodozemac = callPackage ./flutter_vodozemac.nix { };
   flutter_webrtc = callPackage ./flutter_webrtc.nix { };
   livekit_ffi = callPackage ./livekit_ffi.nix { };
+  sqlite3 = callPackage ./sqlite3.nix { };
   wasmtime = callPackage ./wasmtime.nix { };
 in
 flutter.buildFlutterApplication (
@@ -72,7 +73,7 @@ flutter.buildFlutterApplication (
     };
 
     customSourceBuilders = {
-      inherit flutter_vodozemac flutter_webrtc livekit_ffi;
+      inherit flutter_vodozemac flutter_webrtc livekit_ffi sqlite3;
     }
     # Same workaround as nixpkgs' fluffychat for aarch64-linux.
     // lib.optionalAttrs (stdenv.hostPlatform.system == "aarch64-linux") {

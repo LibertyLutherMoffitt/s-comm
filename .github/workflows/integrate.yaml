@@ -80,6 +80,15 @@ jobs:
       # when it's missing, and one can find the folder before the file is in.
       - run: ./scripts/prepare_vodozemac.sh
       - run: flutter test
+      - name: Update goldens
+        if: failure()
+        run: flutter test test/screenshots --update-goldens
+      - name: Upload updated goldens
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: goldens
+          path: test/metadata/
 
   build_debug_apk:
     needs: [ code_tests ]
@@ -157,8 +166,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      # Workaround for https://github.com/subosito/flutter-action/issues/408
-      - run: choco install unzip -y 
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .fvmrc

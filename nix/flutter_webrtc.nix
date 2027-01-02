@@ -28,6 +28,13 @@ let
           arm64 = "sha256-SOzazyMSGUzTsJCC9fIEmI/+3uv8ZHZ+chc97/EsQ/U=";
         };
       };
+      "1.8.0" = {
+        version = "m150.7871.10";
+        hashes = {
+          x64 = "sha256-YawBVNMstdvvYZ+5nhpoKuaHw8Eg6mJtgM1A0sBX7DY=";
+          arm64 = "sha256-Wo0CmJgliEfr38Mt2kwrqnsVzUY/nYo9YrwzN9I1IGo=";
+        };
+      };
     }
     .${version}
       or (throw "s-comm: add libwebrtc info for flutter_webrtc ${version} in nix/flutter_webrtc.nix");

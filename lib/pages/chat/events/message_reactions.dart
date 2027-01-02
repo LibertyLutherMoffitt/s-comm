@@ -40,6 +40,9 @@ class MessageReactions extends StatelessWidget {
         if (!reactionMap.containsKey(key)) {
           reactionMap[key] = _ReactionEntry(
             key: key,
+            shortcode: e.content.tryGet<String>(
+              'com.beeper.reaction.shortcode',
+            ),
             count: 0,
             reacted: false,
             reactors: [],
@@ -98,7 +101,11 @@ class MessageReactions extends StatelessWidget {
                     );
                   }
                 } else {
-                  event.room.sendReaction(event.eventId, r.key);
+                  event.room.sendReaction(
+                    event.eventId,
+                    r.key,
+                    shortcode: r.shortcode,
+                  );
                 }
               },
               // s-comm: everyone, a tab per emoji (like Discord).
@@ -204,6 +211,7 @@ class _Reaction extends StatelessWidget {
 
 class _ReactionEntry {
   String key;
+  String? shortcode;
   int count;
   bool reacted;
   bool sending = false;
@@ -211,6 +219,7 @@ class _ReactionEntry {
 
   _ReactionEntry({
     required this.key,
+    required this.shortcode,
     required this.count,
     required this.reacted,
     this.reactors,

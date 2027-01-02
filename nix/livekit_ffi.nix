@@ -28,6 +28,10 @@ let
         x86_64-unknown-linux-gnu = "sha256-90hBGUVdq0qvHRdV3JnfMFJZj+rQd31C1z6Om9wCkP8=";
         aarch64-unknown-linux-gnu = "sha256-pmgIcumGWu4kktUHsS6WQd9lTjC/n/1WJ9mHdH+oojE=";
       };
+      "0.19.0" = {
+        x86_64-unknown-linux-gnu = "sha256-7vDMMz7AXOh6lq7+Waxc3ZeeZpr5ForHPYuoeWHpEz0=";
+        aarch64-unknown-linux-gnu = "sha256-13qZt6kEUEvptgC7CVtgsMvhTkwQ68PDj79dtW17bc4=";
+      };
     }
     .${version} or (throw "s-comm: add hashes for livekit_ffi ${version} in nix/livekit_ffi.nix");
 
